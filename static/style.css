@@ -1,0 +1,348 @@
+:root {
+    --bg-side: #647572;
+    --bg-main: #f5f5f5;
+    --text-main: #222;
+    --line: #dedede;
+    --primary: #084066;
+    --success: #2ecc71;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: var(--bg-main);
+    color: var(--text-main);
+    &::-webkit-scrollbar {
+        display: none;
+    }
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.sidebar {
+    background: var(--bg-side);
+    color: #fff;
+    padding: 20px 10px;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    &::-webkit-scrollbar {
+        display: none;
+    }
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.sidebar h1 {
+    margin: 0 0 20px;
+    text-align: center;
+    color: #0a151c
+}
+
+.sidebar-notification-container {
+    margin-top: auto;
+    padding-top: 20px;
+    display: flex;
+    justify-content: flex-start; /* Lijn uit naar links */
+    align-items: center;
+}
+
+#notification-icon {
+    width: 24px; /* Pas de grootte naar wens aan */
+    height: 24px;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+}
+
+#notification-icon:hover {
+    transform: scale(1.1); /* Subtiel effect bij eroverheen bewegen */
+}
+
+/* Zorg dat de container de basis is voor de positie van het menu */
+.sidebar-notification-container {
+    position: relative;
+    margin-top: auto;
+    padding-top: 20px;
+}
+
+/* Het dropdown menu zelf */
+.notification-dropdown {
+    position: absolute;
+    bottom: 55px; /* Neergezet boven het icoontje */
+    left: 0;
+    width: 220px;
+    background: #2d2d44;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    z-index: 100;
+    color: #fff;
+}
+
+/* Header van het menu */
+.dropdown-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    border-bottom: 1px solid #444;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+#clear-notifications-btn {
+    background: transparent;
+    border: 0;
+    color: var(--primary);
+    cursor: pointer;
+    font-size: 11px;
+}
+
+/* De lijst met meldingen */
+#notification-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+#notification-list li {
+    padding: 8px 10px;
+    font-size: 13px;
+    border-bottom: 1px solid #3d3d5c;
+}
+
+#notification-list li:last-child {
+    border-bottom: 0;
+}
+
+.no-notifications-text {
+    color: #aaa;
+    text-align: center;
+    font-style: italic;
+}
+
+#sidebar-search-input {
+    width: 100%;
+    margin-bottom: 8px;
+    background: #064539;
+    color: #d3d8db
+}
+
+.sidebar-search-results {
+    margin-bottom: 12px;
+    font-size: 13px;
+    max-height: 190px;
+    overflow: auto;
+    border-radius: 8px;
+    &::-webkit-scrollbar {
+        display: none;
+    }
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.search-item,
+.search-empty {
+    background: #064539;
+    color: #fff;
+    padding: 6px 8px;
+    border-radius: 6px;
+    margin-bottom: 4px;
+}
+
+.search-empty {
+    color: #064539;
+}
+
+.nav-btn {
+    display: block;
+    text-decoration: none;
+    width: 100%;
+    border: 0;
+    margin: 4px 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    color: #fff;
+    background: #4e83a6;
+    text-align: left;
+}
+
+.nav-btn.active {
+    background: var(--primary);
+}
+
+.content {
+    padding: 24px;
+    height: 100vh;
+    overflow-y: auto;
+    &::-webkit-scrollbar {
+        display: none;
+    }
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.hidden {
+    display: none;
+}
+
+.table-wrap {
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.file-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.file-actions button {
+    border: 1px solid #b7b7b7;
+    border-radius: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+}
+
+.file-actions button.primary,
+.file-actions button.success {
+    border: 0;
+    color: #fff;
+}
+
+.file-api-note {
+    margin: 0 0 10px;
+    color: #444;
+    font-size: 13px;
+}
+
+.hidden-file-input {
+    display: none;
+}
+
+.inline-form {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(120px, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.inline-form.short {
+    grid-template-columns: 160px 1fr 220px;
+}
+
+.filter-form {
+    margin-bottom: 14px;
+}
+
+select {
+    border: 1px solid #bfbfbf;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 14px;
+    background: #fff;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 700px;
+}
+
+th,
+td {
+    padding: 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+th {
+    background: #f0f3ff;
+}
+
+.card-form {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    display: grid;
+    gap: 8px;
+}
+
+.card-form h3 {
+    margin: 0 0 6px;
+}
+
+input {
+    border: 1px solid #bfbfbf;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 14px;
+}
+
+button.primary,
+button.success,
+button.danger {
+    margin-top: 4px;
+    border: 0;
+    border-radius: 8px;
+    color: #fff;
+    padding: 10px;
+    cursor: pointer;
+}
+
+button.primary {
+    background: var(--primary);
+}
+
+button.success {
+    background: var(--success);
+}
+
+button.danger {
+    background: #d9534f;
+}
+
+.delete-btn {
+    border: 0;
+    border-radius: 6px;
+    background: #d9534f;
+    color: #fff;
+    padding: 6px 8px;
+    cursor: pointer;
+}
+
+.status-message {
+    margin-top: 14px;
+    min-height: 24px;
+    font-weight: bold;
+}
+
+.status-message.error {
+    color: #b00020;
+}
+
+.status-message.ok {
+    color: #0b7a31;
+}
