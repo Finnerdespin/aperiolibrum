@@ -7,3 +7,9 @@ app = Flask(__name__)
 def home():
     return render_template("main.html")
 
+
+@app.route("/login/")
+def login_route():
+    return render_template("login/main.html")
+
+app.run(debug=True)
