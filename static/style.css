@@ -93,6 +93,16 @@ body {
     color: #fff;
 }
 
+
+/* (In)visibility */
+.visible {
+    display: flex;
+}
+
+.invisible {
+    display: none; !IMPORTANT
+}
+
 /* Header van het menu */
 .dropdown-header {
     display: flex;
