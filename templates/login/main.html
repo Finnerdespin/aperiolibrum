@@ -1,33 +1,52 @@
-
 <!doctype html>
 <html lang="nl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AperioLibro - Welkom</title>
-    <link rel="stylesheet" href="../static/style.css">
-    <link rel="stylesheet" href="../static/home.css">
-    <style>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>AperioLibro - Welkom</title>
+        <link rel="stylesheet" href="../../static/style.css">
+        <link rel="stylesheet" href="../../static/home.css">
+    </head>
+    <body>
 
-    </style>
-</head>
-<body>
+        <nav class="navbar">
+            <div class="logo">AperioLibro | Login</div>
+        </nav>
 
-    <nav class="navbar">
-        <div class="logo">AperioLibro | Login</div>
-    </nav>
+        <div class="hero-container">
+            <main class="hero-card">
+                <h2>Log nu in</h2>
+                <form id="loginForm">
+                    <label for="name_db">Bibnaam:</label><br>
+                    <input type="text" id="name_db" name="name_db" required><br>
+                    <label for="password_db">Wachtwoord:</label><br>
+                    <input type="password" id="password_db" name="password_db" required><br><br>
+                    <input type="submit" value="Log in">
+                </form>
+            </main>
+        </div>
 
-    <div class="hero-container">
-        <main class="hero-card">
-            <h2>Log nu in</h2>
-            <p>
-                Hier komt dan de login pagina...
-            </p>
+    </body>
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const formData = new FormData(event.target);
 
+        try {
+            const response = await fetch('/api/form-handlers/login', {
+                method: 'POST',
+                body: formData
+            });
 
-
-        </main>
-    </div>
-
-</body>
+            if (response.ok) {
+                const data = await response.json();
+                alert("Inloggen geslaagd!")
+            } else {
+                alert('Inloggen mislukt. Controleer je gegevens.');
+            }
+          } catch (error) {
+                console.error('Netwerkfout:', error);
+          }
+        });
+    </script>
 </html>
