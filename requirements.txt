@@ -2,4 +2,4 @@ flask
 gunicorn
 dotenv
 bcrypt
-psycopg-binary
+psycopg
