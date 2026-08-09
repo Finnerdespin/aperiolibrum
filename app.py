@@ -28,8 +28,8 @@ def login_route():
     return render_template("login/main.html")
 
 
-@app.route("/api/form-handlers/login", methods=["POST"])
-def login_form_handler():
+@app.route("/api/form-handlers/login/1", methods=["POST"])
+def login_form_handler_1():
     name_db = request.form.get("name_db")
     password_db = request.form.get("password_db")
 

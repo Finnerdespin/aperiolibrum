@@ -16,31 +16,37 @@
         <div class="hero-container">
             <main class="hero-card">
                 <h2>Log nu in</h2>
-                <form id="loginForm">
+                <form id="loginForm1" class="visible">
                     <label for="name_db">Bibnaam:</label><br>
                     <input type="text" id="name_db" name="name_db" required><br>
                     <label for="password_db">Wachtwoord:</label><br>
                     <input type="password" id="password_db" name="password_db" required><br><br>
                     <input type="submit" value="Log in">
                 </form>
+                <input type="text" id="usersSearchMenu" onkeyup="handleUserSearchMenu()" placeholder="Zoek.." title="Typ je naam..." class="invisible">
+                    <ul id="usersSearchMenu">
+                        <li><a href="#">HTML</a></li>
+                    </ul>
             </main>
         </div>
 
     </body>
     <script>
-        document.getElementById('loginForm').addEventListener('submit', async (event) => {
+        document.getElementById('loginForm1').addEventListener('submit', async (event) => {
         event.preventDefault();
         const formData = new FormData(event.target);
 
         try {
-            const response = await fetch('/api/form-handlers/login', {
+            const response = await fetch('/api/form-handlers/login/1', {
                 method: 'POST',
                 body: formData
             });
 
             if (response.ok) {
                 const data = await response.json();
-                alert("Inloggen geslaagd!")
+                document.getElementById('loginForm1').class = "invisible";
+                addUsersToSearchMenu()
+                document.getElementById('usersSearchMenu').class = "visible";
             } else {
                 alert('Inloggen mislukt. Controleer je gegevens.');
             }
@@ -48,5 +54,44 @@
                 console.error('Netwerkfout:', error);
           }
         });
+
+        function addItem(text) {
+            const list = document.getElementById('usersSearchMenu');
+
+            const newLi = document.createElement('li');
+            const newLink = document.createElement('a');
+
+            newLink.href = "#";
+            newLink.textContent = text;
+
+            newLink.addEventListener('click', function(event) {
+                sendUserToApi(event, text);
+            });
+
+            newLi.appendChild(newLink);
+            list.appendChild(newLi);
+        }
+
+        async function sendUserToApi(event, username) {
+            event.preventDefault();
+
+            const url = '/api/form-handlers/login/2';
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    body: JSON.stringify({name: username})
+                })
+
+                if (response.ok) {
+                    alert("Inloggen geslaagd!")
+                } else {
+                    alert("Inloggen mislukt. Check de inloggegevens.")
+                }
+            } catch (error) {
+                console.error("Netwerkfout: " + error)
+            }
+        }
+
     </script>
 </html>
