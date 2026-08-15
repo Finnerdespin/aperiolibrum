@@ -23,37 +23,79 @@
                     <input type="password" id="password_db" name="password_db" required><br><br>
                     <input type="submit" value="Log in">
                 </form>
-                <input type="text" id="usersSearchMenu" onkeyup="handleUserSearchMenu()" placeholder="Zoek.." title="Typ je naam..." class="invisible">
-                    <ul id="usersSearchMenu">
-                        <li><a href="#">HTML</a></li>
-                    </ul>
+                <input type="text" id="usersSearchInput" onkeyup="handleUserSearchMenu()" placeholder="Zoek.." title="Typ je naam..." class="invisible">
+                <ul id="usersSearchMenu" class="invisible"></ul>
             </main>
         </div>
 
     </body>
     <script>
+        let loggedInLibrary = null;
+
+        function setVisible(element, visible) {
+            element.classList.remove(visible ? 'invisible' : 'visible');
+            element.classList.add(visible ? 'visible' : 'invisible');
+        }
+
         document.getElementById('loginForm1').addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const formData = new FormData(event.target);
+            event.preventDefault();
+            const formData = new FormData(event.target);
 
-        try {
-            const response = await fetch('/api/form-handlers/login/1', {
-                method: 'POST',
-                body: formData
-            });
+            try {
+                const response = await fetch('/api/form-handlers/login/1', {
+                    method: 'POST',
+                    body: formData
+                });
 
-            if (response.ok) {
-                const data = await response.json();
-                document.getElementById('loginForm1').class = "invisible";
-                addUsersToSearchMenu()
-                document.getElementById('usersSearchMenu').class = "visible";
-            } else {
-                alert('Inloggen mislukt. Controleer je gegevens.');
-            }
-          } catch (error) {
-                console.error('Netwerkfout:', error);
-          }
+                if (response.ok) {
+                    const data = await response.json();
+                    loggedInLibrary = data.library || document.getElementById('name_db').value;
+                    setVisible(document.getElementById('loginForm1'), false);
+                    setVisible(document.getElementById('usersSearchInput'), true);
+                    setVisible(document.getElementById('usersSearchMenu'), true);
+                    await addUsersToSearchMenu();
+                } else {
+                    alert('Inloggen mislukt. Controleer je gegevens.');
+                }
+              } catch (error) {
+                    console.error('Netwerkfout:', error);
+              }
         });
+
+        async function addUsersToSearchMenu() {
+            await loadUsers('');
+        }
+
+        async function handleUserSearchMenu() {
+            const query = document.getElementById('usersSearchInput').value;
+            await loadUsers(query);
+        }
+
+        async function loadUsers(query) {
+            const list = document.getElementById('usersSearchMenu');
+            list.innerHTML = '';
+
+            try {
+                const url = `/api/form-handlers/login/users?library=${encodeURIComponent(loggedInLibrary)}&q=${encodeURIComponent(query)}`;
+                const response = await fetch(url);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    data.users.forEach(user => addItem(user));
+                    if (data.users.length === 0) {
+                        const empty = document.createElement('li');
+                        empty.className = 'search-empty';
+                        empty.textContent = 'Geen gebruikers gevonden';
+                        list.appendChild(empty);
+                    }
+                } else {
+                    const error = await response.json();
+                    alert(error.message || 'Gebruikers ophalen mislukt.');
+                }
+            } catch (error) {
+                console.error('Netwerkfout:', error);
+            }
+        }
 
         function addItem(text) {
             const list = document.getElementById('usersSearchMenu');
@@ -80,7 +122,10 @@
             try {
                 const response = await fetch(url, {
                     method: 'POST',
-                    body: JSON.stringify({name: username})
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({library: loggedInLibrary, name: username})
                 })
 
                 if (response.ok) {

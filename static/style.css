@@ -16,11 +16,12 @@ body {
     font-family: Arial, sans-serif;
     background: var(--bg-main);
     color: var(--text-main);
-    &::-webkit-scrollbar {
-        display: none;
-    }
     scrollbar-width: none;
     -ms-overflow-style: none;
+}
+
+body::-webkit-scrollbar {
+    display: none;
 }
 
 .layout {
@@ -40,11 +41,12 @@ body {
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    &::-webkit-scrollbar {
-        display: none;
-    }
     scrollbar-width: none;
     -ms-overflow-style: none;
+}
+
+.sidebar::-webkit-scrollbar {
+    display: none;
 }
 
 .sidebar h1 {
@@ -100,7 +102,7 @@ body {
 }
 
 .invisible {
-    display: none; !IMPORTANT
+    display: none !important;
 }
 
 /* Header van het menu */
@@ -160,11 +162,12 @@ body {
     max-height: 190px;
     overflow: auto;
     border-radius: 8px;
-    &::-webkit-scrollbar {
-        display: none;
-    }
     scrollbar-width: none;
     -ms-overflow-style: none;
+}
+
+.sidebar-search-results::-webkit-scrollbar {
+    display: none;
 }
 
 .search-item,
@@ -177,7 +180,7 @@ body {
 }
 
 .search-empty {
-    color: #064539;
+    color: #fff;
 }
 
 .nav-btn {
@@ -202,11 +205,12 @@ body {
     padding: 24px;
     height: 100vh;
     overflow-y: auto;
-    &::-webkit-scrollbar {
-        display: none;
-    }
     scrollbar-width: none;
     -ms-overflow-style: none;
+}
+
+.content::-webkit-scrollbar {
+    display: none;
 }
 
 .hidden {
