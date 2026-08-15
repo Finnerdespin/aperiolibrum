@@ -132,6 +132,7 @@ body {
 #usersSearchInput,
 #usersSearchMenu {
     text-align: center;
+    width: 612px;
 }
 
 #usersSearchInput {
