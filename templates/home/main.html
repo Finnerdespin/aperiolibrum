@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AperioLibro - Home</title>
+    <link rel="stylesheet" href="../static/style.css">
+</head>
+<body>
+
+    <div class="layout">
+        <aside class="sidebar">
+            <h1>AperioLibro</h1>
+            <a href="/home/" class="nav-btn active">Boeken</a>
+            <a href="#" class="nav-btn">Leden</a>
+            <a href="#" class="nav-btn">Uitleningen</a>
+
+            <div class="sidebar-notification-container">
+                <img id="notification-icon" src="" alt="Meldingen">
+            </div>
+        </aside>
+
+        <main class="content">
+            <h2>Bibliotheek: {{ library }}</h2>
+
+            {% if books %}
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Titel</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for book in books %}
+                                <tr>
+                                    <td>{{ book.name }}</td>
+                                    <td><span class="badge {{ book.state }}">{{ book.state }}</span></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="status-message">Nog geen boeken in deze bibliotheek.</p>
+            {% endif %}
+
+            <p><a href="/logout/">Uitloggen</a></p>
+        </main>
+    </div>
+
+</body>
+</html>
