@@ -129,5 +129,3 @@ def login_form_handler_2():
 
     return jsonify({"status": "success", "user": rows[0][0]}), 200
 
-
-app.run(debug=True)
