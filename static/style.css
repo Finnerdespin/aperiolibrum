@@ -98,7 +98,7 @@ body::-webkit-scrollbar {
 
 /* (In)visibility */
 .visible {
-    display: flex;
+    display: block !important;
 }
 
 .invisible {
