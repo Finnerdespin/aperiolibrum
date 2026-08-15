@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 from psycopg import sql
 import dotenv
 import os
@@ -9,6 +9,9 @@ app = Flask(__name__)
 dotenv.load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
+app.secret_key = os.getenv("SECRET_KEY", "dev-insecure-key")
+SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL")
+LOGIN_SIGNUP_MARKERS = ("/login", "/signup", "/sign-up", "/sign_up", "/register")
 
 
 def sql_command(sql_query, params=()):
@@ -34,13 +37,38 @@ def home():
     return render_template("main.html")
 
 
+@app.route("/ping")
+def ping():
+    return "pong"
+
+
 @app.route("/login/")
 def login_route():
     return render_template("login/main.html")
 
 @app.route("/home/")
 def home_menu():
-    return "Hello!"
+    library = session.get("library")
+    if not library:
+        return redirect(url_for("home"))
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT uuid, name, state FROM {} ORDER BY name").format(
+                sql.Identifier("books", library)
+            )
+        )
+    except psycopg.Error:
+        rows = []
+
+    books = [{"uuid": r[0], "name": r[1], "state": r[2]} for r in rows]
+    return render_template("home/main.html", books=books, library=library)
+
+
+@app.route("/logout/")
+def logout():
+    session.clear()
+    return redirect(url_for("home"))
 
 
 @app.route("/api/form-handlers/login/1", methods=["POST"])
@@ -77,6 +105,7 @@ def login_form_handler_1():
     if not result:
         return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je gegevens."}), 401
 
+    session["library"] = name_db
     return jsonify({"status": "success", "library": name_db}), 200
 
 
@@ -127,5 +156,9 @@ def login_form_handler_2():
     if not rows:
         return jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401
 
+    session["user"] = rows[0][0]
     return jsonify({"status": "success", "user": rows[0][0]}), 200
 
+
+if __name__ == "__main__":
+    app.run(debug=True)
