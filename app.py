@@ -38,6 +38,10 @@ def home():
 def login_route():
     return render_template("login/main.html")
 
+@app.route("/home/")
+def home_menu():
+    return "Hello!"
+
 
 @app.route("/api/form-handlers/login/1", methods=["POST"])
 def login_form_handler_1():
@@ -124,3 +128,6 @@ def login_form_handler_2():
         return jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401
 
     return jsonify({"status": "success", "user": rows[0][0]}), 200
+
+
+app.run(debug=True)

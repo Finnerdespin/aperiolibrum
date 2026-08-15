@@ -150,10 +150,10 @@ body::-webkit-scrollbar {
 }
 
 #sidebar-search-input {
-    width: 100%;
     margin-bottom: 8px;
     background: #064539;
-    color: #d3d8db
+    color: #d3d8db;
+    width: 100%
 }
 
 .sidebar-search-results {
