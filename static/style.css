@@ -360,3 +360,29 @@ button.danger {
 .status-message.ok {
     color: #0b7a31;
 }
+
+/* Status badges voor boeken */
+.badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: bold;
+    background: #e8e8e8;
+    color: #555;
+}
+
+.badge[class*="available"] {
+    background: #e3f7ea;
+    color: #0b7a31;
+}
+
+.badge[class*="loaned"] {
+    background: #fdecec;
+    color: #b00020;
+}
+
+.badge[class*="reserved"] {
+    background: #fff3e0;
+    color: #a05a00;
+}
