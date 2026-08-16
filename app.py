@@ -1,5 +1,6 @@
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 from psycopg import sql
+from uuid import uuid4
 import dotenv
 import os
 import bcrypt
@@ -12,6 +13,7 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 app.secret_key = os.getenv("SECRET_KEY", "dev-insecure-key")
 SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL")
 LOGIN_SIGNUP_MARKERS = ("/login", "/signup", "/sign-up", "/sign_up", "/register")
+LIBRARY_SESSION_MAX_AGE_DAYS = 30
 
 
 def sql_command(sql_query, params=()):
@@ -22,14 +24,58 @@ def sql_command(sql_query, params=()):
             return cur.fetchall()
 
 
+def sql_execute(sql_query, params=()):
+    """Voert een SQL query uit die de database wijzigt (INSERT/UPDATE/DELETE)."""
+    with psycopg.connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql_query, params)
+            conn.commit()
+
+
+def sql_transaction(queries):
+    """Voert meerdere SQL queries uit in één transactie."""
+    with psycopg.connect(DATABASE_URL) as conn:
+        with conn.cursor() as cur:
+            for query, params in queries:
+                cur.execute(query, params)
+        conn.commit()
+
+
 def users_table(library):
     """Geeft een veilig gequote identifier voor db_users.<library>."""
     return sql.Identifier("db_users", library)
 
 
+def books_table(library):
+    """Geeft een veilig gequote identifier voor books.<library>."""
+    return sql.Identifier("books", library)
+
+
+def loans_table(library):
+    """Geeft een veilig gequote identifier voor loans.<library>."""
+    return sql.Identifier("loans", library)
+
+
 def full_name_sql():
     """SQL expressie die de volledige naam van een gebruiker opbouwt."""
     return sql.SQL("trim(concat_ws(' ', first_name, middle_name, last_name))")
+
+
+def logged_in():
+    return bool(session.get("library") and session.get("user"))
+
+
+def is_privileged():
+    return session.get("user_role") in ("owner", "admin")
+
+
+@app.context_processor
+def inject_session_context():
+    return {
+        "library": session.get("library"),
+        "role": session.get("user_role"),
+        "user_name": session.get("user_name"),
+    }
 
 
 @app.route("/")
@@ -48,21 +94,115 @@ def login_route():
 
 @app.route("/home/")
 def home_menu():
-    library = session.get("library")
-    if not library:
+    if not logged_in():
         return redirect(url_for("home"))
 
+    library = session["library"]
     try:
         rows = sql_command(
             sql.SQL("SELECT uuid, name, state FROM {} ORDER BY name").format(
-                sql.Identifier("books", library)
+                books_table(library)
             )
         )
     except psycopg.Error:
         rows = []
 
     books = [{"uuid": r[0], "name": r[1], "state": r[2]} for r in rows]
-    return render_template("home/main.html", books=books, library=library)
+    return render_template("home/main.html", books=books, active="home")
+
+
+@app.route("/users/")
+def users_menu():
+    if not logged_in():
+        return redirect(url_for("home"))
+    if not is_privileged():
+        return redirect(url_for("home_menu"))
+
+    library = session["library"]
+    members = []
+    try:
+        mrows = sql_command(
+            sql.SQL("SELECT uuid, {0}, role, use_password, hashed_password FROM {1} ORDER BY last_name, first_name").format(
+                full_name_sql(),
+                users_table(library),
+            )
+        )
+        members = [
+            {
+                "uuid": str(r[0]),
+                "name": r[1],
+                "role": r[2],
+                "use_password": bool(r[3]),
+                "has_password": r[4] is not None and r[4].strip() not in ("", "NULL"),
+            }
+            for r in mrows
+        ]
+    except psycopg.Error:
+        members = []
+
+    return render_template("users/main.html", members=members, active="users")
+
+
+@app.route("/loans/")
+def loans_menu():
+    if not logged_in():
+        return redirect(url_for("home"))
+
+    library = session["library"]
+    role = session.get("user_role")
+    loans = []
+    available_books = []
+    users = []
+
+    try:
+        loan_rows = sql_command(
+            sql.SQL("""SELECT b.name, {0}, l.loaned_at, l.due_date, l.book_uuid
+                       FROM {1} l
+                       JOIN {2} b ON b.uuid = l.book_uuid
+                       JOIN {3} u ON u.uuid = l.user_uuid
+                       ORDER BY l.loaned_at DESC""").format(
+                full_name_sql(),
+                loans_table(library),
+                books_table(library),
+                users_table(library),
+            )
+        )
+        loans = [
+            {
+                "book": r[0],
+                "user": r[1],
+                "loaned_at": r[2].date() if r[2] else None,
+                "due_date": r[3],
+                "book_uuid": str(r[4]),
+            }
+            for r in loan_rows
+        ]
+
+        if role in ("owner", "admin"):
+            book_rows = sql_command(
+                sql.SQL("SELECT uuid, name FROM {} WHERE state = 'available' ORDER BY name").format(
+                    books_table(library)
+                )
+            )
+            available_books = [{"uuid": str(r[0]), "name": r[1]} for r in book_rows]
+
+            user_rows = sql_command(
+                sql.SQL("SELECT uuid, {0} FROM {1} ORDER BY last_name, first_name").format(
+                    full_name_sql(),
+                    users_table(library),
+                )
+            )
+            users = [{"uuid": str(r[0]), "name": r[1]} for r in user_rows]
+    except psycopg.Error:
+        pass
+
+    return render_template(
+        "loans/main.html",
+        loans=loans,
+        available_books=available_books,
+        users=users,
+        active="loans",
+    )
 
 
 @app.route("/logout/")
@@ -105,8 +245,45 @@ def login_form_handler_1():
     if not result:
         return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je gegevens."}), 401
 
+    token = str(uuid4())
+    try:
+        sql_execute(
+            "INSERT INTO library_sessions (token, name_db) VALUES (%s, %s)",
+            (token, name_db),
+        )
+        sql_execute(
+            "DELETE FROM library_sessions WHERE created_at < now() - make_interval(days => %s)",
+            (LIBRARY_SESSION_MAX_AGE_DAYS,),
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
     session["library"] = name_db
-    return jsonify({"status": "success", "library": name_db}), 200
+    return jsonify({"status": "success", "library": name_db, "token": token}), 200
+
+
+@app.route("/api/form-handlers/login/session", methods=["POST"])
+def login_session():
+    data = request.get_json(silent=True) or {}
+    token = (data.get("token") or "").strip()
+
+    if not token:
+        return jsonify({"status": "fail", "message": "Geen sessie opgegeven"}), 400
+
+    try:
+        sql_execute(
+            "DELETE FROM library_sessions WHERE created_at < now() - make_interval(days => %s)",
+            (LIBRARY_SESSION_MAX_AGE_DAYS,),
+        )
+        rows = sql_command("SELECT name_db FROM library_sessions WHERE token = %s", (token,))
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if not rows:
+        return jsonify({"status": "fail", "message": "Sessie verlopen of ongeldig"}), 401
+
+    session["library"] = rows[0][0]
+    return jsonify({"status": "success", "library": rows[0][0]}), 200
 
 
 @app.route("/api/form-handlers/login/users", methods=["GET"])
@@ -145,7 +322,7 @@ def login_form_handler_2():
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT {0}, use_password, hashed_password FROM {1} WHERE {0} = %s LIMIT 1").format(
+            sql.SQL("SELECT uuid, {0}, role, use_password, hashed_password FROM {1} WHERE {0} = %s LIMIT 1").format(
                 full_name_sql(),
                 users_table(library),
             ),
@@ -157,15 +334,18 @@ def login_form_handler_2():
     if not rows:
         return jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401
 
-    full_name, use_password, hashed_password = rows[0]
+    user_uuid, full_name, role, use_password, hashed_password = rows[0]
 
-    # Alleen een wachtwoord nodig als dit expliciet is ingeschakeld én een hash bestaat
-    has_password = bool(use_password) and hashed_password is not None and hashed_password.strip() not in ("", "NULL")
+    # Een wachtwoord is nodig als er een hash bestaat én (het gebruik expliciet is ingeschakeld
+    # of het een bevoorrechte rol betreft)
+    has_password = hashed_password is not None and hashed_password.strip() not in ("", "NULL")
+    privileged = role in ("owner", "admin")
+    password_required = has_password and (bool(use_password) or privileged)
 
-    if has_password and not password:
+    if password_required and not password:
         return jsonify({"status": "need_password", "user": full_name}), 200
 
-    if has_password:
+    if password_required:
         if isinstance(hashed_password, str):
             hashed_password = hashed_password.encode("utf-8")
         try:
@@ -175,8 +355,146 @@ def login_form_handler_2():
         if not valid:
             return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je wachtwoord."}), 401
 
-    session["user"] = full_name
+    session["library"] = library
+    session["user"] = str(user_uuid)
+    session["user_name"] = full_name
+    session["user_role"] = role
     return jsonify({"status": "success", "user": full_name}), 200
+
+
+@app.route("/api/members", methods=["POST"])
+def create_member():
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    first_name = (data.get("first_name") or "").strip()
+    middle_name = (data.get("middle_name") or "").strip() or None
+    last_name = (data.get("last_name") or "").strip()
+    new_role = (data.get("role") or "user").strip()
+    password = data.get("password") or ""
+
+    if not first_name or not last_name:
+        return jsonify({"status": "fail", "message": "Voor- en achternaam zijn verplicht"}), 400
+    if new_role not in ("user", "admin", "owner"):
+        return jsonify({"status": "fail", "message": "Ongeldige rol"}), 400
+    if password and len(password) < 8:
+        return jsonify({"status": "fail", "message": "Wachtwoord moet minimaal 8 tekens bevatten"}), 400
+
+    if password:
+        hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+        use_password = True
+    else:
+        hashed = "NULL"
+        use_password = False
+
+    try:
+        sql_execute(
+            sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password) VALUES (%s, %s, %s, %s, %s, %s)").format(
+                users_table(library)
+            ),
+            (first_name, middle_name, last_name, new_role, use_password, hashed),
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Lid toegevoegd"}), 200
+
+
+@app.route("/api/members/<user_uuid>/password", methods=["POST"])
+def set_member_password(user_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role != "owner":
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    password = data.get("password") or ""
+    if len(password) < 8:
+        return jsonify({"status": "fail", "message": "Wachtwoord moet minimaal 8 tekens bevatten"}), 400
+
+    hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET use_password = TRUE, hashed_password = %s WHERE uuid = %s").format(
+                users_table(library)
+            ),
+            (hashed, user_uuid),
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Wachtwoord ingesteld"}), 200
+
+
+@app.route("/api/members/<user_uuid>/password", methods=["DELETE"])
+def remove_member_password(user_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role != "owner":
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET use_password = FALSE, hashed_password = 'NULL' WHERE uuid = %s").format(
+                users_table(library)
+            ),
+            (user_uuid,),
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Wachtwoord verwijderd"}), 200
+
+
+@app.route("/api/loans", methods=["POST"])
+def create_loan():
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("owner", "admin"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    book_uuid = (data.get("book_uuid") or "").strip()
+    user_uuid = (data.get("user_uuid") or "").strip()
+    due_date = (data.get("due_date") or "").strip() or None
+
+    if not book_uuid or not user_uuid:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    try:
+        sql_transaction(
+            [
+                (sql.SQL("DELETE FROM {0} WHERE book_uuid = %s").format(loans_table(library)), (book_uuid,)),
+                (sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date) VALUES (%s, %s, %s)").format(loans_table(library)), (book_uuid, user_uuid, due_date)),
+                (sql.SQL("UPDATE {0} SET state = 'loaned' WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+            ]
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Boek uitgeleend"}), 200
+
+
+@app.route("/api/loans/<book_uuid>/return", methods=["POST"])
+def return_loan(book_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("owner", "admin"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        sql_transaction(
+            [
+                (sql.SQL("DELETE FROM {0} WHERE book_uuid = %s").format(loans_table(library)), (book_uuid,)),
+                (sql.SQL("UPDATE {0} SET state = 'available' WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+            ]
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Boek teruggebracht"}), 200
 
 
 if __name__ == "__main__":

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Uitleningen{% endblock %}
+
+{% block content %}
+    {% if role in ('owner', 'admin') %}
+        <form id="loanForm" class="card-form">
+            <h3>Nieuw uitlenen</h3>
+            <div class="inline-form">
+                <select id="loan-book" required>
+                    <option value="">Kies een boek...</option>
+                    {% for book in available_books %}
+                        <option value="{{ book.uuid }}">{{ book.name }}</option>
+                    {% endfor %}
+                </select>
+                <select id="loan-user" required>
+                    <option value="">Kies een lener...</option>
+                    {% for user in users %}
+                        <option value="{{ user.uuid }}">{{ user.name }}</option>
+                    {% endfor %}
+                </select>
+                <input type="date" id="loan-due">
+                <button type="submit" class="primary">Uitlenen</button>
+            </div>
+            <p id="loanStatus" class="status-message"></p>
+        </form>
+    {% endif %}
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Boek</th>
+                    <th>Lener</th>
+                    <th>Uitgeleend op</th>
+                    <th>Inleverdatum</th>
+                    {% if role in ('owner', 'admin') %}<th>Actie</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for loan in loans %}
+                    <tr>
+                        <td>{{ loan.book }}</td>
+                        <td>{{ loan.user }}</td>
+                        <td>{{ loan.loaned_at }}</td>
+                        <td>{{ loan.due_date or '-' }}</td>
+                        {% if role in ('owner', 'admin') %}
+                            <td><button class="loan-return danger" data-uuid="{{ loan.book_uuid }}">Terugbrengen</button></td>
+                        {% endif %}
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5">Geen uitleningen op dit moment.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const loanForm = document.getElementById('loanForm');
+    if (loanForm) {
+        loanForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const statusEl = document.getElementById('loanStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
+
+            try {
+                const response = await fetch('/api/loans', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        book_uuid: document.getElementById('loan-book').value,
+                        user_uuid: document.getElementById('loan-user').value,
+                        due_date: document.getElementById('loan-due').value
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Uitlenen mislukt');
+                statusEl.className = 'status-message ok';
+                statusEl.textContent = data.message;
+                setTimeout(() => location.reload(), 800);
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = error.message;
+            }
+        });
+    }
+
+    document.querySelectorAll('.loan-return').forEach(button => {
+        button.addEventListener('click', async () => {
+            if (!confirm('Dit boek terugbrengen?')) return;
+
+            try {
+                const response = await fetch(`/api/loans/${button.dataset.uuid}/return`, {method: 'POST'});
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Terugbrengen mislukt');
+                location.reload();
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -223,7 +223,8 @@ th {
     margin: 0 0 6px;
 }
 
-input {
+input,
+button {
     border: 1px solid #bfbfbf;
     border-radius: 8px;
     padding: 8px 10px;
@@ -300,4 +301,55 @@ button.danger {
 .badge[class*="reserved"] {
     background: #fff3e0;
     color: #a05a00;
+}
+
+/* Bewerkpaneel voor leden (overlay/modal) */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-overlay.hidden {
+    display: none;
+}
+
+.member-edit-panel {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    display: grid;
+    gap: 10px;
+    width: 100%;
+    max-width: 480px;
+    margin: 16px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+}
+
+.member-edit-panel h3 {
+    margin: 0 0 4px;
+    color: var(--primary);
+}
+
+.member-edit-panel label {
+    font-weight: bold;
+    font-size: 14px;
+}
+
+/* Hint op de loginpagina bij een hervatte bibliotheeksessie */
+#sessionHint {
+    margin-top: 12px;
+    font-size: 14px;
+    color: #555;
+}
+
+#sessionHint a {
+    color: var(--primary);
+    cursor: pointer;
+    text-decoration: underline;
 }
