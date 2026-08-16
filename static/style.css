@@ -55,47 +55,6 @@ body::-webkit-scrollbar {
     color: #0a151c
 }
 
-.sidebar-notification-container {
-    margin-top: auto;
-    padding-top: 20px;
-    display: flex;
-    justify-content: flex-start; /* Lijn uit naar links */
-    align-items: center;
-}
-
-#notification-icon {
-    width: 24px; /* Pas de grootte naar wens aan */
-    height: 24px;
-    cursor: pointer;
-    transition: transform 0.2s ease;
-}
-
-#notification-icon:hover {
-    transform: scale(1.1); /* Subtiel effect bij eroverheen bewegen */
-}
-
-/* Zorg dat de container de basis is voor de positie van het menu */
-.sidebar-notification-container {
-    position: relative;
-    margin-top: auto;
-    padding-top: 20px;
-}
-
-/* Het dropdown menu zelf */
-.notification-dropdown {
-    position: absolute;
-    bottom: 55px; /* Neergezet boven het icoontje */
-    left: 0;
-    width: 220px;
-    background: #2d2d44;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-    z-index: 100;
-    color: #fff;
-}
-
-
 /* (In)visibility */
 .visible {
     display: block !important;
@@ -103,50 +62,6 @@ body::-webkit-scrollbar {
 
 .invisible {
     display: none !important;
-}
-
-/* Header van het menu */
-.dropdown-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 10px;
-    border-bottom: 1px solid #444;
-    font-size: 12px;
-    font-weight: bold;
-}
-
-#clear-notifications-btn {
-    background: transparent;
-    border: 0;
-    color: var(--primary);
-    cursor: pointer;
-    font-size: 11px;
-}
-
-/* De lijst met meldingen */
-#notification-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    max-height: 200px;
-    overflow-y: auto;
-}
-
-#notification-list li {
-    padding: 8px 10px;
-    font-size: 13px;
-    border-bottom: 1px solid #3d3d5c;
-}
-
-#notification-list li:last-child {
-    border-bottom: 0;
-}
-
-.no-notifications-text {
-    color: #aaa;
-    text-align: center;
-    font-style: italic;
 }
 
 #sidebar-search-input {

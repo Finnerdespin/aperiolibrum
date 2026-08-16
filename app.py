@@ -138,13 +138,14 @@ def login_form_handler_2():
     data = request.get_json(silent=True) or {}
     library = (data.get("library") or "").strip()
     name = (data.get("name") or "").strip()
+    password = data.get("password") or ""
 
     if not library or not name:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT {0} FROM {1} WHERE {0} = %s LIMIT 1").format(
+            sql.SQL("SELECT {0}, use_password, hashed_password FROM {1} WHERE {0} = %s LIMIT 1").format(
                 full_name_sql(),
                 users_table(library),
             ),
@@ -156,8 +157,26 @@ def login_form_handler_2():
     if not rows:
         return jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401
 
-    session["user"] = rows[0][0]
-    return jsonify({"status": "success", "user": rows[0][0]}), 200
+    full_name, use_password, hashed_password = rows[0]
+
+    # Alleen een wachtwoord nodig als dit expliciet is ingeschakeld én een hash bestaat
+    has_password = bool(use_password) and hashed_password is not None and hashed_password.strip() not in ("", "NULL")
+
+    if has_password and not password:
+        return jsonify({"status": "need_password", "user": full_name}), 200
+
+    if has_password:
+        if isinstance(hashed_password, str):
+            hashed_password = hashed_password.encode("utf-8")
+        try:
+            valid = bcrypt.checkpw(password.encode("utf-8"), hashed_password)
+        except ValueError:
+            valid = False
+        if not valid:
+            return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je wachtwoord."}), 401
+
+    session["user"] = full_name
+    return jsonify({"status": "success", "user": full_name}), 200
 
 
 if __name__ == "__main__":

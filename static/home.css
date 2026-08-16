@@ -130,7 +130,8 @@ body {
 /* Login formulier: gecentreerd (br werkt pas weer in blok-layout) */
 #loginForm1,
 #usersSearchInput,
-#usersSearchMenu {
+#usersSearchMenu,
+#passwordForm {
     text-align: center;
     width: 612px;
 }

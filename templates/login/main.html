@@ -25,12 +25,18 @@
                 </form>
                 <input type="text" id="usersSearchInput" onkeyup="handleUserSearchMenu()" placeholder="Zoek.." title="Typ je naam..." class="invisible">
                 <ul id="usersSearchMenu" class="invisible"></ul>
+                <form id="passwordForm" class="invisible">
+                    <label for="password_user">Wachtwoord:</label><br>
+                    <input type="password" id="password_user" name="password_user" required><br><br>
+                    <input type="submit" value="Verder">
+                </form>
             </main>
         </div>
 
     </body>
     <script>
         let loggedInLibrary = null;
+        let selectedUser = null;
 
         function setVisible(element, visible) {
             element.classList.remove(visible ? 'invisible' : 'visible');
@@ -117,6 +123,10 @@
         async function sendUserToApi(event, username) {
             event.preventDefault();
 
+            await requestLogin(username, '');
+        }
+
+        async function requestLogin(username, password) {
             const url = '/api/form-handlers/login/2';
 
             try {
@@ -125,18 +135,39 @@
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({library: loggedInLibrary, name: username})
-                })
+                    body: JSON.stringify({library: loggedInLibrary, name: username, password: password})
+                });
 
-                if (response.ok) {
+                const data = await response.json();
+
+                if (data.status === 'need_password') {
+                    selectedUser = username;
+                    setVisible(document.getElementById('usersSearchInput'), false);
+                    setVisible(document.getElementById('usersSearchMenu'), false);
+                    setVisible(document.getElementById('passwordForm'), true);
+                    document.getElementById('password_user').value = '';
+                    document.getElementById('password_user').focus();
+                } else if (response.ok) {
                     window.location.href = "/home/"
                 } else {
-                    alert("Inloggen mislukt. Check de inloggegevens.")
+                    alert(data.message || "Inloggen mislukt. Check de inloggegevens.")
                 }
             } catch (error) {
                 console.error("Netwerkfout: " + error)
             }
         }
+
+        document.getElementById('passwordForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            const password = document.getElementById('password_user').value;
+            if (!selectedUser) {
+                alert("Selecteer eerst een gebruiker.")
+                return;
+            }
+
+            await requestLogin(selectedUser, password);
+        });
 
     </script>
 </html>
