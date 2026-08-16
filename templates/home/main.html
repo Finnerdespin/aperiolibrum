@@ -1,211 +1,91 @@
 {% extends "base.html" %}
 
-{% block title %}Home{% endblock %}
+{% block title %}Dashboard{% endblock %}
 
 {% block content %}
-    {% if role in ('owner', 'admin') %}
-        <div class="file-actions">
-            <button id="newBookBtn" class="primary">Nieuw boek</button>
+    <div class="widget-grid">
+        <div class="widget-card">
+            <div class="widget-value">{{ stats.total_books }}</div>
+            <div class="widget-label">Boeken in totaal</div>
         </div>
+        <div class="widget-card">
+            <div class="widget-value">{{ stats.loaned_books }}</div>
+            <div class="widget-label">Uitgeleend</div>
+        </div>
+        <div class="widget-card {{ 'alert' if stats.overdue > 0 }}">
+            <div class="widget-value">{{ stats.overdue }}</div>
+            <div class="widget-label">Over tijd</div>
+        </div>
+        <div class="widget-card">
+            <div class="widget-value">{{ stats.members }}</div>
+            <div class="widget-label">Leden</div>
+        </div>
+        <div class="widget-card">
+            <div class="widget-value">{{ stats.genres }}</div>
+            <div class="widget-label">Genres</div>
+        </div>
+    </div>
+
+    <h3>Boeken per genre</h3>
+    {% if genre_counts %}
+        {% set max_genre = genre_counts[0].count %}
+        <div class="chart">
+            {% for g in genre_counts %}
+                <div class="bar-row">
+                    <span class="bar-label">{{ g.label }}</span>
+                    <span class="bar-track"><span class="bar-fill" style="width: {{ (g.count * 100 // max_genre) if max_genre else 0 }}%"></span></span>
+                    <span class="bar-count">{{ g.count }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="status-message">Nog geen boeken.</p>
     {% endif %}
 
-    {% if books %}
+    <h3>Uitleningen per maand</h3>
+    {% if loans_per_month %}
+        {% set max_month = loans_per_month | map(attribute='count') | max %}
+        <div class="chart">
+            {% for m in loans_per_month %}
+                <div class="bar-row">
+                    <span class="bar-label">{{ m.month }}</span>
+                    <span class="bar-track"><span class="bar-fill" style="width: {{ (m.count * 100 // max_month) if max_month else 0 }}%"></span></span>
+                    <span class="bar-count">{{ m.count }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="status-message">Nog geen uitleningen.</p>
+    {% endif %}
+
+    <h3>Recente uitleningen</h3>
+    {% if recent_loans %}
         <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
-                        <th>Code</th>
-                        <th>Titel</th>
-                        <th>Genre</th>
-                        <th>Status</th>
-                        {% if role in ('owner', 'admin') %}<th>Acties</th>{% endif %}
+                        <th>Boek</th>
+                        <th>Lener</th>
+                        <th>Uitgeleend op</th>
+                        <th>Inleverdatum</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for book in books %}
+                    {% for loan in recent_loans %}
                         <tr>
-                            <td>{{ book.code or '-' }}</td>
-                            <td>{{ book.name }}</td>
-                            <td>{{ book.genre or '-' }}</td>
-                            <td><span class="badge {{ book.state }}">{{ book.state }}</span></td>
-                            {% if role in ('owner', 'admin') %}
-                                <td>
-                                    <button class="book-edit-btn"
-                                            data-uuid="{{ book.uuid }}"
-                                            data-name="{{ book.name }}"
-                                            data-genre="{{ book.genre or '' }}">Bewerken</button>
-                                    <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
-                                </td>
-                            {% endif %}
+                            <td>{{ loan.book }}</td>
+                            <td>{{ loan.user }}</td>
+                            <td>{{ loan.loaned_at }}</td>
+                            <td>
+                                {{ loan.due_date or '-' }}
+                                {% if loan.overdue %}<span class="badge loaned">Over tijd</span>{% endif %}
+                            </td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
     {% else %}
-        <p class="status-message">Nog geen boeken in deze bibliotheek.</p>
-    {% endif %}
-
-    {% if role in ('owner', 'admin') %}
-        <div id="newBookModal" class="modal-overlay hidden">
-            <div class="member-edit-panel">
-                <h3>Nieuw boek toevoegen</h3>
-                <label for="newBookName">Titel:</label>
-                <input type="text" id="newBookName">
-                <label for="newBookGenre">Genre:</label>
-                <select id="newBookGenre">
-                    <option value="">Geen genre</option>
-                    {% for genre in genres %}
-                        <option value="{{ genre }}">{{ genre }}</option>
-                    {% endfor %}
-                </select>
-                <div class="file-actions">
-                    <button id="newBookSave" class="primary">Toevoegen</button>
-                    <button id="newBookCancel">Annuleren</button>
-                </div>
-                <p id="newBookStatus" class="status-message"></p>
-            </div>
-        </div>
-
-        <div id="editBookModal" class="modal-overlay hidden">
-            <div class="member-edit-panel">
-                <h3>Boek bewerken</h3>
-                <label for="editBookName">Titel:</label>
-                <input type="text" id="editBookName">
-                <label for="editBookGenre">Genre:</label>
-                <select id="editBookGenre">
-                    <option value="">Geen genre</option>
-                    {% for genre in genres %}
-                        <option value="{{ genre }}">{{ genre }}</option>
-                    {% endfor %}
-                </select>
-                <div class="file-actions">
-                    <button id="editBookSave" class="primary">Opslaan</button>
-                    <button id="editBookCancel">Annuleren</button>
-                </div>
-                <p id="editBookStatus" class="status-message"></p>
-            </div>
-        </div>
-    {% endif %}
-{% endblock %}
-
-{% block scripts %}
-    {% if role in ('owner', 'admin') %}
-    <script>
-        const newBookModal = document.getElementById('newBookModal');
-        const editBookModal = document.getElementById('editBookModal');
-        let editingBookUuid = null;
-
-        document.getElementById('newBookBtn').addEventListener('click', () => {
-            document.getElementById('newBookName').value = '';
-            document.getElementById('newBookGenre').value = '';
-            document.getElementById('newBookStatus').className = 'status-message';
-            document.getElementById('newBookStatus').textContent = '';
-            newBookModal.classList.remove('hidden');
-            document.getElementById('newBookName').focus();
-        });
-
-        function closeNewBookModal() {
-            newBookModal.classList.add('hidden');
-        }
-
-        document.getElementById('newBookCancel').addEventListener('click', closeNewBookModal);
-
-        newBookModal.addEventListener('click', (event) => {
-            if (event.target === newBookModal) closeNewBookModal();
-        });
-
-        document.getElementById('newBookSave').addEventListener('click', async () => {
-            const statusEl = document.getElementById('newBookStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = '';
-
-            try {
-                const response = await fetch('/api/books', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        name: document.getElementById('newBookName').value,
-                        genre: document.getElementById('newBookGenre').value
-                    })
-                });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'Toevoegen mislukt');
-                location.reload();
-            } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = error.message;
-            }
-        });
-
-        document.querySelectorAll('.book-edit-btn').forEach(button => {
-            button.addEventListener('click', () => {
-                editingBookUuid = button.dataset.uuid;
-                document.getElementById('editBookName').value = button.dataset.name;
-                document.getElementById('editBookGenre').value = button.dataset.genre;
-                document.getElementById('editBookStatus').className = 'status-message';
-                document.getElementById('editBookStatus').textContent = '';
-                editBookModal.classList.remove('hidden');
-                document.getElementById('editBookName').focus();
-            });
-        });
-
-        function closeEditBookModal() {
-            editBookModal.classList.add('hidden');
-        }
-
-        document.getElementById('editBookCancel').addEventListener('click', closeEditBookModal);
-
-        editBookModal.addEventListener('click', (event) => {
-            if (event.target === editBookModal) closeEditBookModal();
-        });
-
-        document.getElementById('editBookSave').addEventListener('click', async () => {
-            const statusEl = document.getElementById('editBookStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = '';
-
-            try {
-                const response = await fetch(`/api/books/${editingBookUuid}`, {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        name: document.getElementById('editBookName').value,
-                        genre: document.getElementById('editBookGenre').value
-                    })
-                });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
-                location.reload();
-            } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = error.message;
-            }
-        });
-
-        document.querySelectorAll('.book-delete-btn').forEach(button => {
-            button.addEventListener('click', async () => {
-                if (!confirm('Dit boek definitief verwijderen?')) return;
-
-                try {
-                    const response = await fetch(`/api/books/${button.dataset.uuid}`, {method: 'DELETE'});
-                    const data = await response.json();
-                    if (!response.ok) throw new Error(data.message || 'Verwijderen mislukt');
-                    location.reload();
-                } catch (error) {
-                    alert(error.message);
-                }
-            });
-        });
-
-        [newBookModal, editBookModal].forEach(modal => {
-            document.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape') {
-                    closeNewBookModal();
-                    closeEditBookModal();
-                }
-            });
-        });
-    </script>
+        <p class="status-message">Geen uitleningen op dit moment.</p>
     {% endif %}
 {% endblock %}

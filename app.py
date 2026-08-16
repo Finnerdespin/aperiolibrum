@@ -1,23 +1,26 @@
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for, Response
 from psycopg import sql
 from uuid import uuid4
 import dotenv
-import json
+import io
+import csv
 import os
 import re
-import urllib.request
 import bcrypt
 import psycopg
+import json
+import urllib.request
 from datetime import date
+from werkzeug.exceptions import HTTPException
 
 app = Flask(__name__)
 dotenv.load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 app.secret_key = os.getenv("SECRET_KEY", "dev-insecure-key")
-SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL")
 LOGIN_SIGNUP_MARKERS = ("/login", "/signup", "/sign-up", "/sign_up", "/register")
 LIBRARY_SESSION_MAX_AGE_DAYS = 30
+DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
 
 
 def sql_command(sql_query, params=()):
@@ -65,6 +68,11 @@ def genres_table(library):
     return sql.Identifier("genres", library)
 
 
+def reservations_table(library):
+    """Geeft een veilig gequote identifier voor reservations.<library>."""
+    return sql.Identifier("reservations", library)
+
+
 def first_alpha(s):
     """Geeft de eerste letter van een string terug, of 'X' als die er niet is."""
     for ch in (s or ""):
@@ -95,20 +103,113 @@ def normalize_code(value):
     return code or None
 
 
-def send_notification(text):
-    """Stuurt een melding naar Slack (best effort, alleen als een webhook is ingesteld)."""
-    if not SLACK_WEBHOOK_URL:
+def genre_code_prefix(library, genre_name):
+    """Geeft het codevoorvoegsel voor een genre: de eigen code, of afgeleid van de naam."""
+    if not genre_name:
+        return None
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT code FROM {0} WHERE name = %s").format(genres_table(library)),
+            (genre_name,),
+        )
+    except psycopg.Error:
+        rows = []
+    if rows and rows[0][0]:
+        return rows[0][0]
+    return normalize_code(genre_name)
+
+
+def ensure_reservations_table(library):
+    """Maakt de reservatietabel aan als die nog niet bestaat."""
+    sql_execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS reservations"))
+    sql_execute(
+        sql.SQL("""CREATE TABLE IF NOT EXISTS {0} (
+                       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                       book_uuid uuid NOT NULL,
+                       user_uuid uuid NOT NULL,
+                       reserved_at timestamptz DEFAULT now()
+                   )""").format(reservations_table(library))
+    )
+
+
+def csv_response(filename, header, rows):
+    """Geeft rijen terug als downloadbare CSV."""
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(header)
+    writer.writerows(rows)
+    resp = Response(buf.getvalue(), mimetype="text/csv")
+    resp.headers["Content-Disposition"] = f"attachment; filename={filename}"
+    return resp
+
+
+def discord_error_payload(status_code, ip, target_url, full_request, full_response):
+    """Bouwt het Discord webhook payload op uit het discord_error template."""
+    with open(os.path.join(app.root_path, "templates", "discord_error"), encoding="utf-8") as f:
+        payload = f.read()
+    replacements = {
+        "{TARGET IP}": str(ip or ""),
+        "{IP}": str(ip or ""),
+        "{STATUS_CODE}": str(status_code),
+        "{TARGET_URL}": str(target_url or ""),
+        "{FULL_REQUEST}": str(full_request or "")[:3900],
+        "{FULL_RESPONSE}": str(full_response or "")[:3900],
+    }
+    for key, value in replacements.items():
+        payload = payload.replace(key, json.dumps(str(value))[1:-1])
+    return payload
+
+
+def build_full_request():
+    """Bouwt een tekstuele weergave van het huidige verzoek."""
+    lines = [f"{request.method} {request.url}"]
+    lines += [f"{k}: {v}" for k, v in request.headers.items()]
+    try:
+        body = request.get_data(as_text=True)
+    except Exception:
+        body = ""
+    if body:
+        lines.append("")
+        lines.append(body)
+    return "\n".join(lines)
+
+
+def build_full_response(response):
+    """Bouwt een tekstuele weergave van de gegeven Flask response."""
+    lines = [f"HTTP {response.status_code} {response.status}"]
+    lines += [f"{k}: {v}" for k, v in response.headers.items()]
+    if not response.direct_passthrough:
+        try:
+            body = response.get_data(as_text=True)
+        except Exception:
+            body = ""
+        if body:
+            lines.append("")
+            lines.append(body)
+    return "\n".join(lines)
+
+
+def send_discord_error(status_code, ip, target_url, full_request, full_response):
+    """Stuurt een foutmelding naar de Discord webhook."""
+    if not DISCORD_WEBHOOK_URL:
         return
     try:
-        payload = json.dumps({"text": text}).encode("utf-8")
+        body = discord_error_payload(
+            status_code, ip, target_url, full_request, full_response
+        ).encode("utf-8")
         req = urllib.request.Request(
-            SLACK_WEBHOOK_URL,
-            data=payload,
-            headers={"Content-Type": "application/json"},
+            DISCORD_WEBHOOK_URL,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            },
+            method="POST",
         )
-        urllib.request.urlopen(req, timeout=5)
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            resp.read()
     except Exception:
-        pass
+        app.logger.exception("Discord webhook send failed")
 
 
 def full_name_sql():
@@ -130,6 +231,7 @@ def inject_session_context():
         "library": session.get("library"),
         "role": session.get("user_role"),
         "user_name": session.get("user_name"),
+        "user_uuid": session.get("user"),
     }
 
 
@@ -147,34 +249,83 @@ def ping():
 def login_route():
     return render_template("login/main.html")
 
-@app.route("/home/")
-def home_menu():
+@app.route("/books/")
+def books_menu():
     if not logged_in():
         return redirect(url_for("home"))
 
     library = session["library"]
+    q = (request.args.get("q") or "").strip()
+    genre_filter = (request.args.get("genre") or "").strip() or None
+    state_filter = (request.args.get("state") or "").strip() or None
+
+    conditions = []
+    params = []
+    if q:
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        like = "%" + escaped + "%"
+        conditions.append(sql.SQL("(name ILIKE %s ESCAPE '\\' OR code ILIKE %s ESCAPE '\\')"))
+        params += [like, like]
+    if genre_filter:
+        conditions.append(sql.SQL("genre = %s"))
+        params.append(genre_filter)
+    if state_filter:
+        conditions.append(sql.SQL("state = %s"))
+        params.append(state_filter)
+
+    query = sql.SQL("SELECT uuid, name, state, genre, code FROM {}").format(books_table(library))
+    if conditions:
+        query += sql.SQL(" WHERE ") + sql.SQL(" AND ").join(conditions)
+    query += sql.SQL(" ORDER BY name")
+
     try:
-        rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code FROM {} ORDER BY name").format(
-                books_table(library)
-            )
-        )
+        rows = sql_command(query, tuple(params))
     except psycopg.Error:
         rows = []
 
-    books = [{"uuid": r[0], "name": r[1], "state": r[2], "genre": r[3], "code": r[4]} for r in rows]
+    books = [{"uuid": str(r[0]), "name": r[1], "state": r[2], "genre": r[3], "code": r[4]} for r in rows]
 
-    genres = []
-    if is_privileged():
+
+    try:
+        genre_rows = sql_command(
+            sql.SQL("SELECT name FROM {0} ORDER BY name").format(genres_table(library))
+        )
+        genres = [r[0] for r in genre_rows]
+    except psycopg.Error:
+        genres = []
+
+    my_uuid = str(session.get("user")) if session.get("user") else None
+    reservations = {}
+    if books:
         try:
-            genre_rows = sql_command(
-                sql.SQL("SELECT name FROM {0} ORDER BY name").format(genres_table(library))
+            rrows = sql_command(
+                sql.SQL("""SELECT r.book_uuid, r.user_uuid, {0}
+                           FROM {1} r
+                           JOIN {2} u ON u.uuid = r.user_uuid
+                           ORDER BY r.reserved_at""").format(
+                    full_name_sql(),
+                    reservations_table(library),
+                    users_table(library),
+                )
             )
-            genres = [r[0] for r in genre_rows]
+            for ruuid, ru, rname in rrows:
+                reservations.setdefault(str(ruuid), []).append({"uuid": str(ru), "name": rname})
         except psycopg.Error:
-            genres = []
+            pass
 
-    return render_template("home/main.html", books=books, genres=genres, active="home")
+    for book in books:
+        book["reservers"] = reservations.get(book["uuid"], [])
+        book["reserved_by_me"] = any(r["uuid"] == my_uuid for r in book["reservers"])
+
+    return render_template(
+        "books/main.html",
+        books=books,
+        genres=genres,
+        active="books",
+        q=q,
+        selected_genre=genre_filter,
+        selected_state=state_filter,
+    )
 
 
 @app.route("/genres/")
@@ -182,7 +333,7 @@ def genres_menu():
     if not logged_in():
         return redirect(url_for("home"))
     if not is_privileged():
-        return redirect(url_for("home_menu"))
+        return redirect(url_for("books_menu"))
 
     library = session["library"]
     genres = []
@@ -209,7 +360,7 @@ def users_menu():
     if not logged_in():
         return redirect(url_for("home"))
     if not is_privileged():
-        return redirect(url_for("home_menu"))
+        return redirect(url_for("books_menu"))
 
     library = session["library"]
     members = []
@@ -242,7 +393,7 @@ def member_menu(user_uuid):
     if not logged_in():
         return redirect(url_for("home"))
     if not is_privileged() and session.get("user") != user_uuid:
-        return redirect(url_for("home_menu"))
+        return redirect(url_for("books_menu"))
 
     library = session["library"]
     member = None
@@ -314,13 +465,16 @@ def member_menu(user_uuid):
     )
 
 
-@app.route("/dashboard/")
+@app.route("/home/")
 def dashboard_menu():
     if not logged_in():
         return redirect(url_for("home"))
 
     library = session["library"]
     stats = {"total_books": 0, "loaned_books": 0, "members": 0, "genres": 0, "overdue": 0}
+    recent_loans = []
+    genre_counts = []
+    loans_per_month = []
     try:
         rows = sql_command(
             sql.SQL("SELECT COUNT(*)::int FROM {0}").format(books_table(library))
@@ -344,10 +498,57 @@ def dashboard_menu():
             )
         )
         stats["overdue"] = rows[0][0]
+
+        loan_rows = sql_command(
+            sql.SQL("""SELECT b.name, {0}, l.due_date, l.loaned_at
+                       FROM {1} l
+                       JOIN {2} b ON b.uuid = l.book_uuid
+                       JOIN {3} u ON u.uuid = l.user_uuid
+                       WHERE l.returned_at IS NULL
+                       ORDER BY l.loaned_at DESC
+                       LIMIT 10""").format(
+                full_name_sql(),
+                loans_table(library),
+                books_table(library),
+                users_table(library),
+            )
+        )
+        recent_loans = [
+            {
+                "book": r[0],
+                "user": r[1],
+                "due_date": r[2],
+                "loaned_at": r[3].date() if r[3] else None,
+                "overdue": r[2] is not None and r[2] < date.today(),
+            }
+            for r in loan_rows
+        ]
+
+        genre_rows = sql_command(
+            sql.SQL("SELECT genre, COUNT(*)::int FROM {0} GROUP BY genre ORDER BY 2 DESC, 1").format(
+                books_table(library)
+            )
+        )
+        genre_counts = [{"label": r[0] or "Geen genre", "count": r[1]} for r in genre_rows]
+
+        month_rows = sql_command(
+            sql.SQL("""SELECT to_char(date_trunc('month', loaned_at), 'YYYY-MM'), COUNT(*)::int
+                       FROM {0}
+                       WHERE loaned_at >= date_trunc('month', now()) - interval '11 months'
+                       GROUP BY 1 ORDER BY 1""").format(loans_table(library))
+        )
+        loans_per_month = [{"month": r[0], "count": r[1]} for r in month_rows]
     except psycopg.Error:
         pass
 
-    return render_template("dashboard/main.html", stats=stats, active="dashboard")
+    return render_template(
+        "home/main.html",
+        stats=stats,
+        recent_loans=recent_loans,
+        genre_counts=genre_counts,
+        loans_per_month=loans_per_month,
+        active="dashboard",
+    )
 
 
 @app.route("/loans/")
@@ -360,6 +561,7 @@ def loans_menu():
     loans = []
     available_books = []
     users = []
+    reservations_by_book = {}
 
     try:
         loan_rows = sql_command(
@@ -403,6 +605,19 @@ def loans_menu():
                 )
             )
             users = [{"uuid": str(r[0]), "name": r[1]} for r in user_rows]
+
+        rrows = sql_command(
+            sql.SQL("""SELECT r.book_uuid, {0}
+                       FROM {1} r
+                       JOIN {2} u ON u.uuid = r.user_uuid
+                       ORDER BY r.reserved_at""").format(
+                full_name_sql(),
+                reservations_table(library),
+                users_table(library),
+            )
+        )
+        for ruuid, rname in rrows:
+            reservations_by_book.setdefault(str(ruuid), []).append(rname)
     except psycopg.Error:
         pass
 
@@ -411,6 +626,7 @@ def loans_menu():
         loans=loans,
         available_books=available_books,
         users=users,
+        reservations_by_book=reservations_by_book,
         active="loans",
     )
 
@@ -419,6 +635,113 @@ def loans_menu():
 def logout():
     session.clear()
     return redirect(url_for("home"))
+
+
+@app.route("/history/")
+def history_menu():
+    if not logged_in():
+        return redirect(url_for("home"))
+    if not is_privileged():
+        return redirect(url_for("books_menu"))
+
+    library = session["library"]
+    history = []
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT b.name, b.code, {0}, l.loaned_at, l.due_date, l.returned_at
+                       FROM {1} l
+                       JOIN {2} b ON b.uuid = l.book_uuid
+                       JOIN {3} u ON u.uuid = l.user_uuid
+                       ORDER BY l.loaned_at DESC
+                       LIMIT 200""").format(
+                full_name_sql(),
+                loans_table(library),
+                books_table(library),
+                users_table(library),
+            )
+        )
+        history = [
+            {
+                "book": r[0],
+                "code": r[1],
+                "user": r[2],
+                "loaned_at": r[3].date() if r[3] else None,
+                "due_date": r[4],
+                "returned_at": r[5].date() if r[5] else None,
+            }
+            for r in rows
+        ]
+    except psycopg.Error:
+        pass
+
+    return render_template("history/main.html", history=history, active="history")
+
+
+@app.route("/export/books.csv")
+def export_books():
+    if not logged_in():
+        return redirect(url_for("home"))
+
+    library = session["library"]
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT code, name, genre, state FROM {0} ORDER BY name").format(
+                books_table(library)
+            )
+        )
+    except psycopg.Error:
+        rows = []
+    return csv_response("boeken.csv", ["Code", "Titel", "Genre", "Status"], rows)
+
+
+@app.route("/export/members.csv")
+def export_members():
+    if not logged_in():
+        return redirect(url_for("home"))
+    if not is_privileged():
+        return redirect(url_for("books_menu"))
+
+    library = session["library"]
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT code, {0}, role FROM {1} ORDER BY last_name, first_name").format(
+                full_name_sql(),
+                users_table(library),
+            )
+        )
+    except psycopg.Error:
+        rows = []
+    return csv_response("leden.csv", ["Code", "Naam", "Rol"], rows)
+
+
+@app.route("/export/loans.csv")
+def export_loans():
+    if not logged_in():
+        return redirect(url_for("home"))
+    if not is_privileged():
+        return redirect(url_for("books_menu"))
+
+    library = session["library"]
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT b.name, b.code, {0}, l.loaned_at, l.due_date, l.returned_at
+                       FROM {1} l
+                       JOIN {2} b ON b.uuid = l.book_uuid
+                       JOIN {3} u ON u.uuid = l.user_uuid
+                       ORDER BY l.loaned_at DESC""").format(
+                full_name_sql(),
+                loans_table(library),
+                books_table(library),
+                users_table(library),
+            )
+        )
+    except psycopg.Error:
+        rows = []
+    return csv_response(
+        "uitleningen.csv",
+        ["Boek", "Code", "Lener", "Uitgeleend op", "Inleverdatum", "Teruggebracht op"],
+        rows,
+    )
 
 
 @app.route("/api/form-handlers/login/1", methods=["POST"])
@@ -661,6 +984,124 @@ def remove_member_password(user_uuid):
     return jsonify({"status": "success", "message": "Wachtwoord verwijderd"}), 200
 
 
+@app.route("/api/members/<user_uuid>/code", methods=["POST"])
+def set_member_code(user_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role != "owner":
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    code = normalize_code(data.get("code"))
+    if not code:
+        return jsonify({"status": "fail", "message": "Code is verplicht"}), 400
+
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET code = %s WHERE uuid = %s").format(users_table(library)),
+            (code, user_uuid),
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Code bijgewerkt"}), 200
+
+
+@app.route("/api/members/<user_uuid>", methods=["DELETE"])
+def delete_member(user_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role != "owner":
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    if str(session.get("user")) == user_uuid:
+        return jsonify({"status": "fail", "message": "Je kunt jezelf niet verwijderen"}), 400
+
+    try:
+        active = sql_command(
+            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND returned_at IS NULL").format(
+                loans_table(library)
+            ),
+            (user_uuid,),
+        )
+        if active and active[0][0] > 0:
+            return jsonify({"status": "fail", "message": "Deze gebruiker heeft nog openstaande uitleningen"}), 400
+
+        queries = [
+            (sql.SQL("DELETE FROM {0} WHERE user_uuid = %s").format(loans_table(library)), (user_uuid,)),
+            (sql.SQL("DELETE FROM {0} WHERE uuid = %s").format(users_table(library)), (user_uuid,)),
+        ]
+        try:
+            ensure_reservations_table(library)
+            queries.insert(1, (sql.SQL("DELETE FROM {0} WHERE user_uuid = %s").format(reservations_table(library)), (user_uuid,)))
+        except psycopg.Error:
+            pass
+        sql_transaction(queries)
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Lid verwijderd"}), 200
+
+
+@app.route("/api/books/<book_uuid>/reserve", methods=["POST"])
+def reserve_book(book_uuid):
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        ensure_reservations_table(library)
+        rows = sql_command(
+            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(books_table(library)),
+            (book_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
+        if rows[0][0] != "loaned":
+            return jsonify({"status": "fail", "message": "Dit boek is beschikbaar, reserveren is niet nodig"}), 400
+
+        existing = sql_command(
+            sql.SQL("SELECT id FROM {0} WHERE book_uuid = %s AND user_uuid = %s").format(
+                reservations_table(library)
+            ),
+            (book_uuid, user_uuid),
+        )
+        if existing:
+            return jsonify({"status": "fail", "message": "Je hebt dit boek al gereserveerd"}), 400
+
+        sql_execute(
+            sql.SQL("INSERT INTO {0} (book_uuid, user_uuid) VALUES (%s, %s)").format(
+                reservations_table(library)
+            ),
+            (book_uuid, user_uuid),
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Boek gereserveerd"}), 200
+
+
+@app.route("/api/books/<book_uuid>/reserve", methods=["DELETE"])
+def cancel_reservation(book_uuid):
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        ensure_reservations_table(library)
+        sql_execute(
+            sql.SQL("DELETE FROM {0} WHERE book_uuid = %s AND user_uuid = %s").format(
+                reservations_table(library)
+            ),
+            (book_uuid, user_uuid),
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Reservering geannuleerd"}), 200
+
+
 @app.route("/api/loans", methods=["POST"])
 def create_loan():
     library = session.get("library")
@@ -676,32 +1117,22 @@ def create_loan():
     if not book_uuid or not user_uuid:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
-    book_name = None
-    user_name = None
     try:
-        book_rows = sql_command(
-            sql.SQL("SELECT name FROM {0} WHERE uuid = %s").format(books_table(library)),
-            (book_uuid,),
-        )
-        if book_rows:
-            book_name = book_rows[0][0]
-        user_rows = sql_command(
-            sql.SQL("SELECT {0} FROM {1} WHERE uuid = %s").format(full_name_sql(), users_table(library)),
-            (user_uuid,),
-        )
-        if user_rows:
-            user_name = user_rows[0][0]
-
-        sql_transaction(
-            [
-                (sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date) VALUES (%s, %s, %s)").format(loans_table(library)), (book_uuid, user_uuid, due_date)),
-                (sql.SQL("UPDATE {0} SET state = 'loaned' WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
-            ]
-        )
+        queries = [
+            (sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date) VALUES (%s, %s, %s)").format(loans_table(library)), (book_uuid, user_uuid, due_date)),
+            (sql.SQL("UPDATE {0} SET state = 'loaned' WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+        ]
+        try:
+            ensure_reservations_table(library)
+            queries.append(
+                (sql.SQL("DELETE FROM {0} WHERE book_uuid = %s AND user_uuid = %s").format(reservations_table(library)), (book_uuid, user_uuid))
+            )
+        except psycopg.Error:
+            pass
+        sql_transaction(queries)
     except psycopg.Error:
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
-    send_notification(f":book: '{book_name}' is uitgeleend aan {user_name}" + (f" (inleveren op {due_date})" if due_date else ""))
     return jsonify({"status": "success", "message": "Boek uitgeleend"}), 200
 
 
@@ -712,15 +1143,7 @@ def return_loan(book_uuid):
     if not library or role not in ("owner", "admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
-    book_name = None
     try:
-        book_rows = sql_command(
-            sql.SQL("SELECT name FROM {0} WHERE uuid = %s").format(books_table(library)),
-            (book_uuid,),
-        )
-        if book_rows:
-            book_name = book_rows[0][0]
-
         sql_transaction(
             [
                 (sql.SQL("UPDATE {0} SET returned_at = now() WHERE book_uuid = %s AND returned_at IS NULL").format(loans_table(library)), (book_uuid,)),
@@ -730,7 +1153,6 @@ def return_loan(book_uuid):
     except psycopg.Error:
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
-    send_notification(f":white_check_mark: '{book_name}' is teruggebracht")
     return jsonify({"status": "success", "message": "Boek teruggebracht"}), 200
 
 
@@ -854,15 +1276,9 @@ def create_book():
 
     code = None
     if genre:
-        try:
-            grow = sql_command(
-                sql.SQL("SELECT code FROM {0} WHERE name = %s").format(genres_table(library)),
-                (genre,),
-            )
-        except psycopg.Error:
-            grow = []
-        if grow and grow[0][0]:
-            code = f"{grow[0][0]}{next_code(books_table(library), grow[0][0])}"
+        prefix = genre_code_prefix(library, genre)
+        if prefix:
+            code = f"{prefix}{next_code(books_table(library), prefix)}"
 
     try:
         sql_transaction(
@@ -886,6 +1302,7 @@ def edit_book(book_uuid):
     data = request.get_json(silent=True) or {}
     new_name = (data.get("name") or "").strip()
     new_genre = (data.get("genre") or "").strip() or None
+    code_override = (data.get("code") or "").strip() or None
     if not new_name:
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
 
@@ -905,17 +1322,18 @@ def edit_book(book_uuid):
             if new_genre:
                 queries.append((sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(genres_table(library)), (new_genre,)))
 
-            code = None
-            if new_genre:
-                grow = sql_command(
-                    sql.SQL("SELECT code FROM {0} WHERE name = %s").format(genres_table(library)),
-                    (new_genre,),
-                )
-                if grow and grow[0][0]:
-                    code = f"{grow[0][0]}{next_code(books_table(library), grow[0][0])}"
+            code = code_override
+            if not code and new_genre:
+                prefix = genre_code_prefix(library, new_genre)
+                if prefix:
+                    code = f"{prefix}{next_code(books_table(library), prefix)}"
 
             queries.append(
                 (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s WHERE uuid = %s").format(books_table(library)), (new_name, new_genre, code, book_uuid))
+            )
+        elif code_override is not None:
+            queries.append(
+                (sql.SQL("UPDATE {0} SET name = %s, code = %s WHERE uuid = %s").format(books_table(library)), (new_name, code_override, book_uuid))
             )
         else:
             queries.append(
@@ -956,6 +1374,33 @@ def delete_book(book_uuid):
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
     return jsonify({"status": "success", "message": "Boek verwijderd"}), 200
+
+
+@app.errorhandler(Exception)
+def handle_unhandled_exception(e):
+    if isinstance(e, HTTPException):
+        return e
+    app.logger.exception("Unhandled exception")
+    resp = jsonify({"status": "error", "message": "Serverfout"})
+    resp.status_code = 500
+    return resp
+
+
+@app.after_request
+def notify_discord_on_error(response):
+    if response.status_code >= 400:
+        try:
+            ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+            send_discord_error(
+                response.status_code,
+                ip,
+                request.url,
+                build_full_request(),
+                build_full_response(response),
+            )
+        except Exception:
+            app.logger.exception("Failed to notify discord on error")
+    return response
 
 
 if __name__ == "__main__":

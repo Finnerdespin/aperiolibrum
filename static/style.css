@@ -152,7 +152,9 @@ body::-webkit-scrollbar {
     border: 1px solid #b7b7b7;
     border-radius: 8px;
     padding: 8px 10px;
+    margin: 4px;
     cursor: pointer;
+    height: 32px
 }
 
 .file-actions button.primary,
@@ -279,6 +281,42 @@ button.danger {
     color: #0b7a31;
 }
 
+/* Widgets op het dashboard */
+.widget-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.widget-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.widget-value {
+    font-size: 32px;
+    font-weight: bold;
+    color: var(--primary);
+}
+
+.widget-label {
+    font-size: 14px;
+    color: #666;
+    margin-top: 4px;
+}
+
+.widget-card.alert {
+    border-color: #d9534f;
+}
+
+.widget-card.alert .widget-value {
+    color: #d9534f;
+}
+
 /* Status badges voor boeken */
 .badge {
     display: inline-block;
@@ -354,4 +392,70 @@ button.danger {
     color: var(--primary);
     cursor: pointer;
     text-decoration: underline;
+}
+
+/* Filterbalk op de boekenpagina */
+.filter-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 8px 0 16px;
+    flex-wrap: wrap;
+}
+
+.filter-bar input[type="text"] {
+    flex: 1;
+    min-width: 180px;
+}
+
+.filter-bar a {
+    font-size: 14px;
+    color: var(--primary);
+}
+
+/* Eenvoudige staafdiagrammen */
+.chart {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 8px 0 24px;
+}
+
+.bar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.bar-label {
+    width: 160px;
+    text-align: right;
+    font-size: 13px;
+    color: #555;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bar-track {
+    flex: 1;
+    height: 18px;
+    background: #e9eef5;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--primary);
+    border-radius: 4px;
+    min-width: 2px;
+}
+
+.bar-count {
+    width: 32px;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--primary);
 }

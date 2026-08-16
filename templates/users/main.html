@@ -6,6 +6,7 @@
     {% if role in ('owner', 'admin') %}
         <div class="file-actions">
             <button id="newMemberBtn" class="primary">Nieuw lid</button>
+            <a href="/export/members.csv" class="primary">Exporteren</a>
         </div>
     {% endif %}
 
@@ -36,7 +37,8 @@
                                 <button class="member-edit-btn"
                                         data-uuid="{{ member.uuid }}"
                                         data-name="{{ member.name }}"
-                                        data-status="{{ 'Actief' if member.has_password else 'Geen' }}">Bewerken</button>
+                                        data-status="{{ 'Actief' if member.has_password else 'Geen' }}"
+                                        data-code="{{ member.code or '' }}">Bewerken</button>
                             </td>
                         {% endif %}
                     </tr>
@@ -77,11 +79,15 @@
             <div class="member-edit-panel">
                 <h3 id="memberEditName"></h3>
                 <p id="memberEditStatus" class="status-message"></p>
+                <label for="memberEditCode">Code:</label>
+                <input type="text" id="memberEditCode" placeholder="bijv. FR1">
+                <button id="memberCodeSave">Code opslaan</button>
                 <label for="memberEditPassword">Nieuw wachtwoord:</label>
                 <input type="password" id="memberEditPassword" placeholder="Minimaal 8 tekens">
                 <div class="file-actions">
-                    <button id="memberEditSave" class="primary">Opslaan</button>
+                    <button id="memberEditSave" class="primary">Wachtwoord opslaan</button>
                     <button id="memberEditRemove" class="danger hidden">Wachtwoord verwijderen</button>
+                    <button id="memberDeleteBtn" class="danger hidden">Lid verwijderen</button>
                     <button id="memberEditClose">Sluiten</button>
                 </div>
             </div>
@@ -149,6 +155,7 @@
 
         {% if role == 'owner' %}
         let editingUuid = null;
+        const currentUserUuid = '{{ user_uuid }}';
         const modal = document.getElementById('memberEditModal');
 
         function openEditModal() {
@@ -165,7 +172,9 @@
                 editingUuid = button.dataset.uuid;
                 document.getElementById('memberEditName').textContent = button.dataset.name;
                 document.getElementById('memberEditStatus').textContent = 'Wachtwoord: ' + button.dataset.status;
+                document.getElementById('memberEditCode').value = button.dataset.code;
                 document.getElementById('memberEditRemove').classList.toggle('hidden', button.dataset.status !== 'Actief');
+                document.getElementById('memberDeleteBtn').classList.toggle('hidden', editingUuid === currentUserUuid);
                 document.getElementById('memberEditPassword').value = '';
                 openEditModal();
             });
@@ -207,6 +216,40 @@
 
             try {
                 const response = await fetch(`/api/members/${editingUuid}/password`, {method: 'DELETE'});
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Verwijderen mislukt');
+                location.reload();
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+
+        document.getElementById('memberCodeSave').addEventListener('click', async () => {
+            const code = document.getElementById('memberEditCode').value;
+            if (!code.trim()) {
+                alert('Code is verplicht.');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/members/${editingUuid}/code`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({code: code})
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+                location.reload();
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+
+        document.getElementById('memberDeleteBtn').addEventListener('click', async () => {
+            if (!confirm('Dit lid definitief verwijderen? Zijn/haar uitleningen worden ook verwijderd.')) return;
+
+            try {
+                const response = await fetch(`/api/members/${editingUuid}`, {method: 'DELETE'});
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.message || 'Verwijderen mislukt');
                 location.reload();
