@@ -41,11 +41,17 @@
                 {% for loan in loans %}
                     <tr>
                         <td>{{ loan.book }}</td>
-                        <td>{{ loan.user }}</td>
+                        <td><a href="/members/{{ loan.user_uuid }}/">{{ loan.user }}</a></td>
                         <td>{{ loan.loaned_at }}</td>
-                        <td>{{ loan.due_date or '-' }}</td>
+                        <td>
+                            {{ loan.due_date or '-' }}
+                            {% if loan.overdue %}<span class="badge loaned">Over tijd</span>{% endif %}
+                        </td>
                         {% if role in ('owner', 'admin') %}
-                            <td><button class="loan-return danger" data-uuid="{{ loan.book_uuid }}">Terugbrengen</button></td>
+                            <td>
+                                <button class="loan-extend-btn" data-uuid="{{ loan.book_uuid }}">Verlengen</button>
+                                <button class="loan-return danger" data-uuid="{{ loan.book_uuid }}">Terugbrengen</button>
+                            </td>
                         {% endif %}
                     </tr>
                 {% else %}
@@ -54,6 +60,21 @@
             </tbody>
         </table>
     </div>
+
+    {% if role in ('owner', 'admin') %}
+        <div id="extendModal" class="modal-overlay hidden">
+            <div class="member-edit-panel">
+                <h3>Inleverdatum verlengen</h3>
+                <label for="extendDate">Nieuwe inleverdatum:</label>
+                <input type="date" id="extendDate">
+                <div class="file-actions">
+                    <button id="extendSave" class="primary">Opslaan</button>
+                    <button id="extendCancel">Annuleren</button>
+                </div>
+                <p id="extendStatus" class="status-message"></p>
+            </div>
+        </div>
+    {% endif %}
 {% endblock %}
 
 {% block scripts %}
@@ -102,5 +123,59 @@
             }
         });
     });
+
+    {% if role in ('owner', 'admin') %}
+    const extendModal = document.getElementById('extendModal');
+    let extendBookUuid = null;
+
+    function openExtendModal() {
+        document.getElementById('extendDate').value = '';
+        document.getElementById('extendStatus').className = 'status-message';
+        document.getElementById('extendStatus').textContent = '';
+        extendModal.classList.remove('hidden');
+        document.getElementById('extendDate').focus();
+    }
+
+    function closeExtendModal() {
+        extendModal.classList.add('hidden');
+    }
+
+    document.querySelectorAll('.loan-extend-btn').forEach(button => {
+        button.addEventListener('click', () => {
+            extendBookUuid = button.dataset.uuid;
+            openExtendModal();
+        });
+    });
+
+    document.getElementById('extendCancel').addEventListener('click', closeExtendModal);
+
+    extendModal.addEventListener('click', (event) => {
+        if (event.target === extendModal) closeExtendModal();
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeExtendModal();
+    });
+
+    document.getElementById('extendSave').addEventListener('click', async () => {
+        const statusEl = document.getElementById('extendStatus');
+        statusEl.className = 'status-message';
+        statusEl.textContent = '';
+
+        try {
+            const response = await fetch(`/api/loans/${extendBookUuid}/extend`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({due_date: document.getElementById('extendDate').value})
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Verlengen mislukt');
+            location.reload();
+        } catch (error) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = error.message;
+        }
+    });
+    {% endif %}
 </script>
 {% endblock %}

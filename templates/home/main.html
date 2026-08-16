@@ -14,17 +14,29 @@
             <table>
                 <thead>
                     <tr>
+                        <th>Code</th>
                         <th>Titel</th>
                         <th>Genre</th>
                         <th>Status</th>
+                        {% if role in ('owner', 'admin') %}<th>Acties</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
                     {% for book in books %}
                         <tr>
+                            <td>{{ book.code or '-' }}</td>
                             <td>{{ book.name }}</td>
                             <td>{{ book.genre or '-' }}</td>
                             <td><span class="badge {{ book.state }}">{{ book.state }}</span></td>
+                            {% if role in ('owner', 'admin') %}
+                                <td>
+                                    <button class="book-edit-btn"
+                                            data-uuid="{{ book.uuid }}"
+                                            data-name="{{ book.name }}"
+                                            data-genre="{{ book.genre or '' }}">Bewerken</button>
+                                    <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
+                                </td>
+                            {% endif %}
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -54,6 +66,26 @@
                 <p id="newBookStatus" class="status-message"></p>
             </div>
         </div>
+
+        <div id="editBookModal" class="modal-overlay hidden">
+            <div class="member-edit-panel">
+                <h3>Boek bewerken</h3>
+                <label for="editBookName">Titel:</label>
+                <input type="text" id="editBookName">
+                <label for="editBookGenre">Genre:</label>
+                <select id="editBookGenre">
+                    <option value="">Geen genre</option>
+                    {% for genre in genres %}
+                        <option value="{{ genre }}">{{ genre }}</option>
+                    {% endfor %}
+                </select>
+                <div class="file-actions">
+                    <button id="editBookSave" class="primary">Opslaan</button>
+                    <button id="editBookCancel">Annuleren</button>
+                </div>
+                <p id="editBookStatus" class="status-message"></p>
+            </div>
+        </div>
     {% endif %}
 {% endblock %}
 
@@ -61,6 +93,8 @@
     {% if role in ('owner', 'admin') %}
     <script>
         const newBookModal = document.getElementById('newBookModal');
+        const editBookModal = document.getElementById('editBookModal');
+        let editingBookUuid = null;
 
         document.getElementById('newBookBtn').addEventListener('click', () => {
             document.getElementById('newBookName').value = '';
@@ -79,10 +113,6 @@
 
         newBookModal.addEventListener('click', (event) => {
             if (event.target === newBookModal) closeNewBookModal();
-        });
-
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') closeNewBookModal();
         });
 
         document.getElementById('newBookSave').addEventListener('click', async () => {
@@ -106,6 +136,75 @@
                 statusEl.className = 'status-message error';
                 statusEl.textContent = error.message;
             }
+        });
+
+        document.querySelectorAll('.book-edit-btn').forEach(button => {
+            button.addEventListener('click', () => {
+                editingBookUuid = button.dataset.uuid;
+                document.getElementById('editBookName').value = button.dataset.name;
+                document.getElementById('editBookGenre').value = button.dataset.genre;
+                document.getElementById('editBookStatus').className = 'status-message';
+                document.getElementById('editBookStatus').textContent = '';
+                editBookModal.classList.remove('hidden');
+                document.getElementById('editBookName').focus();
+            });
+        });
+
+        function closeEditBookModal() {
+            editBookModal.classList.add('hidden');
+        }
+
+        document.getElementById('editBookCancel').addEventListener('click', closeEditBookModal);
+
+        editBookModal.addEventListener('click', (event) => {
+            if (event.target === editBookModal) closeEditBookModal();
+        });
+
+        document.getElementById('editBookSave').addEventListener('click', async () => {
+            const statusEl = document.getElementById('editBookStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
+
+            try {
+                const response = await fetch(`/api/books/${editingBookUuid}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        name: document.getElementById('editBookName').value,
+                        genre: document.getElementById('editBookGenre').value
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+                location.reload();
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = error.message;
+            }
+        });
+
+        document.querySelectorAll('.book-delete-btn').forEach(button => {
+            button.addEventListener('click', async () => {
+                if (!confirm('Dit boek definitief verwijderen?')) return;
+
+                try {
+                    const response = await fetch(`/api/books/${button.dataset.uuid}`, {method: 'DELETE'});
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.message || 'Verwijderen mislukt');
+                    location.reload();
+                } catch (error) {
+                    alert(error.message);
+                }
+            });
+        });
+
+        [newBookModal, editBookModal].forEach(modal => {
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') {
+                    closeNewBookModal();
+                    closeEditBookModal();
+                }
+            });
         });
     </script>
     {% endif %}

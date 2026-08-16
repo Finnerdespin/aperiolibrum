@@ -13,6 +13,7 @@
         <table>
             <thead>
                 <tr>
+                    <th>Code</th>
                     <th>Naam</th>
                     <th>Rol</th>
                     <th>Wachtwoord</th>
@@ -22,7 +23,8 @@
             <tbody>
                 {% for member in members %}
                     <tr>
-                        <td>{{ member.name }}</td>
+                        <td>{{ member.code or '-' }}</td>
+                        <td><a href="/members/{{ member.uuid }}/">{{ member.name }}</a></td>
                         <td>{{ member.role }}</td>
                         <td>
                             <span class="badge {{ 'loaned' if member.has_password else 'available' }}">

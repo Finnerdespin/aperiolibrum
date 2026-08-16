@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Lid{% endblock %}
+
+{% block content %}
+    <h2>{{ member.name }}</h2>
+    <p class="status-message">Code: {{ member.code or '-' }} &middot; Rol: {{ member.role }}</p>
+
+    <h3>Actuele uitleningen</h3>
+    {% if active_loans %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Boek</th>
+                        <th>Uitgeleend op</th>
+                        <th>Inleverdatum</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in active_loans %}
+                        <tr>
+                            <td>{{ loan.book_code or '-' }}</td>
+                            <td>{{ loan.book }}</td>
+                            <td>{{ loan.loaned_at }}</td>
+                            <td>
+                                {{ loan.due_date or '-' }}
+                                {% if loan.overdue %}<span class="badge loaned">Over tijd</span>{% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message">Geen actuele uitleningen.</p>
+    {% endif %}
+
+    <h3>Eerdere uitleningen</h3>
+    {% if returned_loans %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Boek</th>
+                        <th>Uitgeleend op</th>
+                        <th>Teruggebracht op</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in returned_loans %}
+                        <tr>
+                            <td>{{ loan.book_code or '-' }}</td>
+                            <td>{{ loan.book }}</td>
+                            <td>{{ loan.loaned_at }}</td>
+                            <td>{{ loan.returned_at }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message">Nog geen eerdere uitleningen.</p>
+    {% endif %}
+
+    <p><a href="{{ url_for('users_menu') }}">Terug naar leden</a></p>
+{% endblock %}
