@@ -1,0 +1,24 @@
+{
+  "content": "# AN ERROR OCCURED ON APERIOLIBRUM.COM",
+  "embeds": [
+    {
+      "title": "Details",
+      "description": "**IP**: {TARGET IP}\n**STATUS CODE**: {STATUS_CODE}\n**TARGET URL**: {TARGET_URL}",
+      "color": 11608379,
+      "image": {
+        "url": "https://http.cat/{STATUS_CODE}"
+      }
+    },
+    {
+      "title": "PREVIEW OF REQUEST",
+      "description": "{FULL_REQUEST}",
+      "color": 11608379
+    },
+    {
+      "title": "PREVIEW OF RESPONSE",
+      "description": "{FULL_RESPONSE}",
+      "color": 11608379
+    }
+  ],
+  "attachments": []
+}

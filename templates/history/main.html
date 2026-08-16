@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Historie{% endblock %}
+
+{% block content %}
+    {% if history %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Boek</th>
+                        <th>Lener</th>
+                        <th>Uitgeleend op</th>
+                        <th>Inleverdatum</th>
+                        <th>Teruggebracht op</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in history %}
+                        <tr>
+                            <td>{{ loan.code or '-' }}</td>
+                            <td>{{ loan.book }}</td>
+                            <td>{{ loan.user }}</td>
+                            <td>{{ loan.loaned_at or '-' }}</td>
+                            <td>{{ loan.due_date or '-' }}</td>
+                            <td>
+                                {% if loan.returned_at %}
+                                    {{ loan.returned_at }}
+                                {% else %}
+                                    <span class="badge loaned">Actief</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message">Nog geen uitleningen.</p>
+    {% endif %}
+{% endblock %}
