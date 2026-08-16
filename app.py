@@ -56,6 +56,11 @@ def loans_table(library):
     return sql.Identifier("loans", library)
 
 
+def genres_table(library):
+    """Geeft een veilig gequote identifier voor genres.<library>."""
+    return sql.Identifier("genres", library)
+
+
 def full_name_sql():
     """SQL expressie die de volledige naam van een gebruiker opbouwt."""
     return sql.SQL("trim(concat_ws(' ', first_name, middle_name, last_name))")
@@ -100,15 +105,53 @@ def home_menu():
     library = session["library"]
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state FROM {} ORDER BY name").format(
+            sql.SQL("SELECT uuid, name, state, genre FROM {} ORDER BY name").format(
                 books_table(library)
             )
         )
     except psycopg.Error:
         rows = []
 
-    books = [{"uuid": r[0], "name": r[1], "state": r[2]} for r in rows]
-    return render_template("home/main.html", books=books, active="home")
+    books = [{"uuid": r[0], "name": r[1], "state": r[2], "genre": r[3]} for r in rows]
+
+    genres = []
+    if is_privileged():
+        try:
+            genre_rows = sql_command(
+                sql.SQL("SELECT name FROM {0} ORDER BY name").format(genres_table(library))
+            )
+            genres = [r[0] for r in genre_rows]
+        except psycopg.Error:
+            genres = []
+
+    return render_template("home/main.html", books=books, genres=genres, active="home")
+
+
+@app.route("/genres/")
+def genres_menu():
+    if not logged_in():
+        return redirect(url_for("home"))
+    if not is_privileged():
+        return redirect(url_for("home_menu"))
+
+    library = session["library"]
+    genres = []
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT g.name, COUNT(b.uuid)::int
+                       FROM {0} g
+                       LEFT JOIN {1} b ON b.genre = g.name
+                       GROUP BY g.name
+                       ORDER BY g.name""").format(
+                genres_table(library),
+                books_table(library),
+            )
+        )
+        genres = [{"name": r[0], "book_count": r[1]} for r in rows]
+    except psycopg.Error:
+        genres = []
+
+    return render_template("genres/main.html", genres=genres, active="genres")
 
 
 @app.route("/users/")
@@ -495,6 +538,106 @@ def return_loan(book_uuid):
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
     return jsonify({"status": "success", "message": "Boek teruggebracht"}), 200
+
+
+@app.route("/api/genres", methods=["POST"])
+def create_genre():
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"status": "fail", "message": "Naam is verplicht"}), 400
+
+    try:
+        sql_execute(
+            sql.SQL("INSERT INTO {0} (name, number_of_books) VALUES (%s, 0)").format(genres_table(library)),
+            (name,),
+        )
+    except psycopg.errors.UniqueViolation:
+        return jsonify({"status": "fail", "message": "Dit genre bestaat al"}), 409
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Genre toegevoegd"}), 200
+
+
+@app.route("/api/genres/rename", methods=["POST"])
+def rename_genre():
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    old_name = (data.get("old_name") or "").strip()
+    new_name = (data.get("new_name") or "").strip()
+    if not old_name or not new_name:
+        return jsonify({"status": "fail", "message": "Naam is verplicht"}), 400
+
+    try:
+        sql_transaction(
+            [
+                (sql.SQL("UPDATE {0} SET name = %s WHERE name = %s").format(genres_table(library)), (new_name, old_name)),
+                (sql.SQL("UPDATE {0} SET genre = %s WHERE genre = %s").format(books_table(library)), (new_name, old_name)),
+            ]
+        )
+    except psycopg.errors.UniqueViolation:
+        return jsonify({"status": "fail", "message": "Dit genre bestaat al"}), 409
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Genre hernoemd"}), 200
+
+
+@app.route("/api/genres/delete", methods=["POST"])
+def delete_genre():
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"status": "fail", "message": "Naam is verplicht"}), 400
+
+    try:
+        sql_transaction(
+            [
+                (sql.SQL("DELETE FROM {0} WHERE name = %s").format(genres_table(library)), (name,)),
+                (sql.SQL("UPDATE {0} SET genre = NULL WHERE genre = %s").format(books_table(library)), (name,)),
+            ]
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Genre verwijderd"}), 200
+
+
+@app.route("/api/books", methods=["POST"])
+def create_book():
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    genre = (data.get("genre") or "").strip() or None
+    if not name:
+        return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
+
+    try:
+        sql_transaction(
+            [
+                (sql.SQL("INSERT INTO {0} (name, genre, state) VALUES (%s, %s, 'available')").format(books_table(library)), (name, genre)),
+                (sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(genres_table(library)), (genre,)),
+            ]
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Boek toegevoegd"}), 200
 
 
 if __name__ == "__main__":
