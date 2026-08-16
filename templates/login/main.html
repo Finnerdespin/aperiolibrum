@@ -29,7 +29,9 @@
                     <label for="password_user">Wachtwoord:</label><br>
                     <input type="password" id="password_user" name="password_user" required><br><br>
                     <input type="submit" value="Verder">
+                    <button type="button" id="backToUsersBtn">Terug</button>
                 </form>
+                <p id="sessionHint" class="invisible"></p>
             </main>
         </div>
 
@@ -37,10 +39,53 @@
     <script>
         let loggedInLibrary = null;
         let selectedUser = null;
+        const LIBRARY_SESSION_KEY = 'aperioLibroLibrarySession';
 
         function setVisible(element, visible) {
             element.classList.remove(visible ? 'invisible' : 'visible');
             element.classList.add(visible ? 'visible' : 'invisible');
+        }
+
+        function showUserSelection() {
+            setVisible(document.getElementById('loginForm1'), false);
+            setVisible(document.getElementById('usersSearchInput'), true);
+            setVisible(document.getElementById('usersSearchMenu'), true);
+        }
+
+        async function tryResumeLibrarySession() {
+            const token = localStorage.getItem(LIBRARY_SESSION_KEY);
+            if (!token) return;
+
+            try {
+                const response = await fetch('/api/form-handlers/login/session', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({token: token})
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    loggedInLibrary = data.library;
+                    const hint = document.getElementById('sessionHint');
+                    hint.textContent = `Bibliotheek "${data.library}" is ontgrendeld. `;
+                    const switchLink = document.createElement('a');
+                    switchLink.href = '#';
+                    switchLink.textContent = 'Wissel van bibliotheek';
+                    switchLink.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        localStorage.removeItem(LIBRARY_SESSION_KEY);
+                        location.reload();
+                    });
+                    hint.appendChild(switchLink);
+                    setVisible(hint, true);
+                    showUserSelection();
+                    await addUsersToSearchMenu();
+                } else {
+                    localStorage.removeItem(LIBRARY_SESSION_KEY);
+                }
+            } catch (error) {
+                console.error('Netwerkfout:', error);
+            }
         }
 
         document.getElementById('loginForm1').addEventListener('submit', async (event) => {
@@ -55,10 +100,9 @@
 
                 if (response.ok) {
                     const data = await response.json();
+                    localStorage.setItem(LIBRARY_SESSION_KEY, data.token);
                     loggedInLibrary = data.library || document.getElementById('name_db').value;
-                    setVisible(document.getElementById('loginForm1'), false);
-                    setVisible(document.getElementById('usersSearchInput'), true);
-                    setVisible(document.getElementById('usersSearchMenu'), true);
+                    showUserSelection();
                     await addUsersToSearchMenu();
                 } else {
                     alert('Inloggen mislukt. Controleer je gegevens.');
@@ -67,6 +111,8 @@
                     console.error('Netwerkfout:', error);
               }
         });
+
+        tryResumeLibrarySession();
 
         async function addUsersToSearchMenu() {
             await loadUsers('');
@@ -167,6 +213,14 @@
             }
 
             await requestLogin(selectedUser, password);
+        });
+
+        document.getElementById('backToUsersBtn').addEventListener('click', () => {
+            selectedUser = null;
+            setVisible(document.getElementById('passwordForm'), false);
+            setVisible(document.getElementById('usersSearchInput'), true);
+            setVisible(document.getElementById('usersSearchMenu'), true);
+            document.getElementById('usersSearchInput').focus();
         });
 
     </script>

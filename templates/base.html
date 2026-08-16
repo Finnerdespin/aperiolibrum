@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AperioLibro - {% block title %}{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <h1>AperioLibro</h1>
+            <a href="/home/" class="nav-btn {{ 'active' if active == 'home' }}">Boeken</a>
+            {% if role in ('owner', 'admin') %}
+                <a href="/users/" class="nav-btn {{ 'active' if active == 'users' }}">Leden</a>
+            {% endif %}
+            <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">Uitleningen</a>
+        </aside>
+
+        <main class="content">
+            <h2>Bibliotheek: {{ library }}</h2>
+            <p class="status-message">Ingelogd als {{ user_name }} ({{ role }})</p>
+
+            {% block content %}{% endblock %}
+
+            <p><a href="/logout/">Uitloggen</a></p>
+        </main>
+    </div>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
