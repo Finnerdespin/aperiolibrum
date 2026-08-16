@@ -14,6 +14,7 @@
             <a href="/home/" class="nav-btn {{ 'active' if active == 'home' }}">Boeken</a>
             {% if role in ('owner', 'admin') %}
                 <a href="/users/" class="nav-btn {{ 'active' if active == 'users' }}">Leden</a>
+                <a href="/genres/" class="nav-btn {{ 'active' if active == 'genres' }}">Genres</a>
             {% endif %}
             <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">Uitleningen</a>
         </aside>

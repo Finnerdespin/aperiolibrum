@@ -3,12 +3,19 @@
 {% block title %}Home{% endblock %}
 
 {% block content %}
+    {% if role in ('owner', 'admin') %}
+        <div class="file-actions">
+            <button id="newBookBtn" class="primary">Nieuw boek</button>
+        </div>
+    {% endif %}
+
     {% if books %}
         <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
                         <th>Titel</th>
+                        <th>Genre</th>
                         <th>Status</th>
                     </tr>
                 </thead>
@@ -16,6 +23,7 @@
                     {% for book in books %}
                         <tr>
                             <td>{{ book.name }}</td>
+                            <td>{{ book.genre or '-' }}</td>
                             <td><span class="badge {{ book.state }}">{{ book.state }}</span></td>
                         </tr>
                     {% endfor %}
@@ -24,5 +32,81 @@
         </div>
     {% else %}
         <p class="status-message">Nog geen boeken in deze bibliotheek.</p>
+    {% endif %}
+
+    {% if role in ('owner', 'admin') %}
+        <div id="newBookModal" class="modal-overlay hidden">
+            <div class="member-edit-panel">
+                <h3>Nieuw boek toevoegen</h3>
+                <label for="newBookName">Titel:</label>
+                <input type="text" id="newBookName">
+                <label for="newBookGenre">Genre:</label>
+                <select id="newBookGenre">
+                    <option value="">Geen genre</option>
+                    {% for genre in genres %}
+                        <option value="{{ genre }}">{{ genre }}</option>
+                    {% endfor %}
+                </select>
+                <div class="file-actions">
+                    <button id="newBookSave" class="primary">Toevoegen</button>
+                    <button id="newBookCancel">Annuleren</button>
+                </div>
+                <p id="newBookStatus" class="status-message"></p>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    {% if role in ('owner', 'admin') %}
+    <script>
+        const newBookModal = document.getElementById('newBookModal');
+
+        document.getElementById('newBookBtn').addEventListener('click', () => {
+            document.getElementById('newBookName').value = '';
+            document.getElementById('newBookGenre').value = '';
+            document.getElementById('newBookStatus').className = 'status-message';
+            document.getElementById('newBookStatus').textContent = '';
+            newBookModal.classList.remove('hidden');
+            document.getElementById('newBookName').focus();
+        });
+
+        function closeNewBookModal() {
+            newBookModal.classList.add('hidden');
+        }
+
+        document.getElementById('newBookCancel').addEventListener('click', closeNewBookModal);
+
+        newBookModal.addEventListener('click', (event) => {
+            if (event.target === newBookModal) closeNewBookModal();
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeNewBookModal();
+        });
+
+        document.getElementById('newBookSave').addEventListener('click', async () => {
+            const statusEl = document.getElementById('newBookStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
+
+            try {
+                const response = await fetch('/api/books', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        name: document.getElementById('newBookName').value,
+                        genre: document.getElementById('newBookGenre').value
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Toevoegen mislukt');
+                location.reload();
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = error.message;
+            }
+        });
+    </script>
     {% endif %}
 {% endblock %}
