@@ -110,6 +110,8 @@ body::-webkit-scrollbar {
     color: #fff;
     background: #4e83a6;
     text-align: left;
+    font-size: 16px;
+    font-weight: bold;
 }
 
 .nav-btn.active {

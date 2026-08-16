@@ -12,14 +12,16 @@
             <thead>
                 <tr>
                     <th>Naam</th>
+                    <th>Code</th>
                     <th>Boeken</th>
                     <th>Acties</th>
                 </tr>
             </thead>
             <tbody>
                 {% for genre in genres %}
-                    <tr data-name="{{ genre.name }}">
+                    <tr data-name="{{ genre.name }}" data-code="{{ genre.code or '' }}">
                         <td>{{ genre.name }}</td>
+                        <td>{{ genre.code or '-' }}</td>
                         <td>{{ genre.book_count }}</td>
                         <td>
                             <button class="genre-edit-btn">Bewerken</button>
@@ -36,6 +38,8 @@
             <h3>Nieuw genre toevoegen</h3>
             <label for="newGenreName">Naam:</label>
             <input type="text" id="newGenreName">
+            <label for="newGenreCode">Code:</label>
+            <input type="text" id="newGenreCode" placeholder="bijv. FVR">
             <div class="file-actions">
                 <button id="newGenreSave" class="primary">Toevoegen</button>
                 <button id="newGenreCancel">Annuleren</button>
@@ -49,6 +53,8 @@
             <h3>Genre bewerken</h3>
             <label for="editGenreName">Naam:</label>
             <input type="text" id="editGenreName">
+            <label for="editGenreCode">Code:</label>
+            <input type="text" id="editGenreCode" placeholder="bijv. FVR">
             <div class="file-actions">
                 <button id="editGenreSave" class="primary">Opslaan</button>
                 <button id="editGenreCancel">Annuleren</button>
@@ -75,6 +81,7 @@
 
         document.getElementById('newGenreBtn').addEventListener('click', () => {
             document.getElementById('newGenreName').value = '';
+            document.getElementById('newGenreCode').value = '';
             document.getElementById('newGenreStatus').className = 'status-message';
             document.getElementById('newGenreStatus').textContent = '';
             openModal(newGenreModal);
@@ -106,7 +113,10 @@
                 const response = await fetch('/api/genres', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({name: document.getElementById('newGenreName').value})
+                    body: JSON.stringify({
+                        name: document.getElementById('newGenreName').value,
+                        code: document.getElementById('newGenreCode').value
+                    })
                 });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.message || 'Toevoegen mislukt');
@@ -119,8 +129,10 @@
 
         document.querySelectorAll('.genre-edit-btn').forEach(button => {
             button.addEventListener('click', () => {
-                editingGenreName = button.closest('tr').dataset.name;
+                const row = button.closest('tr');
+                editingGenreName = row.dataset.name;
                 document.getElementById('editGenreName').value = editingGenreName;
+                document.getElementById('editGenreCode').value = row.dataset.code;
                 document.getElementById('editGenreStatus').className = 'status-message';
                 document.getElementById('editGenreStatus').textContent = '';
                 openModal(editGenreModal);
@@ -137,7 +149,11 @@
                 const response = await fetch('/api/genres/rename', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({old_name: editingGenreName, new_name: document.getElementById('editGenreName').value})
+                    body: JSON.stringify({
+                        old_name: editingGenreName,
+                        new_name: document.getElementById('editGenreName').value,
+                        code: document.getElementById('editGenreCode').value
+                    })
                 });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.message || 'Hernoemen mislukt');

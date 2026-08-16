@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+    <div class="table-wrap">
+        <table>
+            <tbody>
+                <tr>
+                    <td>Boeken in totaal</td>
+                    <td><strong>{{ stats.total_books }}</strong></td>
+                </tr>
+                <tr>
+                    <td>Uitgeleend</td>
+                    <td><strong>{{ stats.loaned_books }}</strong></td>
+                </tr>
+                <tr>
+                    <td>Over tijd</td>
+                    <td><strong>{{ stats.overdue }}</strong></td>
+                </tr>
+                <tr>
+                    <td>Leden</td>
+                    <td><strong>{{ stats.members }}</strong></td>
+                </tr>
+                <tr>
+                    <td>Genres</td>
+                    <td><strong>{{ stats.genres }}</strong></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

@@ -6,12 +6,25 @@
     <title>AperioLibro - {% block title %}{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     {% block head %}{% endblock %}
+    <script>
+        (function(d, w, c) {
+            w.BrevoConversationsID = '6a81b10e7261f1a0bf02bde4';
+            w[c] = w[c] || function() {
+                (w[c].q = w[c].q || []).push(arguments);
+            };
+            var s = d.createElement('script');
+            s.async = true;
+            s.src = 'https://conversations-widget.brevo.com/brevo-conversations.js';
+            if (d.head) d.head.appendChild(s);
+        })(document, window, 'BrevoConversations');
+    </script>
 </head>
 <body>
     <div class="layout">
         <aside class="sidebar">
             <h1>AperioLibro</h1>
             <a href="/home/" class="nav-btn {{ 'active' if active == 'home' }}">Boeken</a>
+            <a href="/dashboard/" class="nav-btn {{ 'active' if active == 'dashboard' }}">Dashboard</a>
             {% if role in ('owner', 'admin') %}
                 <a href="/users/" class="nav-btn {{ 'active' if active == 'users' }}">Leden</a>
                 <a href="/genres/" class="nav-btn {{ 'active' if active == 'genres' }}">Genres</a>
