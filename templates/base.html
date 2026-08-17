@@ -25,6 +25,7 @@
                 <a href="/genres/" class="nav-btn {{ 'active' if active == 'genres' }}">Genres</a>
             {% endif %}
             {% if role in ('owner', 'co-owner') %}
+                <hr class="sidebar-divider">
                 <a href="/owner_settings/" class="nav-btn {{ 'active' if active == 'settings' }}">Instellingen</a>
             {% endif %}
         </aside>
