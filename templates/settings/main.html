@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+    <h3>Discord Notifications</h3>
+    <p>Set a Discord webhook URL to receive error notifications for your library (401, 403 errors).</p>
+
+    <label for="discordWebhook">Webhook URL:</label>
+    <input type="text" id="discordWebhook" placeholder="https://discord.com/api/webhooks/..." value="{{ discord_webhook }}" style="width: 100%; max-width: 500px;">
+
+    <div class="file-actions" style="margin-top: 1rem;">
+        <button id="saveWebhook" class="primary">Save</button>
+        <button id="testWebhook">Send test message</button>
+    </div>
+
+    <p id="webhookStatus" class="status-message"></p>
+{% endblock %}
+
+{% block scripts %}
+    <script>
+        document.getElementById('saveWebhook').addEventListener('click', async () => {
+            const statusEl = document.getElementById('webhookStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
+
+            const url = document.getElementById('discordWebhook').value.trim();
+
+            try {
+                const response = await fetch('/api/settings/discord-webhook', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({webhook_url: url})
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+                statusEl.className = 'status-message success';
+                statusEl.textContent = 'Saved!';
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = error.message;
+            }
+        });
+
+        document.getElementById('testWebhook').addEventListener('click', async () => {
+            const statusEl = document.getElementById('webhookStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
+
+            const url = document.getElementById('discordWebhook').value.trim();
+            if (!url) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = 'Enter a webhook URL first';
+                return;
+            }
+
+            try {
+                const payload = JSON.stringify({
+                    content: '',
+                    embeds: [{
+                        title: 'AperioLibro Test',
+                        description: 'This is a test message. If you see this, your webhook is working!',
+                        color: 65280
+                    }],
+                    attachments: []
+                });
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: payload
+                });
+                if (!response.ok) throw new Error('Test message failed');
+                statusEl.className = 'status-message success';
+                statusEl.textContent = 'Test message sent!';
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = error.message;
+            }
+        });
+    </script>
+{% endblock %}

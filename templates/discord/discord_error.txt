@@ -8,16 +8,6 @@
       "image": {
         "url": "https://http.cat/{STATUS_CODE}"
       }
-    },
-    {
-      "title": "PREVIEW OF REQUEST",
-      "description": "{FULL_REQUEST}",
-      "color": 11608379
-    },
-    {
-      "title": "PREVIEW OF RESPONSE",
-      "description": "{FULL_RESPONSE}",
-      "color": 11608379
     }
   ],
   "attachments": []
