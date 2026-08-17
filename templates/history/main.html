@@ -20,7 +20,7 @@
                     {% for loan in history %}
                         <tr>
                             <td>{{ loan.code or '-' }}</td>
-                            <td>{{ loan.book }}</td>
+                            <td><a href="/books/{{ loan.book_uuid }}/">{{ loan.book }}</a></td>
                             <td>{{ loan.user }}</td>
                             <td>{{ loan.loaned_at or '-' }}</td>
                             <td>{{ loan.due_date or '-' }}</td>

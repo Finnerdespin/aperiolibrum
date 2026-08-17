@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}{{ book.name }}{% endblock %}
+
+{% block content %}
+    <p><a href="{{ url_for('books_menu') }}" class="back-link">&larr; Terug naar boeken</a></p>
+
+    <h2>{{ book.name }}</h2>
+    <div class="book-meta">
+        <span class="book-meta-item">Code: <strong>{{ book.code or '-' }}</strong></span>
+        <span class="book-meta-item">Genre: <strong>{{ book.genre or '-' }}</strong></span>
+        <span class="book-meta-item">Status: <span class="badge {{ book.state }}">{{ {'available': 'Beschikbaar', 'reserved': 'Gereserveerd', 'loaned': 'Uitgeleend'}[book.state] or book.state }}</span></span>
+    </div>
+
+    {% if not reserve_allowed and not reserved_by_me %}
+        <p class="status-message error">Je kunt nu geen boeken meer reserveren ({{ my_active }} actief, {{ missed }} gemist). Bekijk <a href="/reservations/">je reserveringen</a>.</p>
+    {% endif %}
+
+    <div class="book-detail-actions">
+        {% if reserved_by_me %}
+            <button class="reserve-cancel-btn danger" data-uuid="{{ book.uuid }}">Reservering annuleren</button>
+        {% elif reserve_allowed %}
+            <button class="reserve-btn primary" data-uuid="{{ book.uuid }}">Reserveren</button>
+        {% endif %}
+        {% if role in ('owner', 'co-owner', 'admin') %}
+            <button class="book-edit-btn primary"
+                    data-uuid="{{ book.uuid }}"
+                    data-name="{{ book.name }}"
+                    data-genre="{{ book.genre or '' }}"
+                    data-code="{{ book.code or '' }}">Bewerken</button>
+            <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
+        {% endif %}
+    </div>
+
+    <h3>Reserveringswachtrij</h3>
+    {% if reservers %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Lid</th>
+                        <th>Gereserveerd op</th>
+                        <th>Uiterste datum</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in reservers %}
+                        <tr>
+                            <td><span class="queue-position">{{ r.position }}</span></td>
+                            <td><a href="/members/{{ r.uuid }}/">{{ r.name }}</a></td>
+                            <td>{{ r.reserved_at or '-' }}</td>
+                            <td>{{ r.expires_at or '-' }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message empty-state">Geen actieve reserveringen voor dit boek.</p>
+    {% endif %}
+
+    {% if role in ('owner', 'co-owner', 'admin') %}
+        <div id="editBookModal" class="modal-overlay hidden">
+            <div class="member-edit-panel">
+                <h3>Boek bewerken</h3>
+                <label for="editBookName">Titel:</label>
+                <input type="text" id="editBookName">
+                <label for="editBookGenre">Genre:</label>
+                <select id="editBookGenre">
+                    <option value="">Geen genre</option>
+                    {% for genre in genres %}
+                        <option value="{{ genre }}">{{ genre }}</option>
+                    {% endfor %}
+                </select>
+                <label for="editBookCode">Code:</label>
+                <input type="text" id="editBookCode" placeholder="bijv. FVR1">
+                <div class="file-actions">
+                    <button id="editBookSave" class="primary">Opslaan</button>
+                    <button id="editBookCancel">Annuleren</button>
+                </div>
+                <p id="editBookStatus" class="status-message"></p>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    <script>
+        document.querySelectorAll('.reserve-btn').forEach(button => {
+            button.addEventListener('click', async () => {
+                try {
+                    const response = await fetch(`/api/books/${button.dataset.uuid}/reserve`, {method: 'POST'});
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.message || 'Reserveren mislukt');
+                    location.reload();
+                } catch (error) {
+                    alert(error.message);
+                }
+            });
+        });
+
+        document.querySelectorAll('.reserve-cancel-btn').forEach(button => {
+            button.addEventListener('click', async () => {
+                if (!confirm('Reservering annuleren?')) return;
+                try {
+                    const response = await fetch(`/api/books/${button.dataset.uuid}/reserve`, {method: 'DELETE'});
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.message || 'Annuleren mislukt');
+                    location.reload();
+                } catch (error) {
+                    alert(error.message);
+                }
+            });
+        });
+    </script>
+    {% if role in ('owner', 'co-owner', 'admin') %}
+    <script>
+        const editBookModal = document.getElementById('editBookModal');
+        let editingBookUuid = null;
+
+        document.querySelectorAll('.book-edit-btn').forEach(button => {
+            button.addEventListener('click', () => {
+                editingBookUuid = button.dataset.uuid;
+                document.getElementById('editBookName').value = button.dataset.name;
+                document.getElementById('editBookGenre').value = button.dataset.genre;
+                document.getElementById('editBookCode').value = button.dataset.code;
+                document.getElementById('editBookStatus').className = 'status-message';
+                document.getElementById('editBookStatus').textContent = '';
+                editBookModal.classList.remove('hidden');
+                document.getElementById('editBookName').focus();
+            });
+        });
+
+        function closeEditBookModal() {
+            editBookModal.classList.add('hidden');
+        }
+
+        document.getElementById('editBookCancel').addEventListener('click', closeEditBookModal);
+
+        editBookModal.addEventListener('click', (event) => {
+            if (event.target === editBookModal) closeEditBookModal();
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeEditBookModal();
+        });
+
+        document.getElementById('editBookSave').addEventListener('click', async () => {
+            const statusEl = document.getElementById('editBookStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
+
+            try {
+                const response = await fetch(`/api/books/${editingBookUuid}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        name: document.getElementById('editBookName').value,
+                        genre: document.getElementById('editBookGenre').value,
+                        code: document.getElementById('editBookCode').value
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+                location.reload();
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = error.message;
+            }
+        });
+
+        document.querySelectorAll('.book-delete-btn').forEach(button => {
+            button.addEventListener('click', async () => {
+                if (!confirm('Dit boek definitief verwijderen?')) return;
+
+                try {
+                    const response = await fetch(`/api/books/${button.dataset.uuid}`, {method: 'DELETE'});
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.message || 'Verwijderen mislukt');
+                    window.location.href = '/books/';
+                } catch (error) {
+                    alert(error.message);
+                }
+            });
+        });
+    </script>
+    {% endif %}
+{% endblock %}

@@ -3,10 +3,12 @@
 {% block title %}Leden{% endblock %}
 
 {% block content %}
-    {% if role in ('owner', 'admin') %}
+    {% if role in ('owner', 'co-owner', 'admin') %}
         <div class="file-actions">
             <button id="newMemberBtn" class="primary">Nieuw lid</button>
-            <a href="/export/members.csv" class="primary">Exporteren</a>
+            <form method="get" action="/export/members.csv">
+                <button type="submit" class="primary">Exporteren</button>
+            </form>
         </div>
     {% endif %}
 
@@ -17,8 +19,8 @@
                     <th>Code</th>
                     <th>Naam</th>
                     <th>Rol</th>
-                    <th>Wachtwoord</th>
-                    {% if role == 'owner' %}<th>Acties</th>{% endif %}
+                    {% if role == 'owner' %}<th>Gemist</th>{% endif %}
+                    {% if role in ('owner', 'co-owner', 'admin') %}<th>Acties</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -27,18 +29,20 @@
                         <td>{{ member.code or '-' }}</td>
                         <td><a href="/members/{{ member.uuid }}/">{{ member.name }}</a></td>
                         <td>{{ member.role }}</td>
-                        <td>
-                            <span class="badge {{ 'loaned' if member.has_password else 'available' }}">
-                                {{ 'Actief' if member.has_password else 'Geen' }}
-                            </span>
-                        </td>
                         {% if role == 'owner' %}
+                            <td>{{ member.missed }}</td>
+                        {% endif %}
+                        {% if role in ('owner', 'co-owner', 'admin') %}
                             <td>
                                 <button class="member-edit-btn"
                                         data-uuid="{{ member.uuid }}"
                                         data-name="{{ member.name }}"
-                                        data-status="{{ 'Actief' if member.has_password else 'Geen' }}"
-                                        data-code="{{ member.code or '' }}">Bewerken</button>
+                                        data-first="{{ member.first_name }}"
+                                        data-middle="{{ member.middle_name }}"
+                                        data-last="{{ member.last_name }}"
+                                        data-role="{{ member.role }}"
+                                        data-code="{{ member.code or '' }}"
+                                        data-missed="{{ member.missed }}">Bewerken</button>
                             </td>
                         {% endif %}
                     </tr>
@@ -47,7 +51,7 @@
         </table>
     </div>
 
-    {% if role in ('owner', 'admin') %}
+    {% if role in ('owner', 'co-owner', 'admin') %}
         <div id="newMemberModal" class="modal-overlay hidden">
             <div class="member-edit-panel">
                 <h3>Nieuw lid toevoegen</h3>
@@ -60,11 +64,12 @@
                 <label for="newMemberRole">Rol:</label>
                 <select id="newMemberRole">
                     <option value="user">Lener</option>
-                    <option value="admin">Beheerder</option>
-                    <option value="owner">Eigenaar</option>
+                    {% if role in ('owner', 'co-owner') %}
+                        <option value="admin">Beheerder</option>
+                        <option value="co-owner">Co-eigenaar</option>
+                        <option value="owner">Eigenaar</option>
+                    {% endif %}
                 </select>
-                <label for="newMemberPassword">Wachtwoord (optioneel):</label>
-                <input type="password" id="newMemberPassword" placeholder="Minimaal 8 tekens">
                 <div class="file-actions">
                     <button id="newMemberSave" class="primary">Toevoegen</button>
                     <button id="newMemberCancel">Annuleren</button>
@@ -74,20 +79,39 @@
         </div>
     {% endif %}
 
-    {% if role == 'owner' %}
+    {% if role in ('owner', 'co-owner', 'admin') %}
         <div id="memberEditModal" class="modal-overlay hidden">
             <div class="member-edit-panel">
                 <h3 id="memberEditName"></h3>
                 <p id="memberEditStatus" class="status-message"></p>
+                <label for="memberEditFirstName">Voornaam:</label>
+                <input type="text" id="memberEditFirstName">
+                <label for="memberEditMiddleName">Tussenvoegsel:</label>
+                <input type="text" id="memberEditMiddleName">
+                <label for="memberEditLastName">Achternaam:</label>
+                <input type="text" id="memberEditLastName">
                 <label for="memberEditCode">Code:</label>
                 <input type="text" id="memberEditCode" placeholder="bijv. FR1">
-                <button id="memberCodeSave">Code opslaan</button>
-                <label for="memberEditPassword">Nieuw wachtwoord:</label>
-                <input type="password" id="memberEditPassword" placeholder="Minimaal 8 tekens">
                 <div class="file-actions">
-                    <button id="memberEditSave" class="primary">Wachtwoord opslaan</button>
-                    <button id="memberEditRemove" class="danger hidden">Wachtwoord verwijderen</button>
-                    <button id="memberDeleteBtn" class="danger hidden">Lid verwijderen</button>
+                    <button id="memberInfoSave" class="primary">Naam en code opslaan</button>
+                </div>
+                {% if role in ('owner', 'co-owner') %}
+                    <label for="memberEditRole">Rol:</label>
+                    <select id="memberEditRole">
+                        <option value="user">Lener</option>
+                        <option value="admin">Beheerder</option>
+                        <option value="co-owner">Co-eigenaar</option>
+                        <option value="owner">Eigenaar</option>
+                    </select>
+                {% endif %}
+                <div class="file-actions">
+                    {% if role in ('owner', 'co-owner') %}
+                        <button id="memberRoleSave">Rol opslaan</button>
+                    {% endif %}
+                    {% if role == 'owner' %}
+                        <button id="memberDeleteBtn" class="danger hidden">Lid verwijderen</button>
+                        <button id="memberReservationsReset">Reserveringen resetten</button>
+                    {% endif %}
                     <button id="memberEditClose">Sluiten</button>
                 </div>
             </div>
@@ -97,7 +121,7 @@
 
 {% block scripts %}
     <script>
-        {% if role in ('owner', 'admin') %}
+        {% if role in ('owner', 'co-owner', 'admin') %}
         const newMemberBtn = document.getElementById('newMemberBtn');
         const newMemberModal = document.getElementById('newMemberModal');
 
@@ -133,8 +157,7 @@
                 first_name: document.getElementById('newMemberFirstName').value,
                 middle_name: document.getElementById('newMemberMiddleName').value,
                 last_name: document.getElementById('newMemberLastName').value,
-                role: document.getElementById('newMemberRole').value,
-                password: document.getElementById('newMemberPassword').value
+                role: document.getElementById('newMemberRole').value
             };
 
             try {
@@ -151,16 +174,13 @@
                 statusEl.textContent = error.message;
             }
         });
-        {% endif %}
 
-        {% if role == 'owner' %}
         let editingUuid = null;
-        const currentUserUuid = '{{ user_uuid }}';
         const modal = document.getElementById('memberEditModal');
 
         function openEditModal() {
             modal.classList.remove('hidden');
-            document.getElementById('memberEditPassword').focus();
+            document.getElementById('memberEditFirstName').focus();
         }
 
         function closeEditModal() {
@@ -171,11 +191,21 @@
             button.addEventListener('click', () => {
                 editingUuid = button.dataset.uuid;
                 document.getElementById('memberEditName').textContent = button.dataset.name;
-                document.getElementById('memberEditStatus').textContent = 'Wachtwoord: ' + button.dataset.status;
+                {% if role == 'owner' %}
+                document.getElementById('memberEditStatus').textContent = 'Gemiste reserveringen: ' + button.dataset.missed;
+                {% else %}
+                document.getElementById('memberEditStatus').textContent = '';
+                {% endif %}
+                document.getElementById('memberEditFirstName').value = button.dataset.first;
+                document.getElementById('memberEditMiddleName').value = button.dataset.middle;
+                document.getElementById('memberEditLastName').value = button.dataset.last;
                 document.getElementById('memberEditCode').value = button.dataset.code;
-                document.getElementById('memberEditRemove').classList.toggle('hidden', button.dataset.status !== 'Actief');
+                {% if role in ('owner', 'co-owner') %}
+                document.getElementById('memberEditRole').value = button.dataset.role;
+                {% endif %}
+                {% if role == 'owner' %}
                 document.getElementById('memberDeleteBtn').classList.toggle('hidden', editingUuid === currentUserUuid);
-                document.getElementById('memberEditPassword').value = '';
+                {% endif %}
                 openEditModal();
             });
         });
@@ -186,56 +216,23 @@
             if (event.target === modal) closeEditModal();
         });
 
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') closeEditModal();
-        });
-
-        document.getElementById('memberEditSave').addEventListener('click', async () => {
-            const password = document.getElementById('memberEditPassword').value;
-            if (password.length < 8) {
-                alert('Wachtwoord moet minimaal 8 tekens bevatten.');
+        document.getElementById('memberInfoSave').addEventListener('click', async () => {
+            const payload = {
+                first_name: document.getElementById('memberEditFirstName').value,
+                middle_name: document.getElementById('memberEditMiddleName').value,
+                last_name: document.getElementById('memberEditLastName').value,
+                code: document.getElementById('memberEditCode').value
+            };
+            if (!payload.first_name.trim() || !payload.last_name.trim()) {
+                alert('Voor- en achternaam zijn verplicht.');
                 return;
             }
 
             try {
-                const response = await fetch(`/api/members/${editingUuid}/password`, {
+                const response = await fetch(`/api/members/${editingUuid}/info`, {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({password: password})
-                });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'Instellen mislukt');
-                location.reload();
-            } catch (error) {
-                alert(error.message);
-            }
-        });
-
-        document.getElementById('memberEditRemove').addEventListener('click', async () => {
-            if (!confirm('Wachtwoord voor deze gebruiker verwijderen?')) return;
-
-            try {
-                const response = await fetch(`/api/members/${editingUuid}/password`, {method: 'DELETE'});
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'Verwijderen mislukt');
-                location.reload();
-            } catch (error) {
-                alert(error.message);
-            }
-        });
-
-        document.getElementById('memberCodeSave').addEventListener('click', async () => {
-            const code = document.getElementById('memberEditCode').value;
-            if (!code.trim()) {
-                alert('Code is verplicht.');
-                return;
-            }
-
-            try {
-                const response = await fetch(`/api/members/${editingUuid}/code`, {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({code: code})
+                    body: JSON.stringify(payload)
                 });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
@@ -244,7 +241,30 @@
                 alert(error.message);
             }
         });
+        {% endif %}
 
+        {% if role in ('owner', 'co-owner') %}
+        const currentUserUuid = '{{ user_uuid }}';
+
+        document.getElementById('memberRoleSave').addEventListener('click', async () => {
+            const newRole = document.getElementById('memberEditRole').value;
+
+            try {
+                const response = await fetch(`/api/members/${editingUuid}/role`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({role: newRole})
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+                location.reload();
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+        {% endif %}
+
+        {% if role == 'owner' %}
         document.getElementById('memberDeleteBtn').addEventListener('click', async () => {
             if (!confirm('Dit lid definitief verwijderen? Zijn/haar uitleningen worden ook verwijderd.')) return;
 
@@ -257,6 +277,22 @@
                 alert(error.message);
             }
         });
+
+        document.getElementById('memberReservationsReset').addEventListener('click', async () => {
+            if (!confirm('Gemiste reserveringen voor deze gebruiker resetten?')) return;
+
+            try {
+                const response = await fetch(`/api/members/${editingUuid}/reservations/reset`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Resetten mislukt');
+                location.reload();
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+        {% endif %}
     </script>
-    {% endif %}
 {% endblock %}

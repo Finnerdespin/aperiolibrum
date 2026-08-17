@@ -5,6 +5,7 @@
     --line: #dedede;
     --primary: #084066;
     --success: #2ecc71;
+    --hover-row: #f0f4ff;
 }
 
 * {
@@ -13,7 +14,7 @@
 
 body {
     margin: 0;
-    font-family: Arial, sans-serif;
+    font-family: 'Segoe UI', Arial, sans-serif;
     background: var(--bg-main);
     color: var(--text-main);
     scrollbar-width: none;
@@ -43,6 +44,7 @@ body::-webkit-scrollbar {
     flex-direction: column;
     scrollbar-width: none;
     -ms-overflow-style: none;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
 }
 
 .sidebar::-webkit-scrollbar {
@@ -112,10 +114,22 @@ body::-webkit-scrollbar {
     text-align: left;
     font-size: 16px;
     font-weight: bold;
+    transition: background 0.15s, transform 0.1s;
+}
+
+.nav-btn:hover {
+    background: #3d6d8c;
+    transform: translateX(2px);
 }
 
 .nav-btn.active {
     background: var(--primary);
+}
+
+.sidebar-divider {
+    border: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+    margin: 8px 0;
 }
 
 .content {
@@ -124,6 +138,12 @@ body::-webkit-scrollbar {
     overflow-y: auto;
     scrollbar-width: none;
     -ms-overflow-style: none;
+    animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 .content::-webkit-scrollbar {
@@ -139,6 +159,7 @@ body::-webkit-scrollbar {
     border: 1px solid var(--line);
     border-radius: 10px;
     background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 }
 
 .file-actions {
@@ -214,6 +235,22 @@ th {
     background: #f0f3ff;
 }
 
+tbody tr:hover {
+    background: var(--hover-row);
+}
+
+td a,
+.book-meta-item a {
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+td a:hover,
+.book-meta-item a:hover {
+    text-decoration: underline;
+}
+
 .card-form {
     background: #fff;
     border: 1px solid var(--line);
@@ -244,6 +281,19 @@ button.danger {
     color: #fff;
     padding: 10px;
     cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+}
+
+button.primary:hover,
+button.success:hover,
+button.danger:hover {
+    opacity: 0.88;
+}
+
+button.primary:active,
+button.success:active,
+button.danger:active {
+    transform: scale(0.97);
 }
 
 button.primary {
@@ -281,6 +331,10 @@ button.danger {
     color: #0b7a31;
 }
 
+.status-message.success {
+    color: #0b7a31;
+}
+
 /* Widgets op het dashboard */
 .widget-grid {
     display: grid;
@@ -295,6 +349,12 @@ button.danger {
     border-radius: 12px;
     padding: 18px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.widget-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .widget-value {
@@ -352,6 +412,7 @@ button.danger {
     align-items: center;
     justify-content: center;
     z-index: 1000;
+    animation: fadeIn 0.15s ease;
 }
 
 .modal-overlay.hidden {
@@ -458,4 +519,154 @@ button.danger {
     font-size: 13px;
     font-weight: bold;
     color: var(--primary);
+}
+
+/* Laadanimatie */
+.loading-overlay {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    gap: 16px;
+    transition: opacity 0.3s ease;
+}
+
+.loading-overlay.hidden {
+    display: none;
+    opacity: 0;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid var(--line);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Vernieuwknop */
+.content-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 8px;
+}
+
+.content-header h2 {
+    margin: 0;
+}
+
+.refresh-btn {
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+
+.refresh-btn:hover {
+    background: #e9eef5;
+}
+
+.refresh-btn img {
+    display: block;
+}
+
+.refresh-btn.spinning img {
+    animation: spin 0.8s linear infinite;
+}
+
+/* Boek detail pagina */
+.book-count {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+
+.book-count.hidden {
+    display: none;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: #888;
+    font-size: 15px;
+}
+
+.book-detail-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 16px 0;
+}
+
+.book-detail-actions button {
+    border: 1px solid #b7b7b7;
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.book-detail-actions button.primary {
+    border: 0;
+    color: #fff;
+    background: var(--primary);
+}
+
+.book-detail-actions button.danger {
+    border: 0;
+    color: #fff;
+    background: #d9534f;
+}
+
+.back-link {
+    font-size: 14px;
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}
+
+.book-meta {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin: 8px 0 20px;
+    font-size: 15px;
+    color: #444;
+}
+
+.book-meta-item strong {
+    color: var(--text-main);
+}
+
+.queue-position {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
 }

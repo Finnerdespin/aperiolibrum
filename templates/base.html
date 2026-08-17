@@ -11,9 +11,13 @@
     <div class="layout">
         <aside class="sidebar">
             <h1>AperioLibro</h1>
-            <a href="/home/" class="nav-btn {{ 'active' if active == 'dashboard' }}">Dashboard</a>
+            {% if role in ('owner', 'co-owner', 'admin') %}
+                <a href="/home/" class="nav-btn {{ 'active' if active == 'dashboard' }}">Dashboard</a>
+            {% endif %}
             <a href="/books/" class="nav-btn {{ 'active' if active == 'books' }}">Boeken</a>
-            {% if role in ('owner', 'admin') %}
+            <a href="/reservations/" class="nav-btn {{ 'active' if active == 'reservations' }}">Jouw reservaties</a>
+            {% if role in ('owner', 'co-owner', 'admin') %}
+                <hr class="sidebar-divider">
                 <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">Uitleningen</a>
                 <a href="/history/" class="nav-btn {{ 'active' if active == 'history' }}">Historie</a>
                 <a href="/users/" class="nav-btn {{ 'active' if active == 'users' }}">Leden</a>
@@ -22,7 +26,14 @@
         </aside>
 
         <main class="content">
-            <h2>Bibliotheek: {{ library }}</h2>
+            <div class="content-header">
+                <h2>Bibliotheek: {{ library }}</h2>
+                {% if active != 'dashboard' %}
+                    <button class="refresh-btn" onclick="handleRefresh()" title="Vernieuwen">
+                        <img src="{{ url_for('static', filename='images/refresh.svg') }}" alt="Vernieuwen" width="20" height="20">
+                    </button>
+                {% endif %}
+            </div>
             <p class="status-message">Ingelogd als {{ user_name }} ({{ role }})</p>
 
             {% block content %}{% endblock %}
@@ -31,5 +42,16 @@
         </main>
     </div>
     {% block scripts %}{% endblock %}
+    <script>
+        function handleRefresh() {
+            const btn = document.querySelector('.refresh-btn');
+            btn.classList.add('spinning');
+            if (typeof refreshPageData === 'function') {
+                refreshPageData(() => btn.classList.remove('spinning'));
+            } else {
+                location.reload();
+            }
+        }
+    </script>
 </body>
 </html>
