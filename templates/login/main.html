@@ -4,6 +4,7 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>AperioLibrum - Welkom</title>
+        <link rel="icon" href="../../static/images/favicon.ico">
         <link rel="stylesheet" href="../../static/style.css">
         <link rel="stylesheet" href="../../static/home.css">
     </head>
@@ -16,13 +17,25 @@
         <div class="hero-container">
             <main class="hero-card">
                 <h2>Log nu in</h2>
+
                 <form id="loginForm1" class="visible">
                     <label for="name_db">Bibliotheeknaam:</label><br>
                     <input type="text" id="name_db" name="name_db" placeholder="Voer de naam van je bibliotheek in..." required><br><br>
                     <input type="submit" value="Ga verder">
                 </form>
-                <input type="text" id="usersSearchInput" onkeyup="handleUserSearchMenu()" placeholder="Zoek.." title="Typ je naam..." class="invisible">
-                <ul id="usersSearchMenu" class="invisible"></ul>
+
+                <form id="userForm" class="invisible">
+                    <label for="user_name_input">Jouw naam:</label><br>
+                    <input type="text" id="user_name_input" placeholder="Typ je volledige naam..." required><br>
+                    <div id="nameSuggestions" class="invisible">
+                        <p class="suggestion-label">Bedoel je:</p>
+                        <div id="suggestionList"></div>
+                    </div>
+                    <p id="userFormStatus" class="status-message"></p>
+                    <br>
+                    <button type="button" id="backToLibraryBtn">Terug</button>
+                    <input type="submit" value="Ga verder">
+                </form>
 
                 <form id="passwordForm" class="invisible">
                     <label for="password_user">Wachtwoord:</label><br>
@@ -33,8 +46,8 @@
 
                 <div id="codeRequestForm" class="invisible">
                     <p>Er wordt een verificatiecode naar je e-mail gesteld.</p>
-                    <button id="requestCodeBtn" class="primary">Code aanvragen</button>
                     <button type="button" id="backToUsersFromCodeBtn">Terug</button>
+                    <button id="requestCodeBtn" class="primary">Code aanvragen</button>
                     <p id="codeRequestStatus" class="status-message"></p>
                 </div>
 
@@ -70,6 +83,7 @@
         let selectedUserUuid = null;
         let selectedUserRole = null;
         const LIBRARY_SESSION_KEY = 'aperioLibroLibrarySession';
+        const USER_NAME_KEY = 'aperioLibrumUserName';
 
         function setVisible(element, visible) {
             element.classList.remove(visible ? 'invisible' : 'visible');
@@ -77,18 +91,23 @@
         }
 
         function hideAllSecondary() {
-            setVisible(document.getElementById('usersSearchInput'), false);
-            setVisible(document.getElementById('usersSearchMenu'), false);
+            setVisible(document.getElementById('userForm'), false);
             setVisible(document.getElementById('passwordForm'), false);
             setVisible(document.getElementById('codeRequestForm'), false);
             setVisible(document.getElementById('codeDisplay'), false);
             setVisible(document.getElementById('setPasswordForm'), false);
+            document.getElementById('nameSuggestions').classList.add('invisible');
+            document.getElementById('userFormStatus').textContent = '';
         }
 
-        function showUserSelection() {
+        function showUserForm() {
             setVisible(document.getElementById('loginForm1'), false);
-            setVisible(document.getElementById('usersSearchInput'), true);
-            setVisible(document.getElementById('usersSearchMenu'), true);
+            setVisible(document.getElementById('userForm'), true);
+            const saved = localStorage.getItem(USER_NAME_KEY);
+            if (saved) {
+                document.getElementById('user_name_input').value = saved;
+            }
+            document.getElementById('user_name_input').focus();
         }
 
         async function tryResumeLibrarySession() {
@@ -106,21 +125,39 @@
                 if (response.ok) {
                     loggedInLibrary = data.library;
                     const hint = document.getElementById('sessionHint');
-                    hint.textContent = `Bibliotheek "${data.library}" is ontgrendeld. `;
-                    const switchLink = document.createElement('a');
-                    switchLink.href = '#';
-                    switchLink.textContent = 'Wissel van bibliotheek';
-                    switchLink.addEventListener('click', (event) => {
-                        event.preventDefault();
-                        localStorage.removeItem(LIBRARY_SESSION_KEY);
-                        location.reload();
-                    });
-                    hint.appendChild(switchLink);
-                    setVisible(hint, true);
-                    showUserSelection();
-                    await addUsersToSearchMenu();
+                    const savedName = data.user_name || localStorage.getItem(USER_NAME_KEY);
+                    if (savedName) {
+                        hint.textContent = `Bibliotheek "${data.library}" is ontgrendeld. `;
+                        const switchLink = document.createElement('a');
+                        switchLink.href = '#';
+                        switchLink.textContent = 'Wissel van bibliotheek';
+                        switchLink.addEventListener('click', (event) => {
+                            event.preventDefault();
+                            localStorage.removeItem(LIBRARY_SESSION_KEY);
+                            localStorage.removeItem(USER_NAME_KEY);
+                            location.reload();
+                        });
+                        hint.appendChild(switchLink);
+                        setVisible(hint, true);
+                        showUserForm();
+                    } else {
+                        hint.textContent = `Bibliotheek "${data.library}" is ontgrendeld. `;
+                        const switchLink = document.createElement('a');
+                        switchLink.href = '#';
+                        switchLink.textContent = 'Wissel van bibliotheek';
+                        switchLink.addEventListener('click', (event) => {
+                            event.preventDefault();
+                            localStorage.removeItem(LIBRARY_SESSION_KEY);
+                            localStorage.removeItem(USER_NAME_KEY);
+                            location.reload();
+                        });
+                        hint.appendChild(switchLink);
+                        setVisible(hint, true);
+                        showUserForm();
+                    }
                 } else {
                     localStorage.removeItem(LIBRARY_SESSION_KEY);
+                    localStorage.removeItem(USER_NAME_KEY);
                 }
             } catch (error) {
                 console.error('Netwerkfout:', error);
@@ -141,74 +178,85 @@
                     const data = await response.json();
                     localStorage.setItem(LIBRARY_SESSION_KEY, data.token);
                     loggedInLibrary = data.library || document.getElementById('name_db').value;
-                    showUserSelection();
-                    await addUsersToSearchMenu();
+                    showUserForm();
                 } else {
-                    alert('Inloggen mislukt. Controleer je gegevens.');
-                }
-              } catch (error) {
-                    console.error('Netwerkfout:', error);
-              }
-        });
-
-        tryResumeLibrarySession();
-
-        async function addUsersToSearchMenu() {
-            await loadUsers('');
-        }
-
-        async function handleUserSearchMenu() {
-            const query = document.getElementById('usersSearchInput').value;
-            await loadUsers(query);
-        }
-
-        async function loadUsers(query) {
-            const list = document.getElementById('usersSearchMenu');
-            list.innerHTML = '';
-
-            try {
-                const url = `/api/form-handlers/login/users?library=${encodeURIComponent(loggedInLibrary)}&q=${encodeURIComponent(query)}`;
-                const response = await fetch(url);
-
-                if (response.ok) {
-                    const data = await response.json();
-                    data.users.forEach(user => addItem(user));
-                    if (data.users.length === 0) {
-                        const empty = document.createElement('li');
-                        empty.className = 'search-empty';
-                        empty.textContent = 'Geen gebruikers gevonden';
-                        list.appendChild(empty);
-                    }
-                } else {
-                    const error = await response.json();
-                    alert(error.message || 'Gebruikers ophalen mislukt.');
+                    alert('Bibliotheek niet gevonden.');
                 }
             } catch (error) {
                 console.error('Netwerkfout:', error);
             }
-        }
+        });
 
-        function addItem(text) {
-            const list = document.getElementById('usersSearchMenu');
-
-            const newLi = document.createElement('li');
-            const newLink = document.createElement('a');
-
-            newLink.href = "#";
-            newLink.textContent = text;
-
-            newLink.addEventListener('click', function(event) {
-                sendUserToApi(event, text);
-            });
-
-            newLi.appendChild(newLink);
-            list.appendChild(newLi);
-        }
-
-        async function sendUserToApi(event, username) {
+        document.getElementById('userForm').addEventListener('submit', async (event) => {
             event.preventDefault();
-            await requestLogin(username, '');
+            const name = document.getElementById('user_name_input').value.trim();
+            if (!name) return;
+            await findAndLogin(name);
+        });
+
+        document.getElementById('backToLibraryBtn').addEventListener('click', () => {
+            loggedInLibrary = null;
+            localStorage.removeItem(LIBRARY_SESSION_KEY);
+            localStorage.removeItem(USER_NAME_KEY);
+            hideAllSecondary();
+            setVisible(document.getElementById('loginForm1'), true);
+            document.getElementById('name_db').value = '';
+            document.getElementById('name_db').focus();
+        });
+
+        document.getElementById('user_name_input').addEventListener('input', () => {
+            document.getElementById('nameSuggestions').classList.add('invisible');
+            document.getElementById('userFormStatus').textContent = '';
+        });
+
+        async function findAndLogin(name) {
+            const statusEl = document.getElementById('userFormStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
+
+            const token = localStorage.getItem(LIBRARY_SESSION_KEY) || '';
+
+            try {
+                const response = await fetch('/api/form-handlers/login/find-user', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({library: loggedInLibrary, name: name, token: token})
+                });
+                const data = await response.json();
+
+                if (data.status === 'exact') {
+                    selectedUser = data.name;
+                    localStorage.setItem(USER_NAME_KEY, data.name);
+                    await requestLogin(data.name, '');
+                } else if (data.status === 'similar') {
+                    const list = document.getElementById('suggestionList');
+                    list.innerHTML = '';
+                    data.suggestions.forEach(s => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'suggestion-btn';
+                        btn.textContent = s;
+                        btn.addEventListener('click', () => {
+                            document.getElementById('user_name_input').value = s;
+                            document.getElementById('nameSuggestions').classList.add('invisible');
+                            selectedUser = s;
+                            localStorage.setItem(USER_NAME_KEY, s);
+                            requestLogin(s, '');
+                        });
+                        list.appendChild(btn);
+                    });
+                    document.getElementById('nameSuggestions').classList.remove('invisible');
+                } else {
+                    statusEl.className = 'status-message error';
+                    statusEl.textContent = 'Gebruiker niet gevonden. Controleer je naam.';
+                }
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = 'Netwerkfout.';
+            }
         }
+
+        tryResumeLibrarySession();
 
         async function requestLogin(username, password) {
             const url = '/api/form-handlers/login/2';
@@ -257,7 +305,7 @@
 
             const password = document.getElementById('password_user').value;
             if (!selectedUser) {
-                alert("Selecteer eerst een gebruiker.")
+                alert("Voer eerst je naam in.")
                 return;
             }
 
@@ -267,9 +315,7 @@
         document.getElementById('backToUsersFromPasswordBtn').addEventListener('click', () => {
             selectedUser = null;
             hideAllSecondary();
-            setVisible(document.getElementById('usersSearchInput'), true);
-            setVisible(document.getElementById('usersSearchMenu'), true);
-            document.getElementById('usersSearchInput').focus();
+            showUserForm();
         });
 
         document.getElementById('requestCodeBtn').addEventListener('click', async () => {
@@ -305,9 +351,7 @@
             selectedUser = null;
             selectedUserUuid = null;
             hideAllSecondary();
-            setVisible(document.getElementById('usersSearchInput'), true);
-            setVisible(document.getElementById('usersSearchMenu'), true);
-            document.getElementById('usersSearchInput').focus();
+            showUserForm();
         });
 
         document.getElementById('codeVerifyForm').addEventListener('submit', async (event) => {

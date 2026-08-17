@@ -488,6 +488,61 @@ button.danger {
     color: #27ae60;
 }
 
+/* ── Name suggestions (login flow) ── */
+.suggestion-label {
+    margin: 12px 0 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+#suggestionList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.suggestion-btn {
+    padding: 8px 16px;
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    background: #e8f4f8;
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.15s;
+}
+
+.suggestion-btn:hover {
+    background: var(--primary);
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+/* ── Back buttons (login flow) ── */
+button#backToLibraryBtn,
+button#backToUsersFromPasswordBtn,
+button#backToUsersFromCodeBtn {
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 18px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-left: 8px;
+    transition: background 0.2s, color 0.2s;
+}
+
+button#backToLibraryBtn:hover,
+button#backToUsersFromPasswordBtn:hover,
+button#backToUsersFromCodeBtn:hover {
+    background: var(--bg);
+    color: var(--primary);
+}
+
 /* ── Dashboard widgets ── */
 .widget-grid {
     display: grid;
