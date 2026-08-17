@@ -3,10 +3,12 @@
 {% block title %}Uitleningen{% endblock %}
 
 {% block content %}
-    {% if role in ('owner', 'admin') %}
+    {% if role in ('owner', 'co-owner', 'admin') %}
         <div class="file-actions">
             <button id="newLoanBtn" class="primary">Nieuw uitlenen</button>
-            <a href="/export/loans.csv" class="primary">Exporteren</a>
+            <form method="get" action="/export/loans.csv">
+                <button type="submit" class="primary">Exporteren</button>
+            </form>
         </div>
 
         <div id="loanModal" class="modal-overlay hidden">
@@ -45,20 +47,20 @@
                     <th>Lener</th>
                     <th>Uitgeleend op</th>
                     <th>Inleverdatum</th>
-                    {% if role in ('owner', 'admin') %}<th>Reserveringen</th><th>Actie</th>{% endif %}
+                    {% if role in ('owner', 'co-owner', 'admin') %}<th>Reserveringen</th><th>Actie</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
-                {% for loan in loans %}
+                    {% for loan in loans %}
                     <tr>
-                        <td>{{ loan.book }}</td>
+                        <td><a href="/books/{{ loan.book_uuid }}/">{{ loan.book }}</a></td>
                         <td><a href="/members/{{ loan.user_uuid }}/">{{ loan.user }}</a></td>
                         <td>{{ loan.loaned_at }}</td>
                         <td>
                             {{ loan.due_date or '-' }}
                             {% if loan.overdue %}<span class="badge loaned">Over tijd</span>{% endif %}
                         </td>
-                        {% if role in ('owner', 'admin') %}
+                        {% if role in ('owner', 'co-owner', 'admin') %}
                             <td>
                                 {% if reservations_by_book.get(loan.book_uuid) %}
                                     {{ reservations_by_book[loan.book_uuid] | join(', ') }}
@@ -79,7 +81,7 @@
         </table>
     </div>
 
-    {% if role in ('owner', 'admin') %}
+    {% if role in ('owner', 'co-owner', 'admin') %}
         <div id="extendModal" class="modal-overlay hidden">
             <div class="member-edit-panel">
                 <h3>Inleverdatum verlengen</h3>
@@ -97,7 +99,7 @@
 
 {% block scripts %}
 <script>
-    {% if role in ('owner', 'admin') %}
+    {% if role in ('owner', 'co-owner', 'admin') %}
     const loanModal = document.getElementById('loanModal');
 
     document.getElementById('newLoanBtn').addEventListener('click', () => {
@@ -163,7 +165,7 @@
         });
     });
 
-    {% if role in ('owner', 'admin') %}
+    {% if role in ('owner', 'co-owner', 'admin') %}
     const extendModal = document.getElementById('extendModal');
     let extendBookUuid = null;
 

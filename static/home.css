@@ -131,7 +131,10 @@ body {
 #loginForm1,
 #usersSearchInput,
 #usersSearchMenu,
-#passwordForm {
+#passwordForm,
+#codeRequestForm,
+#codeDisplay,
+#setPasswordForm {
     text-align: center;
     width: 612px;
 }
@@ -164,4 +167,78 @@ body {
 #usersSearchMenu li.search-empty {
     padding: 10px 14px;
     color: #888;
+}
+
+/* Verificatiecode weergave */
+.code-display {
+    font-size: 36px;
+    font-weight: bold;
+    letter-spacing: 6px;
+    color: var(--primary);
+    background: var(--bg-main);
+    border: 2px solid var(--line);
+    border-radius: 8px;
+    padding: 16px 24px;
+    display: inline-block;
+    margin: 12px 0;
+    font-family: 'Courier New', monospace;
+}
+
+#codeInput {
+    font-size: 24px;
+    letter-spacing: 8px;
+    text-align: center;
+    width: 200px;
+    padding: 10px;
+    font-family: 'Courier New', monospace;
+}
+
+/* Codeaanvraag en wachtwoordformulier knoppen */
+#codeRequestForm button,
+#setPasswordForm input[type="submit"] {
+    margin-top: 8px;
+}
+
+/* Status messages */
+.status-message {
+    margin: 8px 0;
+    font-size: 14px;
+}
+
+.status-message.error {
+    color: #e74c3c;
+}
+
+.status-message.success {
+    color: var(--success);
+}
+
+/* Wachtwoord wijzigen formulier op ledenpagina */
+.password-change-form {
+    background: var(--bg-main);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 24px;
+    max-width: 400px;
+}
+
+.password-change-form label {
+    display: block;
+    margin-top: 10px;
+    margin-bottom: 4px;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.password-change-form input[type="password"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.password-change-form .file-actions {
+    margin-top: 14px;
 }

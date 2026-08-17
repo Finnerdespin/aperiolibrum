@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Jouw reservaties{% endblock %}
+
+{% block content %}
+    <div class="file-actions">
+        <p class="status-message">Actieve reserveringen: {{ reservations | selectattr('status', 'equalto', 'active') | list | length }} van maximaal {{ max_active }}.
+        Gemiste reserveringen: {{ missed }} van {{ max_missed }}.</p>
+    </div>
+
+    {% if missed >= max_missed %}
+        <p class="status-message error">Je hebt {{ max_missed }} reserveringen gemist en kunt niet meer reserveren. Vraag de beheerder om je reserveringen te resetten.</p>
+    {% endif %}
+
+    {% if reservations %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Boek</th>
+                        <th>Status</th>
+                        <th>Gereserveerd op</th>
+                        <th>Uiterste datum</th>
+                        <th>Actie</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for reservation in reservations %}
+                        <tr>
+                            <td>{{ reservation.code or '-' }}</td>
+                            <td><a href="/books/{{ reservation.book_uuid }}/">{{ reservation.book }}</a></td>
+                            <td>
+                                {% if reservation.status == 'active' and not reservation.expires_at %}
+                                    <span class="badge available">Wachtend</span>
+                                {% elif reservation.status == 'active' %}
+                                    <span class="badge loaned">Actief</span>
+                                {% elif reservation.status == 'expired' %}
+                                    <span class="badge loaned">Verlopen</span>
+                                {% elif reservation.status == 'fulfilled' %}
+                                    <span class="badge available">Voldaan</span>
+                                {% else %}
+                                    <span class="badge available">Geannuleerd</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ reservation.reserved_at or '-' }}</td>
+                            <td>{{ reservation.expires_at or '-' }}</td>
+                            <td>
+                                {% if reservation.status == 'active' %}
+                                    <button class="reserve-cancel-btn danger" data-uuid="{{ reservation.book_uuid }}">Annuleren</button>
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message">Je hebt nog geen reserveringen.</p>
+    {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    <script>
+        document.querySelectorAll('.reserve-cancel-btn').forEach(button => {
+            button.addEventListener('click', async () => {
+                if (!confirm('Reservering annuleren?')) return;
+                try {
+                    const response = await fetch(`/api/books/${button.dataset.uuid}/reserve`, {method: 'DELETE'});
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.message || 'Annuleren mislukt');
+                    location.reload();
+                } catch (error) {
+                    alert(error.message);
+                }
+            });
+        });
+    </script>
+{% endblock %}
