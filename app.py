@@ -1110,35 +1110,17 @@ def export_loans():
 @app.route("/api/form-handlers/login/1", methods=["POST"])
 def login_form_handler_1():
     name_db = request.form.get("name_db")
-    password_db = request.form.get("password_db")
 
-    if not name_db or not password_db:
+    if not name_db:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
     try:
-        # 1. Gebruik een parameterized query (%s) en correcte SQL syntax (=)
-        rows = sql_command("SELECT password_db_hashed FROM all_dbs WHERE name_db = %s", (name_db,))
+        rows = sql_command("SELECT 1 FROM all_dbs WHERE name_db = %s", (name_db,))
     except psycopg.Error:
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
-    # 2. Controleer of de database/gebruiker überhaupt bestaat
     if not rows:
-        return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je gegevens."}), 401
-
-    # fetchall() geeft [('hash',)] terug -> pak het eerste element van de eerste rij
-    hashed_from_db = rows[0][0]
-
-    if not hashed_from_db or not isinstance(hashed_from_db, str) or not hashed_from_db.strip():
-        return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je gegevens."}), 401
-
-    # 3. Wachtwoord controleren
-    try:
-        result = bcrypt.checkpw(password_db.encode('utf-8'), hashed_from_db.encode('utf-8'))
-    except (ValueError, TypeError):
-        return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je gegevens."}), 401
-
-    if not result:
-        return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je gegevens."}), 401
+        return jsonify({"status": "fail", "message": "Bibliotheek niet gevonden"}), 401
 
     token = str(uuid4())
     try:

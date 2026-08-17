@@ -17,11 +17,9 @@
             <main class="hero-card">
                 <h2>Log nu in</h2>
                 <form id="loginForm1" class="visible">
-                    <label for="name_db">Bibnaam:</label><br>
-                    <input type="text" id="name_db" name="name_db" required><br>
-                    <label for="password_db">Wachtwoord:</label><br>
-                    <input type="password" id="password_db" name="password_db" required><br><br>
-                    <input type="submit" value="Log in">
+                    <label for="name_db">Bibliotheeknaam:</label><br>
+                    <input type="text" id="name_db" name="name_db" placeholder="Voer de naam van je bibliotheek in..." required><br><br>
+                    <input type="submit" value="Ga verder">
                 </form>
                 <input type="text" id="usersSearchInput" onkeyup="handleUserSearchMenu()" placeholder="Zoek.." title="Typ je naam..." class="invisible">
                 <ul id="usersSearchMenu" class="invisible"></ul>
@@ -29,8 +27,8 @@
                 <form id="passwordForm" class="invisible">
                     <label for="password_user">Wachtwoord:</label><br>
                     <input type="password" id="password_user" name="password_user" required><br><br>
-                    <input type="submit" value="Verder">
                     <button type="button" id="backToUsersFromPasswordBtn">Terug</button>
+                    <input type="submit" value="Verder">
                 </form>
 
                 <div id="codeRequestForm" class="invisible">
