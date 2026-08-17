@@ -366,7 +366,7 @@ def discord_library_payload(status_code, target_url):
     return json.dumps({
         "content": "",
         "embeds": [{
-            "title": "AperioLibro Alert",
+            "title": "AperioLibrum Alert",
             "description": f"**What happened:** {description}\n**Page:** {target_url}\n**Time:** {timestamp}",
             "color": 16711680,
         }],
