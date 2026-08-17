@@ -436,6 +436,23 @@ def home():
     return render_template("main.html")
 
 
+@app.route("/api/demo/books")
+def demo_books():
+    q = request.args.get("q", "").strip()
+    if not q:
+        return jsonify({"status": "success", "books": []})
+    try:
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        rows = sql_command(
+            'SELECT name, genre, state FROM public.demo_books WHERE name ILIKE %s ESCAPE \'\\\' ORDER BY name LIMIT 15',
+            ("%" + escaped + "%",),
+        )
+        books = [{"name": r[0], "genre": r[1], "state": r[2]} for r in rows]
+    except psycopg.Error:
+        books = []
+    return jsonify({"status": "success", "books": books})
+
+
 @app.route("/ping")
 def ping():
     return "pong"

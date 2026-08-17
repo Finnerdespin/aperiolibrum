@@ -1,10 +1,9 @@
-
 <!doctype html>
 <html lang="nl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AperioLibrum - Welkom</title>
+    <title>AperioLibrum - De bieb, maar dan simpel</title>
     <link rel="icon" href="../static/images/favicon.ico">
     <link rel="stylesheet" href="../static/style.css">
     <link rel="stylesheet" href="../static/home.css">
@@ -13,37 +12,136 @@
 
     <nav class="navbar">
         <div class="logo">AperioLibrum</div>
-        <div class="nav-buttons">
-            <a href="./login/" class="btn-nav login">Let's get started!</a>
-        </div>
+        <a href="./login/" class="btn-cta">Inloggen</a>
     </nav>
 
-    <div class="hero-container">
-        <main class="hero-card">
-            <h2>Wie zijn wij?</h2>
-            <p>
-                <strong>AperioLibrum</strong> is ontstaan als een passieproject om de schoolbibliotheek digitaal te transformeren. Al snel werd de ware missie duidelijk: bibliotheeksoftware hoeft helemaal niet ingewikkeld, traag of onoverzichtelijk te zijn. Wij geloven dat het beheren en lenen van boeken juist extreem simpel, snel en voor iedereen toegankelijk moet zijn.
-            </p>
-            <p>
-                Achter de schermen werken we er hard aan om AperioLibrum zo snel mogelijk openbaar te maken voor het grote publiek. Momenteel is het systeem volledig ingericht voor bibliothecarissen om de voorraad en leden moeiteloos bij te houden. Binnenkort openen we de deuren ook voor alle bibliotheekleden, zodat iedereen zijn eigen leesavonturen online kan beheren!
-            </p>
+    <section class="hero">
+        <h1>De bieb, maar dan simpel.</h1>
+        <p class="hero-sub">Boeken beheren, lendes bijhouden en reserveringen regelen. Zonder gedoe, zonder ingewikkelde software. Gewoon lekker simpel.</p>
+        <a href="./login/" class="btn-cta btn-cta-large">Aan de slag</a>
+    </section>
 
-            <div class="features">
-                <div class="feature-box">
-                    <h4>Krachtig en eenvoudig</h4>
-                    <p>Geen overbodige menu's of ingewikkelde instellingen. Gewoon direct doen wat je moet doen.</p>
-                </div>
-                <div class="feature-box">
-                    <h4>Voor de Bieb & Leden</h4>
-                    <p>Nu de perfecte tool voor de beheerder, straks hét portaal voor elke boekenwurm.</p>
-                </div>
-                <div class="feature-box">
-                    <h4>Binnenkort Openbaar</h4>
-                    <p>Geboren in de schoolbieb, maar klaar om elke bibliotheek wereldwijd te versimpelen.</p>
-                </div>
+    <section class="demo-section">
+        <h2>Probeer het zelf</h2>
+        <p class="section-sub">Zoek een boek in onze demo-bibliotheek en ontdek hoe AperioLibrum werkt.</p>
+        <div class="demo-wrap">
+            <input type="text" id="bookSearch" placeholder="Zoek een boek..." autocomplete="off">
+            <div id="bookResults" class="book-results"></div>
+        </div>
+    </section>
+
+    <section class="features-section">
+        <h2>Wat kan AperioLibrum?</h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">📚</div>
+                <h3>Boekenraad</h3>
+                <p>Zoek en filter door het hele aanbod. Van Harry Potter tot de Donald Duck, alles staat erin.</p>
             </div>
-        </main>
-    </div>
+            <div class="feature-card">
+                <div class="feature-icon">🔄</div>
+                <h3>Uitleningen</h3>
+                <p>Leen boeken uit en houd precies bij wie wat heeft. Met automatische deadlines en herinneringen.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">⏳</div>
+                <h3>Reserveren</h3>
+                <p>Is een boek uit? Zet jezelf op de wachtlijst. Zo gereserveerd, zo opgehaald.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">👥</div>
+                <h3>Ledenbeheer</h3>
+                <p>Voeg leden toe, pas rollen aan en houd overzicht over iedereen in de bieb.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📊</div>
+                <h3>Overzichten</h3>
+                <p>Dashboards met statistieken, grafieken en exports. Zo weet je precies hoe de bieb ervoor staat.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🏷️</div>
+                <h3>Genrebeheer</h3>
+                <p>Maak genres aan, hernoem ze en geef elk boek een plek. Zo vind je altijd wat je zoekt.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="how-section">
+        <h2>Hoe werkt het?</h2>
+        <div class="steps">
+            <div class="step">
+                <div class="step-num">1</div>
+                <h3>Open AperioLibrum</h3>
+                <p>Log in bij jouw bibliotheek. Snel, veilig en overal toegankelijk.</p>
+            </div>
+            <div class="step-arrow">&rarr;</div>
+            <div class="step">
+                <div class="step-num">2</div>
+                <h3>Zoek je boek</h3>
+                <p>Blader door het aanbod of zoek op titel, auteur of genre.</p>
+            </div>
+            <div class="step-arrow">&rarr;</div>
+            <div class="step">
+                <div class="step-num">3</div>
+                <h3>Leen en lees</h3>
+                <p>Reserveer of leen direct. De rest regelt AperioLibrum voor je.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="cta-section">
+        <h2>Klaar om te beginnen?</h2>
+        <p>Log in en ontdek hoe simpel een bibliotheek kan zijn.</p>
+        <a href="./login/" class="btn-cta btn-cta-large">Nu inloggen</a>
+    </section>
+
+    <footer class="footer">
+        <p>Gemaakt met liefde voor bibliotheken &hearts;</p>
+    </footer>
+
+    <script>
+        const searchInput = document.getElementById("bookSearch");
+        const resultsDiv = document.getElementById("bookResults");
+        let debounceTimer;
+
+        function stateClass(state) {
+            const s = (state || "").toLowerCase();
+            if (s === "beschikbaar" || s === "available") return "badge-available";
+            if (s === "uitgeleend" || s === "loaned") return "badge-loaned";
+            return "badge-reserved";
+        }
+
+        searchInput.addEventListener("input", () => {
+            clearTimeout(debounceTimer);
+            const q = searchInput.value.trim();
+            if (q.length < 1) {
+                resultsDiv.innerHTML = "";
+                resultsDiv.classList.remove("visible");
+                return;
+            }
+            debounceTimer = setTimeout(async () => {
+                try {
+                    const res = await fetch(`/api/demo/books?q=${encodeURIComponent(q)}`);
+                    const data = await res.json();
+                    const books = data.books || [];
+                    if (books.length === 0) {
+                        resultsDiv.innerHTML = '<div class="book-result empty">Geen boeken gevonden...</div>';
+                    } else {
+                        resultsDiv.innerHTML = books.map(b =>
+                            `<div class="book-result">
+                                <div class="book-info"><span class="book-title">${b.name}</span><span class="book-genre">${b.genre || ""}</span></div>
+                                <span class="badge ${stateClass(b.state)}">${b.state || ""}</span>
+                            </div>`
+                        ).join("");
+                    }
+                    resultsDiv.classList.add("visible");
+                } catch (e) {
+                    resultsDiv.innerHTML = '<div class="book-result empty">Fout bij het zoeken...</div>';
+                    resultsDiv.classList.add("visible");
+                }
+            }, 250);
+        });
+    </script>
 
 </body>
 </html>
