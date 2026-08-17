@@ -202,6 +202,15 @@ def ensure_library_discord_column():
     _ensured_tables.add(key)
 
 
+def ensure_library_session_user_column():
+    """Zorgt dat library_sessions een kolom voor de gebruikersnaam heeft."""
+    key = ("user_name", "library_sessions")
+    if key in _ensured_tables:
+        return
+    sql_execute("ALTER TABLE library_sessions ADD COLUMN IF NOT EXISTS user_name TEXT")
+    _ensured_tables.add(key)
+
+
 def update_reserved_books(library):
     """Houdt de reserveringswachtrij in sync met de boekstatussen (set-based, één transactie)."""
     ensure_reservations_table(library)
@@ -1124,6 +1133,7 @@ def login_form_handler_1():
 
     token = str(uuid4())
     try:
+        ensure_library_session_user_column()
         sql_execute(
             "INSERT INTO library_sessions (token, name_db) VALUES (%s, %s)",
             (token, name_db),
@@ -1148,11 +1158,12 @@ def login_session():
         return jsonify({"status": "fail", "message": "Geen sessie opgegeven"}), 400
 
     try:
+        ensure_library_session_user_column()
         sql_execute(
             "DELETE FROM library_sessions WHERE created_at < now() - make_interval(days => %s)",
             (LIBRARY_SESSION_MAX_AGE_DAYS,),
         )
-        rows = sql_command("SELECT name_db FROM library_sessions WHERE token = %s", (token,))
+        rows = sql_command("SELECT name_db, user_name FROM library_sessions WHERE token = %s", (token,))
     except psycopg.Error:
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
@@ -1160,7 +1171,67 @@ def login_session():
         return jsonify({"status": "fail", "message": "Sessie verlopen of ongeldig"}), 401
 
     session["library"] = rows[0][0]
-    return jsonify({"status": "success", "library": rows[0][0]}), 200
+    result = {"status": "success", "library": rows[0][0]}
+    if rows[0][1]:
+        result["user_name"] = rows[0][1]
+    return jsonify(result), 200
+
+
+@app.route("/api/form-handlers/login/find-user", methods=["POST"])
+def login_find_user():
+    data = request.get_json(silent=True) or {}
+    library = (data.get("library") or "").strip()
+    name = (data.get("name") or "").strip()
+    token = (data.get("token") or "").strip()
+
+    if not library or not name:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    try:
+        full_name_col = full_name_sql()
+        rows = sql_command(
+            sql.SQL("SELECT {0} FROM {1} WHERE {0} = %s LIMIT 1").format(
+                full_name_col, users_table(library),
+            ),
+            (name,),
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if rows:
+        matched_name = rows[0][0]
+        if token:
+            _save_session_user(library, matched_name, token)
+        return jsonify({"status": "exact", "name": matched_name}), 200
+
+    try:
+        escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        rows = sql_command(
+            sql.SQL("SELECT {0} FROM {1} WHERE {0} ILIKE %s ESCAPE '\\' LIMIT 5").format(
+                full_name_col, users_table(library),
+            ),
+            ("%" + escaped + "%",),
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if rows:
+        suggestions = [r[0] for r in rows]
+        return jsonify({"status": "similar", "suggestions": suggestions}), 200
+
+    return jsonify({"status": "not_found"}), 404
+
+
+def _save_session_user(library, user_name, token):
+    """Slaat de gebruikersnaam op in de library_sessions tabel."""
+    try:
+        ensure_library_session_user_column()
+        sql_execute(
+            "UPDATE library_sessions SET user_name = %s WHERE name_db = %s AND token = %s",
+            (user_name, library, token),
+        )
+    except psycopg.Error:
+        pass
 
 
 @app.route("/api/form-handlers/login/users", methods=["GET"])
@@ -2084,11 +2155,15 @@ def notify_discord_on_error(response):
     if response.status_code >= 400:
         try:
             ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
-            if response.status_code in (401, 403) and session.get("library"):
+            library = session.get("library")
+            if not library and request.is_json:
+                library = (request.get_json(silent=True) or {}).get("library")
+
+            if library and response.status_code in (401, 403, 404):
                 send_library_discord_error(
                     response.status_code,
                     request.url,
-                    session["library"],
+                    library,
                 )
             else:
                 send_discord_error(
