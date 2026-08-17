@@ -193,6 +193,15 @@ def ensure_login_code_columns(library):
     _ensured_tables.add(key)
 
 
+def ensure_library_discord_column():
+    """Zorgt dat all_dbs een kolom voor het Discord webhook van de bibliotheek heeft."""
+    key = ("discord_webhook", "all_dbs")
+    if key in _ensured_tables:
+        return
+    sql_execute("ALTER TABLE all_dbs ADD COLUMN IF NOT EXISTS discord_webhook TEXT")
+    _ensured_tables.add(key)
+
+
 def update_reserved_books(library):
     """Houdt de reserveringswachtrij in sync met de boekstatussen (set-based, één transactie)."""
     ensure_reservations_table(library)
@@ -268,19 +277,26 @@ def csv_response(filename, header, rows):
 
 def discord_error_payload(status_code, ip, target_url, full_request, full_response):
     """Bouwt het Discord webhook payload op uit het discord_error template."""
-    with open(os.path.join(app.root_path, "templates", "discord_error"), encoding="utf-8") as f:
-        payload = f.read()
-    replacements = {
-        "{TARGET IP}": str(ip or ""),
-        "{IP}": str(ip or ""),
-        "{STATUS_CODE}": str(status_code),
-        "{TARGET_URL}": str(target_url or ""),
-        "{FULL_REQUEST}": str(full_request or "")[:3900],
-        "{FULL_RESPONSE}": str(full_response or "")[:3900],
-    }
-    for key, value in replacements.items():
-        payload = payload.replace(key, json.dumps(str(value))[1:-1])
-    return payload
+    embeds = [
+        {
+            "title": "Details",
+            "description": f"**IP**: {ip}\n**STATUS CODE**: {status_code}\n**TARGET URL**: {target_url}",
+            "color": 11608379,
+            "image": {"url": f"https://http.cat/{status_code}"},
+        }
+    ]
+    if status_code >= 500:
+        embeds.append({
+            "title": "PREVIEW OF REQUEST",
+            "description": str(full_request or "")[:3900],
+            "color": 11608379,
+        })
+        embeds.append({
+            "title": "PREVIEW OF RESPONSE",
+            "description": str(full_response or "")[:3900],
+            "color": 11608379,
+        })
+    return json.dumps({"content": "# AN ERROR OCCURED ON APERIOLIBRUM.COM", "embeds": embeds, "attachments": []})
 
 
 def build_full_request():
@@ -333,6 +349,58 @@ def send_discord_error(status_code, ip, target_url, full_request, full_response)
             resp.read()
     except Exception:
         app.logger.exception("Discord webhook send failed")
+
+
+LIBRARY_ERROR_DESCRIPTIONS = {
+    400: "Bad request",
+    401: "Invalid or missing login credentials",
+    403: "You do not have permission to access this page",
+    405: "This action is not allowed",
+}
+
+
+def discord_library_payload(status_code, target_url):
+    """Bouwt een simpel Discord webhook payload voor library-fouten."""
+    description = LIBRARY_ERROR_DESCRIPTIONS.get(status_code, f"An error occurred (HTTP {status_code})")
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    return json.dumps({
+        "content": "",
+        "embeds": [{
+            "title": "AperioLibro Alert",
+            "description": f"**What happened:** {description}\n**Page:** {target_url}\n**Time:** {timestamp}",
+            "color": 16711680,
+        }],
+        "attachments": [],
+    })
+
+
+def send_library_discord_error(status_code, target_url, library):
+    """Stuurt een foutmelding naar het Discord webhook van de bibliotheek."""
+    try:
+        ensure_library_discord_column()
+        rows = sql_command("SELECT discord_webhook FROM all_dbs WHERE name_db = %s", (library,))
+    except psycopg.Error:
+        return
+    if not rows or not rows[0][0]:
+        return
+    webhook_url = rows[0][0].strip()
+    if not webhook_url:
+        return
+    try:
+        body = discord_library_payload(status_code, target_url).encode("utf-8")
+        req = urllib.request.Request(
+            webhook_url,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            resp.read()
+    except Exception:
+        app.logger.exception("Library Discord webhook send failed")
 
 
 def full_name_sql():
@@ -870,6 +938,50 @@ def logout():
     return redirect(url_for("home"))
 
 
+@app.route("/owner_settings/")
+def owner_settings_menu():
+    if not logged_in():
+        return redirect(url_for("home"))
+    if not is_owner_level():
+        return redirect(url_for("books_menu"))
+
+    library = session["library"]
+    discord_webhook = ""
+    try:
+        ensure_library_discord_column()
+        rows = sql_command("SELECT discord_webhook FROM all_dbs WHERE name_db = %s", (library,))
+        if rows and rows[0][0]:
+            discord_webhook = rows[0][0]
+    except psycopg.Error:
+        pass
+
+    return render_template("settings/main.html", discord_webhook=discord_webhook, active="settings")
+
+
+@app.route("/api/settings/discord-webhook", methods=["POST"])
+def save_discord_webhook():
+    library = session.get("library")
+    if not library or not is_owner_level():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    webhook_url = (data.get("webhook_url") or "").strip()
+
+    if webhook_url and not re.match(r"https://discord(?:\.app)?\.com/api/webhooks/\d+/.+", webhook_url):
+        return jsonify({"status": "fail", "message": "This does not look like a valid Discord webhook URL"}), 400
+
+    try:
+        ensure_library_discord_column()
+        sql_execute(
+            "UPDATE all_dbs SET discord_webhook = %s WHERE name_db = %s",
+            (webhook_url or None, library),
+        )
+    except psycopg.Error:
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Settings saved"}), 200
+
+
 @app.route("/history/")
 def history_menu():
     if not logged_in():
@@ -999,14 +1111,13 @@ def login_form_handler_1():
     # fetchall() geeft [('hash',)] terug -> pak het eerste element van de eerste rij
     hashed_from_db = rows[0][0]
 
-    # Zorg dat de waarden als bytes worden meegegeven aan bcrypt
-    if isinstance(hashed_from_db, str):
-        hashed_from_db = hashed_from_db.encode('utf-8')
+    if not hashed_from_db or not isinstance(hashed_from_db, str) or not hashed_from_db.strip():
+        return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je gegevens."}), 401
 
     # 3. Wachtwoord controleren
     try:
-        result = bcrypt.checkpw(password_db.encode('utf-8'), hashed_from_db)
-    except ValueError:
+        result = bcrypt.checkpw(password_db.encode('utf-8'), hashed_from_db.encode('utf-8'))
+    except (ValueError, TypeError):
         return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je gegevens."}), 401
 
     if not result:
@@ -1112,7 +1223,7 @@ def login_form_handler_2():
             hashed_password = hashed_password.encode("utf-8")
         try:
             valid = bcrypt.checkpw(password.encode("utf-8"), hashed_password)
-        except ValueError:
+        except (ValueError, TypeError):
             valid = False
         if not valid:
             return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je wachtwoord."}), 401
@@ -1338,7 +1449,7 @@ def change_member_password(user_uuid):
         hashed = hashed.encode("utf-8")
     try:
         valid = bcrypt.checkpw(old_password.encode("utf-8"), hashed)
-    except ValueError:
+    except (ValueError, TypeError):
         valid = False
     if not valid:
         return jsonify({"status": "fail", "message": "Huidig wachtwoord is onjuist"}), 401
@@ -1974,13 +2085,20 @@ def notify_discord_on_error(response):
     if response.status_code >= 400:
         try:
             ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
-            send_discord_error(
-                response.status_code,
-                ip,
-                request.url,
-                build_full_request(),
-                build_full_response(response),
-            )
+            if response.status_code in (401, 403) and session.get("library"):
+                send_library_discord_error(
+                    response.status_code,
+                    request.url,
+                    session["library"],
+                )
+            else:
+                send_discord_error(
+                    response.status_code,
+                    ip,
+                    request.url,
+                    build_full_request(),
+                    build_full_response(response),
+                )
         except Exception:
             app.logger.exception("Failed to notify discord on error")
     return response
