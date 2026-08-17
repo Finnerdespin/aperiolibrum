@@ -2,7 +2,7 @@
   "content": "",
   "embeds": [
     {
-      "title": "AperioLibro Alert",
+      "title": "AperioLibrum Alert",
       "description": "**What happened:** {ERROR_DESCRIPTION}\n**Page:** {TARGET_URL}\n**Time:** {TIMESTAMP}",
       "color": 16711680
     }
