@@ -347,11 +347,11 @@ button.primary:hover {
 }
 
 button.success {
-    background: var(--success);
+    background: var(--success) !important;
 }
 
 button.danger {
-    background: #d9534f;
+    background: #d9534f !important;
 }
 
 .delete-btn {

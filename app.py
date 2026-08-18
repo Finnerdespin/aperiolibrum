@@ -11,10 +11,13 @@ import psycopg
 from psycopg_pool import ConnectionPool
 import json
 import urllib.request
+import hmac
 import random
 from datetime import date, datetime, timedelta, timezone
 from werkzeug.exceptions import HTTPException
 from flask_wtf.csrf import CSRFProtect
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 app = Flask(__name__)
 dotenv.load_dotenv()
@@ -30,6 +33,13 @@ RESERVATION_HOLD_DAYS = 7
 pool = ConnectionPool(DATABASE_URL, min_size=2, max_size=10)
 
 csrf = CSRFProtect(app)
+
+limiter = Limiter(
+    key_func=get_remote_address,
+    app=app,
+    default_limits=["120 per minute"],
+    storage_uri="memory://",
+)
 
 
 def sql_command(sql_query, params=()):
@@ -212,6 +222,27 @@ def ensure_library_session_user_column():
         return
     sql_execute("ALTER TABLE library_sessions ADD COLUMN IF NOT EXISTS user_name TEXT")
     _ensured_tables.add(key)
+
+
+def ensure_login_protection_columns(library):
+    """Zorgt dat db_users.<library> kolommen voor brute-force bescherming heeft."""
+    key = ("login_protection", library)
+    if key in _ensured_tables:
+        return
+    for col, typedef in [
+        ("failed_login_attempts", "INTEGER NOT NULL DEFAULT 0"),
+        ("locked_until", "TIMESTAMPTZ"),
+    ]:
+        sql_execute(
+            sql.SQL("ALTER TABLE {0} ADD COLUMN IF NOT EXISTS {1} " + typedef).format(
+                users_table(library), sql.Identifier(col)
+            )
+        )
+    _ensured_tables.add(key)
+
+
+FAILED_LOGIN_MAX = 10
+FAILED_LOGIN_LOCK_MINUTES = 5
 
 
 def update_reserved_books(library):
@@ -1121,6 +1152,7 @@ def export_loans():
 
 
 @csrf.exempt
+@limiter.limit("10 per minute")
 @app.route("/api/form-handlers/login/1", methods=["POST"])
 def login_form_handler_1():
     name_db = request.form.get("name_db")
@@ -1267,6 +1299,7 @@ def login_users():
 
 
 @csrf.exempt
+@limiter.limit("10 per minute")
 @app.route("/api/form-handlers/login/2", methods=["POST"])
 def login_form_handler_2():
     data = request.get_json(silent=True) or {}
@@ -1278,8 +1311,9 @@ def login_form_handler_2():
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
     try:
+        ensure_login_protection_columns(library)
         rows = sql_command(
-            sql.SQL("SELECT uuid, {0}, role, use_password, hashed_password FROM {1} WHERE {0} = %s LIMIT 1").format(
+            sql.SQL("SELECT uuid, {0}, role, use_password, hashed_password, failed_login_attempts, locked_until FROM {1} WHERE {0} = %s LIMIT 1").format(
                 full_name_sql(),
                 users_table(library),
             ),
@@ -1291,7 +1325,15 @@ def login_form_handler_2():
     if not rows:
         return jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401
 
-    user_uuid, full_name, role, use_password, hashed_password = rows[0]
+    user_uuid, full_name, role, use_password, hashed_password, failed_attempts, locked_until = rows[0]
+
+    now = datetime.now(timezone.utc)
+    if locked_until:
+        if locked_until.tzinfo is None:
+            locked_until = locked_until.replace(tzinfo=timezone.utc)
+        if now < locked_until:
+            remaining = int((locked_until - now).total_seconds() / 60) + 1
+            return jsonify({"status": "fail", "message": f"Account geblokkeerd. Probeer over {remaining} minuut(en) opnieuw."}), 429
 
     has_password = hashed_password is not None and hashed_password.strip() not in ("", "NULL")
 
@@ -1305,7 +1347,33 @@ def login_form_handler_2():
         except (ValueError, TypeError):
             valid = False
         if not valid:
+            new_attempts = (failed_attempts or 0) + 1
+            new_locked = None
+            if new_attempts >= FAILED_LOGIN_MAX:
+                new_locked = now + timedelta(minutes=FAILED_LOGIN_LOCK_MINUTES)
+                new_attempts = 0
+            try:
+                sql_execute(
+                    sql.SQL("UPDATE {0} SET failed_login_attempts = %s, locked_until = %s WHERE uuid = %s").format(
+                        users_table(library)
+                    ),
+                    (new_attempts, new_locked, user_uuid),
+                )
+            except psycopg.Error:
+                pass
+            if new_locked:
+                return jsonify({"status": "fail", "message": f"Te veel mislukte pogingen. Account geblokkeerd voor {FAILED_LOGIN_LOCK_MINUTES} minuten."}), 429
             return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je wachtwoord."}), 401
+
+        try:
+            sql_execute(
+                sql.SQL("UPDATE {0} SET failed_login_attempts = 0, locked_until = NULL WHERE uuid = %s").format(
+                    users_table(library)
+                ),
+                (user_uuid,),
+            )
+        except psycopg.Error:
+            pass
 
         session["library"] = library
         session["user"] = str(user_uuid)
@@ -1317,6 +1385,7 @@ def login_form_handler_2():
 
 
 @csrf.exempt
+@limiter.limit("3 per 10 minutes")
 @app.route("/api/login/first-code", methods=["POST"])
 def login_first_code():
     data = request.get_json(silent=True) or {}
@@ -1356,12 +1425,11 @@ def login_first_code():
     except psycopg.Error:
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
-    app.logger.info("Login code voor %s: %s", user_uuid, code)
-
     return jsonify({"status": "success", "code": code}), 200
 
 
 @csrf.exempt
+@limiter.limit("5 per minute")
 @app.route("/api/login/check-code", methods=["POST"])
 def login_check_code():
     data = request.get_json(silent=True) or {}
@@ -1402,7 +1470,7 @@ def login_check_code():
     if stored_ip != ip:
         return jsonify({"status": "fail", "message": "Ongeldig"}), 401
 
-    if stored_code != code:
+    if not hmac.compare_digest(str(stored_code), str(code)):
         return jsonify({"status": "fail", "message": "Ongeldige code"}), 401
 
     try:
