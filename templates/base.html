@@ -6,6 +6,7 @@
     <title>AperioLibrum - {% block title %}{% endblock %}</title>
     <link rel="icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     {% block head %}{% endblock %}
 </head>
 <body>
@@ -28,6 +29,10 @@
                 <hr class="sidebar-divider">
                 <a href="/owner_settings/" class="nav-btn {{ 'active' if active == 'settings' }}">Instellingen</a>
             {% endif %}
+            <div style="margin-top:auto">
+                <hr class="sidebar-divider">
+                <a href="/logout/" class="nav-btn">Uitloggen</a>
+            </div>
         </aside>
 
         <main class="content">
@@ -42,11 +47,32 @@
             <p class="status-message">Ingelogd als {{ user_name }} ({{ role }})</p>
 
             {% block content %}{% endblock %}
-
-            <p><a href="/logout/">Uitloggen</a></p>
         </main>
     </div>
     {% block scripts %}{% endblock %}
+    <script>
+        (function() {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+            if (!csrfToken) return;
+            const originalFetch = window.fetch;
+            window.fetch = function(url, opts = {}) {
+                const method = (opts.method || 'GET').toUpperCase();
+                if (method !== 'GET' && method !== 'HEAD') {
+                    opts.headers = opts.headers || {};
+                    if (opts.headers instanceof Headers) {
+                        if (!opts.headers.has('X-CSRFToken')) {
+                            opts.headers.set('X-CSRFToken', csrfToken);
+                        }
+                    } else if (typeof opts.headers === 'object') {
+                        if (!opts.headers['X-CSRFToken']) {
+                            opts.headers['X-CSRFToken'] = csrfToken;
+                        }
+                    }
+                }
+                return originalFetch.call(this, url, opts);
+            };
+        })();
+    </script>
     <script>
         function handleRefresh() {
             const btn = document.querySelector('.refresh-btn');

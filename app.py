@@ -14,12 +14,13 @@ import urllib.request
 import random
 from datetime import date, datetime, timedelta, timezone
 from werkzeug.exceptions import HTTPException
+from flask_wtf.csrf import CSRFProtect
 
 app = Flask(__name__)
 dotenv.load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
-app.secret_key = os.getenv("SECRET_KEY", "dev-insecure-key")
+app.secret_key = os.environ["SECRET_KEY"]
 LIBRARY_SESSION_MAX_AGE_DAYS = 30
 DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
 RESERVATION_MAX_ACTIVE = 5
@@ -27,6 +28,8 @@ RESERVATION_MAX_MISSED = 5
 RESERVATION_HOLD_DAYS = 7
 
 pool = ConnectionPool(DATABASE_URL, min_size=2, max_size=10)
+
+csrf = CSRFProtect(app)
 
 
 def sql_command(sql_query, params=()):
@@ -445,6 +448,7 @@ def home():
     return render_template("main.html")
 
 
+@csrf.exempt
 @app.route("/api/demo/books")
 def demo_books():
     q = request.args.get("q", "").strip()
@@ -1116,6 +1120,7 @@ def export_loans():
     )
 
 
+@csrf.exempt
 @app.route("/api/form-handlers/login/1", methods=["POST"])
 def login_form_handler_1():
     name_db = request.form.get("name_db")
@@ -1149,6 +1154,7 @@ def login_form_handler_1():
     return jsonify({"status": "success", "library": name_db, "token": token}), 200
 
 
+@csrf.exempt
 @app.route("/api/form-handlers/login/session", methods=["POST"])
 def login_session():
     data = request.get_json(silent=True) or {}
@@ -1177,6 +1183,7 @@ def login_session():
     return jsonify(result), 200
 
 
+@csrf.exempt
 @app.route("/api/form-handlers/login/find-user", methods=["POST"])
 def login_find_user():
     data = request.get_json(silent=True) or {}
@@ -1234,6 +1241,7 @@ def _save_session_user(library, user_name, token):
         pass
 
 
+@csrf.exempt
 @app.route("/api/form-handlers/login/users", methods=["GET"])
 def login_users():
     library = request.args.get("library", "").strip()
@@ -1258,6 +1266,7 @@ def login_users():
     return jsonify({"status": "success", "users": [row[0] for row in rows]}), 200
 
 
+@csrf.exempt
 @app.route("/api/form-handlers/login/2", methods=["POST"])
 def login_form_handler_2():
     data = request.get_json(silent=True) or {}
@@ -1307,6 +1316,7 @@ def login_form_handler_2():
     return jsonify({"status": "need_code", "user": full_name, "user_uuid": str(user_uuid), "role": role}), 200
 
 
+@csrf.exempt
 @app.route("/api/login/first-code", methods=["POST"])
 def login_first_code():
     data = request.get_json(silent=True) or {}
@@ -1351,6 +1361,7 @@ def login_first_code():
     return jsonify({"status": "success", "code": code}), 200
 
 
+@csrf.exempt
 @app.route("/api/login/check-code", methods=["POST"])
 def login_check_code():
     data = request.get_json(silent=True) or {}
@@ -1420,6 +1431,7 @@ def login_check_code():
     return jsonify({"status": "success", "role": role}), 200
 
 
+@csrf.exempt
 @app.route("/api/login/set-password", methods=["POST"])
 def login_set_password():
     library = session.get("library")
@@ -2179,4 +2191,4 @@ def notify_discord_on_error(response):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=True, host="0.0.0.0")

@@ -1,6 +1,9 @@
 flask
+flask-limiter
+flask-wtf
 gunicorn
 python-dotenv
 bcrypt
 psycopg
 psycopg_pool
+flask-wtf
