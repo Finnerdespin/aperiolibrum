@@ -1,0 +1,51 @@
+import io
+import csv
+import psycopg
+from flask.wrappers import Response
+from flask import session
+from psycopg import sql
+from sql_utils import sql_execute
+
+import logging
+logger = logging.getLogger(__name__)
+
+
+def csv_response(filename, header, rows):
+    """Geeft rijen terug als downloadbare CSV."""
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(header)
+    writer.writerows(rows)
+    resp = Response(buf.getvalue(), mimetype="text/csv")
+    resp.headers["Content-Disposition"] = f"attachment; filename={filename}"
+    return resp
+
+
+def full_name_sql():
+    """SQL expressie die de volledige naam van een gebruiker opbouwt."""
+    return sql.SQL("trim(concat_ws(' ', first_name, middle_name, last_name))")
+
+
+def logged_in():
+    return bool(session.get("library") and session.get("user"))
+
+
+def is_privileged():
+    return session.get("user_role") in ("owner", "co-owner", "admin")
+
+
+def is_owner_level():
+    """Owner of co-owner: mag wachtwoorden en rechten wijzigen."""
+    return session.get("user_role") in ("owner", "co-owner")
+
+
+def _save_session_user(library, user_name, token):
+    """Slaat de gebruikersnaam op in de library_sessions tabel."""
+    try:
+        sql_execute(
+            "UPDATE library_sessions SET user_name = %s WHERE name_db = %s AND token = %s",
+            (user_name, library, token),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass

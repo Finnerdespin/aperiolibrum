@@ -6,10 +6,10 @@
     <div class="file-actions">
         {% if role in ('owner', 'co-owner', 'admin') %}
             <button id="newBookBtn" class="primary">Nieuw boek</button>
+            <form method="get" action="/export/books.csv">
+                <button type="submit" class="primary">Exporteren</button>
+            </form>
         {% endif %}
-        <form method="get" action="/export/books.csv">
-            <button type="submit" class="primary">Exporteren</button>
-        </form>
     </div>
 
     <div id="loadingOverlay" class="loading-overlay">
@@ -19,36 +19,13 @@
 
     <div id="bookCount" class="book-count hidden"></div>
 
-    <form class="filter-bar" id="filterBar">
-        <input type="text" id="searchInput" placeholder="Zoeken op titel of code...">
-        <select id="genreFilter">
-            <option value="">Alle genres</option>
-        </select>
-        <select id="stateFilter">
-            <option value="">Alle statussen</option>
-            <option value="available">Beschikbaar</option>
-            <option value="reserved">Gereserveerd</option>
-            <option value="loaned">Uitgeleend</option>
-        </select>
-        <button type="submit" class="primary">Filteren</button>
-        <a href="/books/" id="clearFilters" class="hidden">Wis filters</a>
-    </form>
+    <div class="demo-wrap">
+        <input type="text" id="searchInput" placeholder="Zoek een boek..." autocomplete="off">
+        <div id="bookResults" class="book-results"></div>
+    </div>
 
     <p id="reserveWarning" class="status-message error hidden"></p>
 
-    <div id="booksTableWrap" class="table-wrap hidden">
-        <table>
-            <thead>
-                <tr>
-                    <th>Code</th>
-                    <th>Titel</th>
-                    <th>Genre</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody id="booksBody"></tbody>
-        </table>
-    </div>
     <p id="noBooks" class="status-message empty-state hidden">Geen boeken gevonden.</p>
 
     {% if role in ('owner', 'co-owner', 'admin') %}
@@ -101,46 +78,48 @@
 
         const STATE_LABELS = { available: 'Beschikbaar', reserved: 'Gereserveerd', loaned: 'Uitgeleend' };
 
+        function stateClass(state) {
+            const s = (state || '').toLowerCase();
+            if (s === 'available') return 'badge-available';
+            if (s === 'loaned') return 'badge-loaned';
+            return 'badge-reserved';
+        }
+
         function renderBooks(books) {
-            const tbody = document.getElementById('booksBody');
-            const wrap = document.getElementById('booksTableWrap');
+            const resultsDiv = document.getElementById('bookResults');
             const empty = document.getElementById('noBooks');
             const countEl = document.getElementById('bookCount');
-            tbody.innerHTML = '';
+            const searchVal = document.getElementById('searchInput').value.trim();
 
             if (books.length === 0) {
-                wrap.classList.add('hidden');
-                empty.classList.remove('hidden');
+                resultsDiv.innerHTML = '<div class="book-result empty">Geen boeken gevonden...</div>';
+                resultsDiv.classList.add('visible');
+                empty.classList.add('hidden');
                 countEl.classList.add('hidden');
                 return;
             }
-            wrap.classList.remove('hidden');
+
             empty.classList.add('hidden');
             countEl.classList.remove('hidden');
             countEl.textContent = `${books.length} boek${books.length !== 1 ? 'en' : ''}`;
 
-            books.forEach(book => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td>${book.code || '-'}</td>
-                    <td><a href="/books/${book.uuid}/">${book.name}</a></td>
-                    <td>${book.genre || '-'}</td>
-                    <td><span class="badge ${book.state}">${STATE_LABELS[book.state] || book.state}</span></td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
+            resultsDiv.innerHTML = books.map(b =>
+                `<div class="book-result" data-uuid="${b.uuid}">
+                    <div class="book-info"><span class="book-title">${b.name}</span><span class="book-genre">${b.genre || ''} ${b.code ? '(' + b.code + ')' : ''}</span></div>
+                    <span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || b.state}</span>
+                </div>`
+            ).join("");
 
-        function populateGenreFilter(genres) {
-            const select = document.getElementById('genreFilter');
-            const current = select.value;
-            select.innerHTML = '<option value="">Alle genres</option>';
-            genres.forEach(g => {
-                const opt = document.createElement('option');
-                opt.value = g;
-                opt.textContent = g;
-                if (g === current) opt.selected = true;
-                select.appendChild(opt);
+            if (searchVal.length > 0) {
+                resultsDiv.classList.add('visible');
+            } else {
+                resultsDiv.classList.remove('visible');
+            }
+
+            resultsDiv.querySelectorAll('.book-result[data-uuid]').forEach(el => {
+                el.addEventListener('click', () => {
+                    window.location.href = `/books/${el.dataset.uuid}/`;
+                });
             });
         }
 
@@ -170,18 +149,9 @@
 
         function filterBooks() {
             const q = document.getElementById('searchInput').value.toLowerCase();
-            const genre = document.getElementById('genreFilter').value;
-            const state = document.getElementById('stateFilter').value;
-            const clear = document.getElementById('clearFilters');
-            const warning = document.getElementById('reserveWarning');
-
-            const hasFilters = q || genre || state;
-            clear.classList.toggle('hidden', !hasFilters);
 
             let filtered = allBooks.filter(b => {
-                if (q && !(b.name || '').toLowerCase().includes(q) && !(b.code || '').toLowerCase().includes(q)) return false;
-                if (genre && b.genre !== genre) return false;
-                if (state && b.state !== state) return false;
+                if (q && !(b.name || '').toLowerCase().includes(q) && !(b.code || '').toLowerCase().includes(q) && !(b.genre || '').toLowerCase().includes(q)) return false;
                 return true;
             });
 
@@ -237,7 +207,6 @@
             allBooks = data.books;
             allGenres = data.genres;
             reserveAllowed = data.reserve_allowed;
-            populateGenreFilter(data.genres);
             populateNewBookGenre(data.genres);
             populateEditBookGenre(data.genres);
             updateReserveWarning(data.my_active, data.missed);
@@ -266,14 +235,7 @@
             }
         }
 
-        document.getElementById('filterBar').addEventListener('submit', (e) => {
-            e.preventDefault();
-            filterBooks();
-        });
-
         document.getElementById('searchInput').addEventListener('input', filterBooks);
-        document.getElementById('genreFilter').addEventListener('change', filterBooks);
-        document.getElementById('stateFilter').addEventListener('change', filterBooks);
 
         {% if role in ('owner', 'co-owner', 'admin') %}
         const newBookModal = document.getElementById('newBookModal');
@@ -347,14 +309,6 @@
             if (e.key === 'Escape') { closeNewBookModal(); editBookModal.classList.add('hidden'); }
         });
         {% endif %}
-
-        document.getElementById('clearFilters').addEventListener('click', (e) => {
-            e.preventDefault();
-            document.getElementById('searchInput').value = '';
-            document.getElementById('genreFilter').value = '';
-            document.getElementById('stateFilter').value = '';
-            filterBooks();
-        });
 
         init();
 

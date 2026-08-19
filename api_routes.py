@@ -1,0 +1,1133 @@
+from datetime import datetime, timezone, timedelta
+import bcrypt
+from flask import Blueprint, jsonify, request
+from uuid import uuid4
+from sql_commands import update_reserved_books, expire_reservations
+from utils import *
+from utils import _save_session_user
+from sql_utils import *
+from non_api_routes import csrf
+import re
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+import random
+import hmac
+
+import logging
+logger = logging.getLogger(__name__)
+
+api_routes = Blueprint("api_routes", __name__)
+LIBRARY_SESSION_MAX_AGE_DAYS = 30
+limiter = Limiter(key_func=get_remote_address, default_limits=["120 per minute"], storage_uri="memory://")
+FAILED_LOGIN_MAX = 10
+FAILED_LOGIN_LOCK_MINUTES = 5
+LOGIN_CODE_LENGTH = 6
+LOGIN_CODE_EXPIRY_MINUTES = 10
+RESERVATION_MAX_MISSED = 5
+RESERVATION_MAX_ACTIVE = 5
+RESERVATION_HOLD_DAYS = 7
+
+
+@api_routes.route("/api/settings/discord-webhook", methods=["POST"])
+def save_discord_webhook():
+    library = session.get("library")
+    if not library or not is_owner_level():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    webhook_url = (data.get("webhook_url") or "").strip()
+
+    if webhook_url and not re.match(r"https://discord(?:\.api_routes)?\.com/api/webhooks/\d+/.+", webhook_url):
+        return jsonify({"status": "fail", "message": "This does not look like a valid Discord webhook URL"}), 400
+
+    try:
+        sql_execute(
+            "UPDATE all_dbs SET discord_webhook = %s WHERE name_db = %s",
+            (webhook_url or None, library),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Settings saved"}), 200
+
+
+@csrf.exempt
+@limiter.limit("10 per minute")
+@api_routes.route("/api/form-handlers/login/1", methods=["POST"])
+def login_form_handler_1():
+    name_db = request.form.get("name_db")
+
+    if not name_db:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    try:
+        rows = sql_command("SELECT 1 FROM all_dbs WHERE name_db = %s", (name_db,))
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if not rows:
+        return jsonify({"status": "fail", "message": "Bibliotheek niet gevonden"}), 401
+
+    token = str(uuid4())
+    try:
+        sql_execute(
+            "INSERT INTO library_sessions (token, name_db) VALUES (%s, %s)",
+            (token, name_db),
+        )
+        sql_execute(
+            "DELETE FROM library_sessions WHERE created_at < now() - make_interval(days => %s)",
+            (LIBRARY_SESSION_MAX_AGE_DAYS,),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    session["library"] = name_db
+    return jsonify({"status": "success", "library": name_db, "token": token}), 200
+
+
+@csrf.exempt
+@api_routes.route("/api/form-handlers/login/session", methods=["POST"])
+def login_session():
+    data = request.get_json(silent=True) or {}
+    token = (data.get("token") or "").strip()
+
+    if not token:
+        return jsonify({"status": "fail", "message": "Geen sessie opgegeven"}), 400
+
+    try:
+        sql_execute(
+            "DELETE FROM library_sessions WHERE created_at < now() - make_interval(days => %s)",
+            (LIBRARY_SESSION_MAX_AGE_DAYS,),
+        )
+        rows = sql_command("SELECT name_db, user_name FROM library_sessions WHERE token = %s", (token,))
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if not rows:
+        return jsonify({"status": "fail", "message": "Sessie verlopen of ongeldig"}), 401
+
+    session["library"] = rows[0][0]
+    result = {"status": "success", "library": rows[0][0]}
+    if rows[0][1]:
+        result["user_name"] = rows[0][1]
+    return jsonify(result), 200
+
+
+@csrf.exempt
+@api_routes.route("/api/form-handlers/login/find-user", methods=["POST"])
+def login_find_user():
+    data = request.get_json(silent=True) or {}
+    library = (data.get("library") or "").strip()
+    name = (data.get("name") or "").strip()
+    token = (data.get("token") or "").strip()
+
+    if not library or not name:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    try:
+        full_name_col = full_name_sql()
+        rows = sql_command(
+            sql.SQL("SELECT {0} FROM {1} WHERE {0} = %s LIMIT 1").format(
+                full_name_col, users_table(library),
+            ),
+            (name,),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if rows:
+        matched_name = rows[0][0]
+        if token:
+            _save_session_user(library, matched_name, token)
+        return jsonify({"status": "exact", "name": matched_name}), 200
+
+    try:
+        escaped = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        rows = sql_command(
+            sql.SQL("SELECT {0} FROM {1} WHERE {0} ILIKE %s ESCAPE '\\' LIMIT 5").format(
+                full_name_col, users_table(library),
+            ),
+            ("%" + escaped + "%",),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if rows:
+        suggestions = [r[0] for r in rows]
+        return jsonify({"status": "similar", "suggestions": suggestions}), 200
+
+    return jsonify({"status": "not_found"}), 404
+
+
+@csrf.exempt
+@api_routes.route("/api/form-handlers/login/users", methods=["GET"])
+def login_users():
+    library = request.args.get("library", "").strip()
+    query = request.args.get("q", "").strip()
+
+    if not library:
+        return jsonify({"status": "fail", "message": "Geen bibliotheek opgegeven"}), 400
+
+    try:
+        # Escape wildcards zodat de zoekopdracht alleen op tekst zoekt
+        escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        rows = sql_command(
+            sql.SQL("SELECT {0} FROM {1} WHERE {0} ILIKE %s ESCAPE '\\' ORDER BY last_name, first_name LIMIT 20").format(
+                full_name_sql(),
+                users_table(library),
+            ),
+            ("%" + escaped + "%",),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Bibliotheek niet gevonden"}), 404
+
+    return jsonify({"status": "success", "users": [row[0] for row in rows]}), 200
+
+
+@csrf.exempt
+@limiter.limit("10 per minute")
+@api_routes.route("/api/form-handlers/login/2", methods=["POST"])
+def login_form_handler_2():
+    data = request.get_json(silent=True) or {}
+    library = (data.get("library") or "").strip()
+    name = (data.get("name") or "").strip()
+    password = data.get("password") or ""
+
+    if not library or not name:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT uuid, {0}, role, use_password, hashed_password, failed_login_attempts, locked_until FROM {1} WHERE {0} = %s LIMIT 1").format(
+                full_name_sql(),
+                users_table(library),
+            ),
+            (name,),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401
+
+    if not rows:
+        return jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401
+
+    user_uuid, full_name, role, use_password, hashed_password, failed_attempts, locked_until = rows[0]
+
+    now = datetime.now(timezone.utc)
+    if locked_until:
+        if locked_until.tzinfo is None:
+            locked_until = locked_until.replace(tzinfo=timezone.utc)
+        if now < locked_until:
+            remaining = int((locked_until - now).total_seconds() / 60) + 1
+            return jsonify({"status": "fail", "message": f"Account geblokkeerd. Probeer over {remaining} minuut(en) opnieuw."}), 429
+
+    has_password = hashed_password is not None and hashed_password.strip() not in ("", "NULL")
+
+    if has_password:
+        if not password:
+            return jsonify({"status": "need_password", "user": full_name, "role": role}), 200
+        if isinstance(hashed_password, str):
+            hashed_password = hashed_password.encode("utf-8")
+        try:
+            valid = bcrypt.checkpw(password.encode("utf-8"), hashed_password) # NOQA
+        except (ValueError, TypeError):
+            valid = False
+        if not valid:
+            new_attempts = (failed_attempts or 0) + 1
+            new_locked = None
+            if new_attempts >= FAILED_LOGIN_MAX:
+                new_locked = now + timedelta(minutes=FAILED_LOGIN_LOCK_MINUTES)
+                new_attempts = 0
+            try:
+                sql_execute(
+                    sql.SQL("UPDATE {0} SET failed_login_attempts = %s, locked_until = %s WHERE uuid = %s").format(
+                        users_table(library)
+                    ),
+                    (new_attempts, new_locked, user_uuid),
+                )
+            except psycopg.Error as e:
+                logger.exception("Database error")
+                pass
+            if new_locked:
+                return jsonify({"status": "fail", "message": f"Te veel mislukte pogingen. Account geblokkeerd voor {FAILED_LOGIN_LOCK_MINUTES} minuten."}), 429
+            return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je wachtwoord."}), 401
+
+        try:
+            sql_execute(
+                sql.SQL("UPDATE {0} SET failed_login_attempts = 0, locked_until = NULL WHERE uuid = %s").format(
+                    users_table(library)
+                ),
+                (user_uuid,),
+            )
+        except psycopg.Error as e:
+            logger.exception("Database error")
+            pass
+
+        session["library"] = library
+        session["user"] = str(user_uuid)
+        session["user_name"] = full_name
+        session["user_role"] = role
+        return jsonify({"status": "success", "user": full_name, "role": role}), 200
+
+    return jsonify({"status": "need_code", "user": full_name, "user_uuid": str(user_uuid), "role": role}), 200
+
+
+@csrf.exempt
+@limiter.limit("3 per 10 minutes")
+@api_routes.route("/api/login/first-code", methods=["POST"])
+def login_first_code():
+    data = request.get_json(silent=True) or {}
+    library = (data.get("library") or "").strip()
+    user_uuid = (data.get("user_uuid") or "").strip()
+
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT first_login_done FROM {0} WHERE uuid = %s").format(users_table(library)),
+            (user_uuid,),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if not rows:
+        return jsonify({"status": "fail", "message": "Gebruiker niet gevonden"}), 404
+
+    if rows[0][0]:
+        return jsonify({"status": "fail", "message": "Dit is niet de eerste keer"}), 403
+
+    code = str(random.randint(10 ** (LOGIN_CODE_LENGTH - 1), 10**LOGIN_CODE_LENGTH - 1))
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=LOGIN_CODE_EXPIRY_MINUTES)
+
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET login_code = %s, login_code_ip = %s, login_code_expires_at = %s WHERE uuid = %s").format(
+                users_table(library)
+            ),
+            (code, ip, expires_at, user_uuid),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "code": code}), 200
+
+
+@csrf.exempt
+@limiter.limit("5 per minute")
+@api_routes.route("/api/login/check-code", methods=["POST"])
+def login_check_code():
+    data = request.get_json(silent=True) or {}
+    library = (data.get("library") or "").strip()
+    user_uuid = (data.get("user_uuid") or "").strip()
+    code = (data.get("code") or "").strip()
+
+    if not library or not user_uuid or not code:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at, role FROM {0} WHERE uuid = %s").format(
+                users_table(library)
+            ),
+            (user_uuid,),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if not rows:
+        return jsonify({"status": "fail", "message": "Gebruiker niet gevonden"}), 404
+
+    stored_code, stored_ip, expires_at, role = rows[0]
+
+    if not stored_code or not stored_ip or not expires_at:
+        return jsonify({"status": "fail", "message": "Geen code aangevraagd"}), 400
+
+    now = datetime.now(timezone.utc)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if now > expires_at:
+        return jsonify({"status": "fail", "message": "Code verlopen"}), 401
+
+    if stored_ip != ip:
+        return jsonify({"status": "fail", "message": "Ongeldig"}), 401
+
+    if not hmac.compare_digest(str(stored_code), str(code)):
+        return jsonify({"status": "fail", "message": "Ongeldige code"}), 401
+
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL WHERE uuid = %s").format(
+                users_table(library)
+            ),
+            (user_uuid,),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    try:
+        name_rows = sql_command(
+            sql.SQL("SELECT {0} FROM {1} WHERE uuid = %s").format(full_name_sql(), users_table(library)),
+            (user_uuid,),
+        )
+        full_name = name_rows[0][0] if name_rows else ""
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        full_name = ""
+
+    session["library"] = library
+    session["user"] = user_uuid
+    session["user_name"] = full_name
+    session["user_role"] = role
+    return jsonify({"status": "success", "role": role}), 200
+
+
+@csrf.exempt
+@api_routes.route("/api/login/set-password", methods=["POST"])
+def login_set_password():
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    password = data.get("password") or ""
+    if len(password) < 8:
+        return jsonify({"status": "fail", "message": "Wachtwoord moet minimaal 8 tekens bevatten"}), 400
+
+    hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET hashed_password = %s, use_password = TRUE, first_login_done = TRUE WHERE uuid = %s").format(
+                users_table(library)
+            ),
+            (hashed, user_uuid),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Wachtwoord ingesteld"}), 200
+
+
+@api_routes.route("/api/members", methods=["POST"])
+def create_member():
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    first_name = (data.get("first_name") or "").strip()
+    middle_name = (data.get("middle_name") or "").strip() or None
+    last_name = (data.get("last_name") or "").strip()
+    new_role = (data.get("role") or "user").strip()
+
+    if not first_name or not last_name:
+        return jsonify({"status": "fail", "message": "Voor- en achternaam zijn verplicht"}), 400
+    if new_role not in ("user", "admin", "co-owner", "owner"):
+        return jsonify({"status": "fail", "message": "Ongeldige rol"}), 400
+    if new_role != "user" and not is_owner_level():
+        return jsonify({"status": "fail", "message": "Alleen de eigenaar of co-eigenaar kan deze rol toekennen"}), 403
+
+    prefix = initials_code(first_name, last_name)
+    code = f"{prefix}{next_code(users_table(library), prefix)}"
+
+    try:
+        sql_execute(
+            sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code) VALUES (%s, %s, %s, %s, FALSE, 'NULL', %s)").format(
+                users_table(library)
+            ),
+            (first_name, middle_name, last_name, new_role, code),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Lid toegevoegd"}), 200
+
+
+@api_routes.route("/api/members/<user_uuid>/password/change", methods=["POST"])
+def change_member_password(user_uuid):
+    library = session.get("library")
+    current_user = session.get("user")
+    if not library or not current_user:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    if current_user != user_uuid:
+        return jsonify({"status": "fail", "message": "Je kunt alleen je eigen wachtwoord wijzigen"}), 403
+
+    data = request.get_json(silent=True) or {}
+    old_password = data.get("old_password") or ""
+    new_password = data.get("new_password") or ""
+
+    if not old_password or not new_password:
+        return jsonify({"status": "fail", "message": "Beide wachtwoorden zijn verplicht"}), 400
+    if len(new_password) < 8:
+        return jsonify({"status": "fail", "message": "Wachtwoord moet minimaal 8 tekens bevatten"}), 400
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT hashed_password FROM {0} WHERE uuid = %s").format(users_table(library)),
+            (user_uuid,),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if not rows:
+        return jsonify({"status": "fail", "message": "Gebruiker niet gevonden"}), 404
+
+    hashed = rows[0][0]
+    if not hashed or hashed.strip() in ("", "NULL"):
+        return jsonify({"status": "fail", "message": "Je hebt nog geen wachtwoord ingesteld"}), 400
+
+    if isinstance(hashed, str):
+        hashed = hashed.encode("utf-8")
+    try:
+        valid = bcrypt.checkpw(old_password.encode("utf-8"), hashed)
+    except (ValueError, TypeError):
+        valid = False
+    if not valid:
+        return jsonify({"status": "fail", "message": "Huidig wachtwoord is onjuist"}), 401
+
+    new_hashed = bcrypt.hashpw(new_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET hashed_password = %s WHERE uuid = %s").format(users_table(library)),
+            (new_hashed, user_uuid),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Wachtwoord gewijzigd"}), 200
+
+
+@api_routes.route("/api/members/<user_uuid>/info", methods=["POST"])
+def update_member_info(user_uuid):
+    """Wijzigt naam en/of code van een lid. Toegestaan voor owner, co-owner en admin."""
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    first_name = (data.get("first_name") or "").strip()
+    middle_name = (data.get("middle_name") or "").strip() or None
+    last_name = (data.get("last_name") or "").strip()
+    code = normalize_code(data.get("code"))
+
+    if not first_name or not last_name:
+        return jsonify({"status": "fail", "message": "Voor- en achternaam zijn verplicht"}), 400
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT code FROM {0} WHERE uuid = %s").format(users_table(library)),
+            (user_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Lid niet gevonden"}), 404
+        if not code:
+            code = rows[0][0]
+        sql_execute(
+            sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, code = %s WHERE uuid = %s").format(
+                users_table(library)
+            ),
+            (first_name, middle_name, last_name, code, user_uuid),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Naam en code bijgewerkt"}), 200
+
+
+@api_routes.route("/api/members/<user_uuid>/role", methods=["POST"])
+def update_member_role(user_uuid):
+    """Wijzigt de rol van een lid. Alleen voor owner of co-owner."""
+    library = session.get("library")
+    if not library or not is_owner_level():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    new_role = (data.get("role") or "").strip()
+    if new_role not in ("user", "admin", "co-owner", "owner"):
+        return jsonify({"status": "fail", "message": "Ongeldige rol"}), 400
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT role FROM {0} WHERE uuid = %s").format(users_table(library)),
+            (user_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Lid niet gevonden"}), 404
+        current_role = rows[0][0]
+
+        if str(session.get("user")) == user_uuid and new_role != current_role:
+            return jsonify({"status": "fail", "message": "Je kunt je eigen rol niet wijzigen"}), 400
+        if current_role == "owner" and session.get("user_role") == "co-owner":
+            return jsonify({"status": "fail", "message": "Alleen de eigenaar kan de rol van een eigenaar wijzigen"}), 403
+
+        sql_execute(
+            sql.SQL("UPDATE {0} SET role = %s WHERE uuid = %s").format(users_table(library)),
+            (new_role, user_uuid),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Rol bijgewerkt"}), 200
+
+
+@api_routes.route("/api/members/<user_uuid>/reservations/reset", methods=["POST"])
+def reset_member_reservations(user_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role != "owner":
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET missed_reservations = 0 WHERE uuid = %s").format(users_table(library)),
+            (user_uuid,),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Gemiste reserveringen gereset"}), 200
+
+
+@api_routes.route("/api/members/<user_uuid>", methods=["DELETE"])
+def delete_member(user_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role != "owner":
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    if str(session.get("user")) == user_uuid:
+        return jsonify({"status": "fail", "message": "Je kunt jezelf niet verwijderen"}), 400
+
+    try:
+        active = sql_command(
+            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND returned_at IS NULL").format(
+                loans_table(library)
+            ),
+            (user_uuid,),
+        )
+        if active and active[0][0] > 0:
+            return jsonify({"status": "fail", "message": "Deze gebruiker heeft nog openstaande uitleningen"}), 400
+
+        queries = [
+            (sql.SQL("DELETE FROM {0} WHERE user_uuid = %s").format(loans_table(library)), (user_uuid,)),
+            (sql.SQL("DELETE FROM {0} WHERE uuid = %s").format(users_table(library)), (user_uuid,)),
+        ]
+        try:
+            queries.insert(1, (sql.SQL("DELETE FROM {0} WHERE user_uuid = %s").format(reservations_table(library)), (user_uuid,)))
+        except psycopg.Error as e:
+            logger.exception("Database error")
+            pass
+        sql_transaction(queries)
+        update_reserved_books(library)
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Lid verwijderd"}), 200
+
+
+@api_routes.route("/api/books/<book_uuid>/reserve", methods=["POST"])
+def reserve_book(book_uuid):
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        expire_reservations(library)
+
+        strike_rows = sql_command(
+            sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(users_table(library)),
+            (user_uuid,),
+        )
+        missed = strike_rows[0][0] if strike_rows and strike_rows[0][0] else 0
+        if missed >= RESERVATION_MAX_MISSED:
+            return jsonify({"status": "fail", "message": "Je kunt niet meer reserveren door 5 gemiste reserveringen. Vraag de beheerder om dit te resetten."}), 403
+
+        count_rows = sql_command(
+            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active'").format(
+                reservations_table(library)
+            ),
+            (user_uuid,),
+        )
+        active_count = count_rows[0][0] if count_rows and count_rows[0][0] else 0
+        if active_count >= RESERVATION_MAX_ACTIVE:
+            return jsonify({"status": "fail", "message": f"Maximaal {RESERVATION_MAX_ACTIVE} actieve reserveringen"}), 400
+
+        rows = sql_command(
+            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(books_table(library)),
+            (book_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
+        state = rows[0][0]
+
+        existing = sql_command(
+            sql.SQL("""SELECT id FROM {0}
+                       WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format(
+                reservations_table(library)
+            ),
+            (book_uuid, user_uuid),
+        )
+        if existing:
+            return jsonify({"status": "fail", "message": "Je hebt dit boek al gereserveerd"}), 400
+
+        if state == "available":
+            queries = [
+                (sql.SQL("UPDATE {0} SET state = 'reserved' WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+                (sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
+                            VALUES (%s, %s, 'active', now() + make_interval(days => %s))""").format(reservations_table(library)), (book_uuid, user_uuid, RESERVATION_HOLD_DAYS)),
+            ]
+        else:
+            queries = [
+                (sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
+                            VALUES (%s, %s, 'active', NULL)""").format(reservations_table(library)), (book_uuid, user_uuid)),
+            ]
+        sql_transaction(queries)
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Boek gereserveerd"}), 200
+
+
+@api_routes.route("/api/books/<book_uuid>/reserve", methods=["DELETE"])
+def cancel_reservation(book_uuid):
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        sql_execute(
+            sql.SQL("""UPDATE {0} SET status = 'cancelled'
+                       WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format(
+                reservations_table(library)
+            ),
+            (book_uuid, user_uuid),
+        )
+        update_reserved_books(library)
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Reservering geannuleerd"}), 200
+
+
+@api_routes.route("/api/loans", methods=["POST"])
+def create_loan():
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("owner", "co-owner", "admin"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    book_uuid = (data.get("book_uuid") or "").strip()
+    user_uuid = (data.get("user_uuid") or "").strip()
+    due_date = (data.get("due_date") or "").strip() or None
+
+    if not book_uuid or not user_uuid:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    try:
+        expire_reservations(library)
+
+        rows = sql_command(
+            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(books_table(library)),
+            (book_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
+        state = rows[0][0]
+        if state == "loaned":
+            return jsonify({"status": "fail", "message": "Dit boek is al uitgeleend"}), 400
+
+        queries = [
+            (sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date) VALUES (%s, %s, %s)").format(loans_table(library)), (book_uuid, user_uuid, due_date)),
+            (sql.SQL("UPDATE {0} SET state = 'loaned' WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+        ]
+
+        if state == "reserved":
+            reserver = sql_command(
+                sql.SQL("""SELECT user_uuid FROM {0}
+                           WHERE book_uuid = %s AND status = 'active'
+                           ORDER BY reserved_at LIMIT 1""").format(reservations_table(library)),
+                (book_uuid,),
+            )
+            if not reserver:
+                return jsonify({"status": "fail", "message": "Serverfout"}), 500
+            if str(reserver[0][0]) != str(user_uuid):
+                return jsonify({"status": "fail", "message": "Dit boek is gereserveerd voor iemand anders"}), 403
+            queries.append(
+                (sql.SQL("""UPDATE {0} SET status = 'fulfilled' WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format( # NOQA
+                    reservations_table(library) # NOQA
+                ), (book_uuid, user_uuid)) # NOQA
+            )
+        else:
+            queries.append(
+                (sql.SQL("""DELETE FROM {0} WHERE book_uuid = %s AND user_uuid = %s""").format(  # NOQA
+                    reservations_table(library) # NOQA
+                ), (book_uuid, user_uuid)) # NOQA
+            )
+        sql_transaction(queries)
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Boek uitgeleend"}), 200
+
+
+@api_routes.route("/api/loans/<book_uuid>/return", methods=["POST"])
+def return_loan(book_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("owner", "co-owner", "admin"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        sql_transaction(
+            [
+                (sql.SQL("UPDATE {0} SET returned_at = now() WHERE book_uuid = %s AND returned_at IS NULL").format(loans_table(library)), (book_uuid,)),
+                (sql.SQL("UPDATE {0} SET state = 'available' WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+            ]
+        )
+        update_reserved_books(library)
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Boek teruggebracht"}), 200
+
+
+@api_routes.route("/api/loans/<book_uuid>/extend", methods=["POST"])
+def extend_loan(book_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("owner", "co-owner", "admin"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    due_date = (data.get("due_date") or "").strip()
+    if not due_date:
+        return jsonify({"status": "fail", "message": "Nieuwe inleverdatum is verplicht"}), 400
+
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET due_date = %s WHERE book_uuid = %s AND returned_at IS NULL").format(loans_table(library)),
+            (due_date, book_uuid),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Inleverdatum verlengd"}), 200
+
+
+@api_routes.route("/api/genres", methods=["POST"])
+def create_genre():
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    code = normalize_code(data.get("code"))
+    if not name:
+        return jsonify({"status": "fail", "message": "Naam is verplicht"}), 400
+
+    try:
+        sql_execute(
+            sql.SQL("INSERT INTO {0} (name, number_of_books, code) VALUES (%s, 0, %s)").format(genres_table(library)),
+            (name, code),
+        )
+    except psycopg.errors.UniqueViolation:
+        return jsonify({"status": "fail", "message": "Dit genre bestaat al"}), 409
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Genre toegevoegd"}), 200
+
+
+@api_routes.route("/api/genres/rename", methods=["POST"])
+def rename_genre():
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    old_name = (data.get("old_name") or "").strip()
+    new_name = (data.get("new_name") or "").strip()
+    new_code = normalize_code(data.get("code"))
+    if not old_name or not new_name:
+        return jsonify({"status": "fail", "message": "Naam is verplicht"}), 400
+
+    try:
+        queries = [
+            (sql.SQL("UPDATE {0} SET name = %s, code = %s WHERE name = %s").format(genres_table(library)), (new_name, new_code, old_name)),
+            (sql.SQL("UPDATE {0} SET genre = %s WHERE genre = %s").format(books_table(library)), (new_name, old_name)),
+        ]
+        if new_code:
+            queries.append(
+                (sql.SQL("UPDATE {0} SET code = {1} || SUBSTRING(code FROM '[0-9]+$') WHERE genre = %s AND code ~ '[0-9]+$'").format( # NOQA
+                    books_table(library), # NOQA
+                    sql.Literal(new_code), # NOQA
+                ), (new_name,)) # NOQA
+            )
+        sql_transaction(queries)
+    except psycopg.errors.UniqueViolation:
+        return jsonify({"status": "fail", "message": "Dit genre bestaat al"}), 409
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Genre hernoemd"}), 200
+
+
+@api_routes.route("/api/genres/delete", methods=["POST"])
+def delete_genre():
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"status": "fail", "message": "Naam is verplicht"}), 400
+
+    try:
+        sql_transaction(
+            [
+                (sql.SQL("DELETE FROM {0} WHERE name = %s").format(genres_table(library)), (name,)),
+                (sql.SQL("UPDATE {0} SET genre = NULL WHERE genre = %s").format(books_table(library)), (name,)),
+            ]
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Genre verwijderd"}), 200
+
+
+@api_routes.route("/api/books/all")
+def api_books_all():
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT uuid, name, state, genre, code FROM {} ORDER BY name").format(books_table(library))
+        )
+        books = [{"uuid": str(r[0]), "name": r[1], "state": r[2], "genre": r[3], "code": r[4]} for r in rows]
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        books = []
+
+    try:
+        genre_rows = sql_command(
+            sql.SQL("SELECT name FROM {0} ORDER BY name").format(genres_table(library))
+        )
+        genres = [r[0] for r in genre_rows]
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        genres = []
+
+    reservations = {}
+    my_active = 0
+    missed = 0
+    try:
+        expire_reservations(library)
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass
+
+    if books:
+        try:
+            rrows = sql_command(
+                sql.SQL("""SELECT r.book_uuid, r.user_uuid, {0}
+                           FROM {1} r
+                           JOIN {2} u ON u.uuid = r.user_uuid
+                           WHERE r.status = 'active'
+                           ORDER BY r.reserved_at""").format(
+                    full_name_sql(),
+                    reservations_table(library),
+                    users_table(library),
+                )
+            )
+            for ruuid, ru, rname in rrows:
+                reservations.setdefault(str(ruuid), []).append({"uuid": str(ru), "name": rname})
+        except psycopg.Error as e:
+            logger.exception("Database error")
+            pass
+
+        try:
+            count_rows = sql_command(
+                sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active'").format(
+                    reservations_table(library)
+                ),
+                (user_uuid,),
+            )
+            my_active = count_rows[0][0] if count_rows and count_rows[0][0] else 0
+            strike_rows = sql_command(
+                sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(users_table(library)),
+                (user_uuid,),
+            )
+            missed = strike_rows[0][0] if strike_rows and strike_rows[0][0] else 0
+        except psycopg.Error as e:
+            logger.exception("Database error")
+            pass
+
+    for book in books:
+        book["reservers"] = reservations.get(book["uuid"], [])
+        book["reserved_by_me"] = any(r["uuid"] == user_uuid for r in book["reservers"]) # NOQA
+
+    reserve_allowed = my_active < RESERVATION_MAX_ACTIVE and missed < RESERVATION_MAX_MISSED
+
+    return jsonify({
+        "books": books,
+        "genres": genres,
+        "reserve_allowed": reserve_allowed,
+        "my_active": my_active,
+        "missed": missed,
+    })
+
+
+@api_routes.route("/api/books", methods=["POST"])
+def create_book():
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    genre = (data.get("genre") or "").strip() or None
+    if not name:
+        return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
+
+    code = None
+    if genre:
+        prefix = genre_code_prefix(library, genre)
+        if prefix:
+            code = f"{prefix}{next_code(books_table(library), prefix)}"
+
+    try:
+        sql_transaction(
+            [
+                (sql.SQL("INSERT INTO {0} (name, genre, state, code) VALUES (%s, %s, 'available', %s)").format(books_table(library)), (name, genre, code)),
+                (sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(genres_table(library)), (genre,)),
+            ]
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Boek toegevoegd"}), 200
+
+
+@api_routes.route("/api/books/<book_uuid>", methods=["POST"])
+def edit_book(book_uuid):
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    new_name = (data.get("name") or "").strip()
+    new_genre = (data.get("genre") or "").strip() or None
+    code_override = (data.get("code") or "").strip() or None
+    if not new_name:
+        return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT genre FROM {0} WHERE uuid = %s").format(books_table(library)),
+            (book_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
+        old_genre = rows[0][0]
+
+        queries = []
+        if old_genre != new_genre:
+            if old_genre:
+                queries.append((sql.SQL("UPDATE {0} SET number_of_books = number_of_books - 1 WHERE name = %s").format(genres_table(library)), (old_genre,)))
+            if new_genre:
+                queries.append((sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(genres_table(library)), (new_genre,)))
+
+            code = code_override
+            if not code and new_genre:
+                prefix = genre_code_prefix(library, new_genre)
+                if prefix:
+                    code = f"{prefix}{next_code(books_table(library), prefix)}"
+
+            queries.append(
+                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s WHERE uuid = %s").format(books_table(library)), (new_name, new_genre, code, book_uuid))
+            )
+        elif code_override is not None:
+            queries.append(
+                (sql.SQL("UPDATE {0} SET name = %s, code = %s WHERE uuid = %s").format(books_table(library)), (new_name, code_override, book_uuid))
+            )
+        else:
+            queries.append(
+                (sql.SQL("UPDATE {0} SET name = %s WHERE uuid = %s").format(books_table(library)), (new_name, book_uuid))
+            )
+
+        sql_transaction(queries)
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Boek bewerkt"}), 200
+
+
+@api_routes.route("/api/books/<book_uuid>", methods=["DELETE"])
+def delete_book(book_uuid):
+    library = session.get("library")
+    if not library or not is_privileged():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT genre FROM {0} WHERE uuid = %s").format(books_table(library)),
+            (book_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
+        genre = rows[0][0]
+
+        queries = [
+            (sql.SQL("DELETE FROM {0} WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+        ]
+        if genre:
+            queries.append(
+                (sql.SQL("UPDATE {0} SET number_of_books = number_of_books - 1 WHERE name = %s").format(genres_table(library)), (genre,))
+            )
+        sql_transaction(queries)
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Boek verwijderd"}), 200

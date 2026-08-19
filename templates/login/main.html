@@ -12,14 +12,16 @@
 
         <nav class="navbar">
             <div class="logo">AperioLibrum | Login</div>
+            <a href="../" class="btn-cta" style="background: #666; box-shadow: none;">Terug</a>
         </nav>
 
         <div class="hero-container">
             <main class="hero-card">
-                <h2>Log nu in</h2>
+                <h2>Welkom bij AperioLibrum</h2>
+                <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Nog geen account? Vraag je beheerder om een account aan te maken. Bij je eerste login stel je zelf een wachtwoord in.</p>
 
                 <form id="loginForm1" class="visible">
-                    <label for="name_db">Bibliotheeknaam:</label><br>
+                    <label for="name_db">Bibliotheek- of schoolnaam:</label><br>
                     <input type="text" id="name_db" name="name_db" placeholder="Voer de naam van je bibliotheek in..." required><br><br>
                     <input type="submit" value="Ga verder">
                 </form>
@@ -65,7 +67,11 @@
                 <form id="setPasswordForm" class="invisible">
                     <p>Stel een wachtwoord in voor de volgende keer.</p>
                     <label for="newPassword">Nieuw wachtwoord:</label><br>
-                    <input type="password" id="newPassword" minlength="8" required><br>
+                    <input type="password" id="newPassword" minlength="8" required>
+                    <div class="password-strength">
+                        <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+                        <span class="strength-label" id="strengthLabel"></span>
+                    </div>
                     <label for="newPasswordConfirm">Bevestig wachtwoord:</label><br>
                     <input type="password" id="newPasswordConfirm" minlength="8" required><br><br>
                     <input type="submit" value="Opslaan">
@@ -431,5 +437,53 @@
             }
         });
 
+    </script>
+    <script>
+        function getPasswordStrength(password) {
+            let score = 0;
+            if (password.length >= 8) score++;
+            if (password.length >= 12) score++;
+            if (/[A-Z]/.test(password)) score++;
+            if (/[a-z]/.test(password)) score++;
+            if (/[0-9]/.test(password)) score++;
+            if (/[^A-Za-z0-9]/.test(password)) score++;
+            return score;
+        }
+
+        function updateStrengthBar(password) {
+            const fill = document.getElementById('strengthFill');
+            const label = document.getElementById('strengthLabel');
+            if (!fill || !label) return;
+
+            if (!password) {
+                fill.style.width = '0%';
+                fill.className = 'strength-fill';
+                label.textContent = '';
+                return;
+            }
+
+            const score = getPasswordStrength(password);
+            const levels = [
+                { min: 0, width: '15%', class: 'weak', text: 'Zwak' },
+                { min: 2, width: '35%', class: 'fair', text: 'Redelijk' },
+                { min: 3, width: '55%', class: 'medium', text: 'Gemiddeld' },
+                { min: 4, width: '75%', class: 'strong', text: 'Sterk' },
+                { min: 5, width: '100%', class: 'very-strong', text: 'Zeer sterk' }
+            ];
+
+            let level = levels[0];
+            for (const l of levels) {
+                if (score >= l.min) level = l;
+            }
+
+            fill.style.width = level.width;
+            fill.className = 'strength-fill ' + level.class;
+            label.textContent = level.text;
+        }
+
+        const newPasswordInput = document.getElementById('newPassword');
+        if (newPasswordInput) {
+            newPasswordInput.addEventListener('input', () => updateStrengthBar(newPasswordInput.value));
+        }
     </script>
 </html>

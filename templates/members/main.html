@@ -13,6 +13,10 @@
             <input type="password" id="oldPassword" required>
             <label for="changeNewPassword">Nieuw wachtwoord:</label>
             <input type="password" id="changeNewPassword" minlength="8" required>
+            <div class="password-strength">
+                <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+                <span class="strength-label" id="strengthLabel"></span>
+            </div>
             <label for="changeNewPasswordConfirm">Bevestig nieuw wachtwoord:</label>
             <input type="password" id="changeNewPasswordConfirm" minlength="8" required>
             <div class="file-actions">
@@ -81,12 +85,59 @@
         <p class="status-message">Nog geen eerdere uitleningen.</p>
     {% endif %}
 
-    <p><a href="{{ url_for('users_menu') }}">Terug naar leden</a></p>
+    <p><a href="{{ url_for('non_api_routes.users_menu') }}">Terug naar leden</a></p>
 {% endblock %}
 
 {% block scripts %}
     {% if user_uuid == member.uuid %}
     <script>
+        function getPasswordStrength(password) {
+            let score = 0;
+            if (password.length >= 8) score++;
+            if (password.length >= 12) score++;
+            if (/[A-Z]/.test(password)) score++;
+            if (/[a-z]/.test(password)) score++;
+            if (/[0-9]/.test(password)) score++;
+            if (/[^A-Za-z0-9]/.test(password)) score++;
+            return score;
+        }
+
+        function updateStrengthBar(password) {
+            const fill = document.getElementById('strengthFill');
+            const label = document.getElementById('strengthLabel');
+            if (!fill || !label) return;
+
+            if (!password) {
+                fill.style.width = '0%';
+                fill.className = 'strength-fill';
+                label.textContent = '';
+                return;
+            }
+
+            const score = getPasswordStrength(password);
+            const levels = [
+                { min: 0, width: '15%', class: 'weak', text: 'Zwak' },
+                { min: 2, width: '35%', class: 'fair', text: 'Redelijk' },
+                { min: 3, width: '55%', class: 'medium', text: 'Gemiddeld' },
+                { min: 4, width: '75%', class: 'strong', text: 'Sterk' },
+                { min: 5, width: '100%', class: 'very-strong', text: 'Zeer sterk' }
+            ];
+
+            let level = levels[0];
+            for (const l of levels) {
+                if (score >= l.min) level = l;
+            }
+
+            fill.style.width = level.width;
+            fill.className = 'strength-fill ' + level.class;
+            label.textContent = level.text;
+        }
+
+        const changeNewPasswordInput = document.getElementById('changeNewPassword');
+        if (changeNewPasswordInput) {
+            changeNewPasswordInput.addEventListener('input', () => updateStrengthBar(changeNewPasswordInput.value));
+        }
+
         document.getElementById('changePasswordSave').addEventListener('click', async () => {
             const statusEl = document.getElementById('changePasswordStatus');
             statusEl.className = 'status-message';
