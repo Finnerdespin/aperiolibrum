@@ -20,12 +20,16 @@
             <a href="/reservations/" class="nav-btn {{ 'active' if active == 'reservations' }}">Jouw reservaties</a>
             {% if role in ('owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
-                <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">Uitleningen</a>
+                <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">Recente uitleningen</a>
+                <a href="/loans/lend/" class="nav-btn {{ 'active' if active == 'loans_lend' }}">Uitlenen</a>
+                <a href="/loans/return/" class="nav-btn {{ 'active' if active == 'loans_return' }}">Terugbrengen</a>
+                <a href="/loans/extend/" class="nav-btn {{ 'active' if active == 'loans_extend' }}">Verlengen</a>
+                <hr class="sidebar-divider">
                 <a href="/history/" class="nav-btn {{ 'active' if active == 'history' }}">Historie</a>
                 <a href="/users/" class="nav-btn {{ 'active' if active == 'users' }}">Leden</a>
                 <a href="/genres/" class="nav-btn {{ 'active' if active == 'genres' }}">Genres</a>
             {% endif %}
-            {% if role in ('owner', 'co-owner') %}
+            {% if role in ('owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
                 <a href="/owner_settings/" class="nav-btn {{ 'active' if active == 'settings' }}">Instellingen</a>
             {% endif %}
@@ -50,6 +54,56 @@
         </main>
     </div>
     {% block scripts %}{% endblock %}
+    <script>
+        (function() {
+            const SESSION_TIMEOUT_MS = 60 * 60 * 1000;
+            const WARNING_MS = 55 * 60 * 1000;
+            let timeoutId;
+            let warningShown = false;
+
+            function resetTimer() {
+                clearTimeout(timeoutId);
+                warningShown = false;
+                timeoutId = setTimeout(() => {
+                    window.location.href = '/logout/';
+                }, SESSION_TIMEOUT_MS);
+
+                setTimeout(() => {
+                    if (!warningShown) {
+                        warningShown = true;
+                    }
+                }, WARNING_MS);
+            }
+
+            ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(evt => {
+                document.addEventListener(evt, resetTimer, { passive: true });
+            });
+
+            resetTimer();
+        })();
+    </script>
+    <script>
+        (function() {
+            function sanitizeInput(str) {
+                return str.replace(/[<>]/g, '').trim();
+            }
+
+            document.querySelectorAll('input[type="text"], input[type="password"]').forEach(input => {
+                if (input.closest('.hero-card') || input.closest('#loginForm1') || input.closest('#userForm') || input.closest('#passwordForm')) return;
+                input.addEventListener('blur', () => {
+                    input.value = sanitizeInput(input.value);
+                });
+            });
+
+            document.querySelectorAll('form').forEach(form => {
+                form.addEventListener('submit', (e) => {
+                    form.querySelectorAll('input[type="text"], input[type="password"]').forEach(input => {
+                        input.value = sanitizeInput(input.value);
+                    });
+                });
+            });
+        })();
+    </script>
     <script>
         (function() {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;

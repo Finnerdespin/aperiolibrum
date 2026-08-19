@@ -22,8 +22,13 @@
 
                 <form id="loginForm1" class="visible">
                     <label for="name_db">Bibliotheek- of schoolnaam:</label><br>
-                    <input type="text" id="name_db" name="name_db" placeholder="Voer de naam van je bibliotheek in..." required><br><br>
-                    <input type="submit" value="Ga verder">
+                    <div class="library-search-wrap">
+                        <input type="text" id="name_db" name="name_db" placeholder="Typ om een bibliotheek te zoeken..." autocomplete="off" required>
+                        <div id="libraryResults" class="book-results"></div>
+                    </div>
+                    <br>
+                    <input type="submit" value="Inloggen">
+                    <p style="margin-top: 12px; font-size: 14px; color: #666;">Nog geen wachtwoord? <a href="/register/" style="color: var(--primary); font-weight: 600;">Registreren</a></p>
                 </form>
 
                 <form id="userForm" class="invisible">
@@ -44,6 +49,7 @@
                     <input type="password" id="password_user" name="password_user" required><br><br>
                     <button type="button" id="backToUsersFromPasswordBtn">Terug</button>
                     <input type="submit" value="Verder">
+                    <p style="margin-top: 12px;"><a href="/forgot-password/" style="color: var(--primary); font-size: 14px; font-weight: 600;">Wachtwoord vergeten?</a></p>
                 </form>
 
                 <div id="codeRequestForm" class="invisible">
@@ -88,6 +94,7 @@
         let selectedUser = null;
         let selectedUserUuid = null;
         let selectedUserRole = null;
+        let allLibraries = [];
         const LIBRARY_SESSION_KEY = 'aperioLibroLibrarySession';
         const USER_NAME_KEY = 'aperioLibrumUserName';
 
@@ -215,6 +222,60 @@
             document.getElementById('userFormStatus').textContent = '';
         });
 
+        async function loadLibraries() {
+            try {
+                const response = await fetch('/api/libraries');
+                const data = await response.json();
+                if (data.status === 'success') {
+                    allLibraries = data.libraries;
+                }
+            } catch (e) {}
+        }
+
+        function setupLibrarySearch() {
+            const input = document.getElementById('name_db');
+            const results = document.getElementById('libraryResults');
+            let debounceTimer;
+
+            input.addEventListener('input', () => {
+                clearTimeout(debounceTimer);
+                const q = input.value.trim().toLowerCase();
+                if (q.length < 1) {
+                    results.innerHTML = '';
+                    results.classList.remove('visible');
+                    return;
+                }
+                debounceTimer = setTimeout(() => {
+                    const matches = allLibraries.filter(l => l.toLowerCase().includes(q));
+                    if (matches.length === 0) {
+                        results.innerHTML = '<div class="book-result empty">Geen bibliotheek gevonden...</div>';
+                    } else {
+                        results.innerHTML = matches.map(l =>
+                            `<div class="book-result library-option" data-name="${l}">
+                                <div class="book-info"><span class="book-title">${l}</span></div>
+                            </div>`
+                        ).join('');
+                    }
+                    results.classList.add('visible');
+
+                    results.querySelectorAll('.library-option').forEach(el => {
+                        el.addEventListener('click', () => {
+                            input.value = el.dataset.name;
+                            results.classList.remove('visible');
+                        });
+                    });
+                }, 200);
+            });
+
+            input.addEventListener('blur', () => {
+                setTimeout(() => results.classList.remove('visible'), 200);
+            });
+        }
+
+        tryResumeLibrarySession();
+        loadLibraries();
+        setupLibrarySearch();
+
         async function findAndLogin(name) {
             const statusEl = document.getElementById('userFormStatus');
             statusEl.className = 'status-message';
@@ -263,6 +324,8 @@
         }
 
         tryResumeLibrarySession();
+        loadLibraries();
+        setupLibrarySearch();
 
         async function requestLogin(username, password) {
             const url = '/api/form-handlers/login/2';

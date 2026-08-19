@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Terugbrengen{% endblock %}
+
+{% block content %}
+    <div class="card-form">
+        <h3>Boek terugbrengen</h3>
+        <label>Uitlening:</label>
+        <div class="autocomplete-wrap">
+            <input type="text" id="return-search" placeholder="Zoek een uitlening..." autocomplete="off">
+            <div id="return-results" class="autocomplete-results"></div>
+        </div>
+        <p id="return-selected" class="status-message"></p>
+        <div class="file-actions">
+            <button id="returnSave" class="primary">Terugbrengen</button>
+        </div>
+        <p id="returnStatus" class="status-message"></p>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const LOANS_DATA = [
+        {% for loan in open_loans %}
+            {uuid: '{{ loan.book_uuid }}', name: {{ loan.book_name | tojson }} + ' - ' + {{ loan.user_name | tojson }}} {{ ',' if not loop.last }}
+        {% endfor %}
+    ];
+
+    function setupAutocomplete(input, resultsDiv, data, onSelect) {
+        let debounceTimer;
+        input.addEventListener('input', () => {
+            clearTimeout(debounceTimer);
+            const q = input.value.toLowerCase().trim();
+            if (q.length < 1) {
+                resultsDiv.innerHTML = '';
+                resultsDiv.classList.remove('visible');
+                onSelect(null);
+                return;
+            }
+            debounceTimer = setTimeout(() => {
+                const matches = data.filter(d => d.name.toLowerCase().includes(q));
+                if (matches.length === 0) {
+                    resultsDiv.innerHTML = '<div class="autocomplete-item empty">Geen resultaten</div>';
+                } else {
+                    resultsDiv.innerHTML = matches.map(m =>
+                        `<div class="autocomplete-item" data-uuid="${m.uuid}">${m.name}</div>`
+                    ).join('');
+                    resultsDiv.querySelectorAll('.autocomplete-item[data-uuid]').forEach(el => {
+                        el.addEventListener('click', () => {
+                            input.value = el.textContent;
+                            resultsDiv.classList.remove('visible');
+                            onSelect({uuid: el.dataset.uuid, name: el.textContent});
+                        });
+                    });
+                }
+                resultsDiv.classList.add('visible');
+            }, 200);
+        });
+        input.addEventListener('focus', () => {
+            if (input.value.trim().length >= 1) input.dispatchEvent(new Event('input'));
+        });
+        document.addEventListener('click', (e) => {
+            if (!input.contains(e.target) && !resultsDiv.contains(e.target)) {
+                resultsDiv.classList.remove('visible');
+            }
+        });
+    }
+
+    let selectedReturn = null;
+
+    setupAutocomplete(
+        document.getElementById('return-search'),
+        document.getElementById('return-results'),
+        LOANS_DATA,
+        (item) => {
+            selectedReturn = item;
+            const el = document.getElementById('return-selected');
+            if (item) { el.textContent = item.name; el.className = 'status-message ok'; }
+            else { el.textContent = ''; el.className = 'status-message'; }
+        }
+    );
+
+    document.getElementById('returnSave').addEventListener('click', async () => {
+        const statusEl = document.getElementById('returnStatus');
+        statusEl.className = 'status-message';
+        statusEl.textContent = '';
+
+        if (!selectedReturn) { statusEl.className = 'status-message error'; statusEl.textContent = 'Kies een uitlening.'; return; }
+
+        try {
+            const response = await fetch(`/api/loans/${selectedReturn.uuid}/return`, {method: 'POST'});
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Terugbrengen mislukt');
+            statusEl.className = 'status-message ok';
+            statusEl.textContent = data.message;
+            setTimeout(() => window.location.href = '/loans/', 800);
+        } catch (error) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = error.message;
+        }
+    });
+</script>
+{% endblock %}

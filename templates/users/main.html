@@ -4,45 +4,46 @@
 
 {% block content %}
     {% if role in ('owner', 'co-owner', 'admin') %}
-        <div class="file-actions">
-            <button id="newMemberBtn" class="primary">Nieuw lid</button>
-            <form method="get" action="/export/members.csv">
-                <button type="submit" class="primary">Exporteren</button>
+        <div class="file-actions" style="margin-bottom: 16px;">
+            <button id="addRowBtn" class="primary">+ Nieuw lid</button>
+            <button id="saveAllBtn" class="primary">Alles opslaan</button>
+            <form method="get" action="/export/members.csv" style="display:inline;">
+                <button type="submit" class="primary">Exporteren CSV</button>
+            </form>
+            <form method="get" action="/export/members.json" style="display:inline;">
+                <button type="submit" class="primary">Exporteren JSON</button>
             </form>
         </div>
     {% endif %}
 
-    <div class="table-wrap">
-        <table>
+    <div class="table-wrap excel-wrap">
+        <table class="excel-table">
             <thead>
                 <tr>
                     <th>Code</th>
-                    <th>Naam</th>
+                    <th>Voornaam</th>
+                    <th>Tussenvoegsel</th>
+                    <th>Achternaam</th>
                     <th>Rol</th>
                     {% if role == 'owner' %}<th>Gemist</th>{% endif %}
                     {% if role in ('owner', 'co-owner', 'admin') %}<th>Acties</th>{% endif %}
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="membersBody">
                 {% for member in members %}
-                    <tr>
-                        <td>{{ member.code or '-' }}</td>
-                        <td><a href="/members/{{ member.uuid }}/">{{ member.name }}</a></td>
-                        <td>{{ member.role }}</td>
-                        {% if role == 'owner' %}
-                            <td>{{ member.missed }}</td>
-                        {% endif %}
+                    <tr data-uuid="{{ member.uuid }}">
+                        <td class="cell-code">{{ member.code or '-' }}</td>
+                        <td class="cell-editable" data-field="first_name">{{ member.first_name }}</td>
+                        <td class="cell-editable" data-field="middle_name">{{ member.middle_name or '' }}</td>
+                        <td class="cell-editable" data-field="last_name">{{ member.last_name }}</td>
+                        <td class="cell-editable cell-select" data-field="role" data-value="{{ member.role }}">{{ member.role }}</td>
+                        {% if role == 'owner' %}<td>{{ member.missed }}</td>{% endif %}
                         {% if role in ('owner', 'co-owner', 'admin') %}
-                            <td>
-                                <button class="member-edit-btn"
-                                        data-uuid="{{ member.uuid }}"
-                                        data-name="{{ member.name }}"
-                                        data-first="{{ member.first_name }}"
-                                        data-middle="{{ member.middle_name }}"
-                                        data-last="{{ member.last_name }}"
-                                        data-role="{{ member.role }}"
-                                        data-code="{{ member.code or '' }}"
-                                        data-missed="{{ member.missed }}">Bewerken</button>
+                            <td class="cell-actions">
+                                <button class="row-save primary" title="Opslaan">Opslaan</button>
+                                {% if role == 'owner' %}
+                                    <button class="row-delete danger" title="Verwijderen">X</button>
+                                {% endif %}
                             </td>
                         {% endif %}
                     </tr>
@@ -51,248 +52,226 @@
         </table>
     </div>
 
-    {% if role in ('owner', 'co-owner', 'admin') %}
-        <div id="newMemberModal" class="modal-overlay hidden">
-            <div class="member-edit-panel">
-                <h3>Nieuw lid toevoegen</h3>
-                <label for="newMemberFirstName">Voornaam:</label>
-                <input type="text" id="newMemberFirstName">
-                <label for="newMemberMiddleName">Tussenvoegsel:</label>
-                <input type="text" id="newMemberMiddleName">
-                <label for="newMemberLastName">Achternaam:</label>
-                <input type="text" id="newMemberLastName">
-                <label for="newMemberRole">Rol:</label>
-                <select id="newMemberRole">
-                    <option value="user">Lener</option>
-                    {% if role in ('owner', 'co-owner') %}
-                        <option value="admin">Beheerder</option>
-                        <option value="co-owner">Co-eigenaar</option>
-                        <option value="owner">Eigenaar</option>
-                    {% endif %}
-                </select>
-                <div class="file-actions">
-                    <button id="newMemberSave" class="primary">Toevoegen</button>
-                    <button id="newMemberCancel">Annuleren</button>
-                </div>
-                <p id="newMemberStatus" class="status-message"></p>
-            </div>
-        </div>
-    {% endif %}
-
-    {% if role in ('owner', 'co-owner', 'admin') %}
-        <div id="memberEditModal" class="modal-overlay hidden">
-            <div class="member-edit-panel">
-                <h3 id="memberEditName"></h3>
-                <p id="memberEditStatus" class="status-message"></p>
-                <label for="memberEditFirstName">Voornaam:</label>
-                <input type="text" id="memberEditFirstName">
-                <label for="memberEditMiddleName">Tussenvoegsel:</label>
-                <input type="text" id="memberEditMiddleName">
-                <label for="memberEditLastName">Achternaam:</label>
-                <input type="text" id="memberEditLastName">
-                <label for="memberEditCode">Code:</label>
-                <input type="text" id="memberEditCode" placeholder="bijv. FR1">
-                <div class="file-actions">
-                    <button id="memberInfoSave" class="primary">Naam en code opslaan</button>
-                </div>
-                {% if role in ('owner', 'co-owner') %}
-                    <label for="memberEditRole">Rol:</label>
-                    <select id="memberEditRole">
-                        <option value="user">Lener</option>
-                        <option value="admin">Beheerder</option>
-                        <option value="co-owner">Co-eigenaar</option>
-                        <option value="owner">Eigenaar</option>
-                    </select>
-                {% endif %}
-                <div class="file-actions">
-                    {% if role in ('owner', 'co-owner') %}
-                        <button id="memberRoleSave">Rol opslaan</button>
-                    {% endif %}
-                    {% if role == 'owner' %}
-                        <button id="memberDeleteBtn" class="danger hidden">Lid verwijderen</button>
-                        <button id="memberReservationsReset">Reserveringen resetten</button>
-                    {% endif %}
-                    <button id="memberEditClose">Sluiten</button>
-                </div>
-            </div>
-        </div>
-    {% endif %}
+    <p id="saveStatus" class="status-message"></p>
 {% endblock %}
 
 {% block scripts %}
-    <script>
-        {% if role in ('owner', 'co-owner', 'admin') %}
-        const newMemberBtn = document.getElementById('newMemberBtn');
-        const newMemberModal = document.getElementById('newMemberModal');
+<script>
+    {% if role in ('owner', 'co-owner', 'admin') %}
+    const ROLE = '{{ role }}';
+    const ROLES = ['user', 'admin', 'co-owner', 'owner'];
+    const ROLE_LABELS = {user: 'Lener', admin: 'Beheerder', 'co-owner': 'Co-eigenaar', owner: 'Eigenaar'};
 
-        function openNewMemberModal() {
-            newMemberModal.classList.remove('hidden');
-            document.getElementById('newMemberFirstName').focus();
-            document.getElementById('newMemberStatus').className = 'status-message';
-            document.getElementById('newMemberStatus').textContent = '';
+    const ORIGINAL_DATA = {
+        {% for member in members %}
+            '{{ member.uuid }}': {first_name: {{ member.first_name | tojson }}, middle_name: {{ (member.middle_name or '') | tojson }}, last_name: {{ member.last_name | tojson }}, role: {{ member.role | tojson }}}{{ ',' if not loop.last }}
+        {% endfor %}
+    };
+
+    function getAllowedRoles() {
+        if (ROLE === 'owner') return ROLES;
+        if (ROLE === 'co-owner') return ['user', 'admin', 'co-owner'];
+        return ['user'];
+    }
+
+    function cellClickHandler() {
+        const cell = this;
+        if (cell.querySelector('input, select')) return;
+        const field = cell.dataset.field;
+
+        if (field === 'role') {
+            const select = document.createElement('select');
+            const currentVal = cell.dataset.value;
+            getAllowedRoles().forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = r;
+                opt.textContent = ROLE_LABELS[r] || r;
+                if (r === currentVal) opt.selected = true;
+                select.appendChild(opt);
+            });
+            cell.textContent = '';
+            cell.appendChild(select);
+            select.focus();
+        } else {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.value = cell.textContent.trim();
+            input.className = 'cell-input';
+            cell.textContent = '';
+            cell.appendChild(input);
+            input.focus();
+            input.select();
+        }
+    }
+
+    document.querySelectorAll('.cell-editable').forEach(cell => {
+        cell.addEventListener('click', cellClickHandler);
+    });
+
+    function getRowData(row) {
+        const data = {};
+        row.querySelectorAll('.cell-editable').forEach(cell => {
+            const field = cell.dataset.field;
+            const input = cell.querySelector('input, select');
+            data[field] = input ? input.value.trim() : cell.textContent.trim();
+        });
+        return data;
+    }
+
+    function markDirty(row, dirty) {
+        row.classList.toggle('dirty', dirty);
+    }
+
+    document.getElementById('membersBody').addEventListener('input', (e) => {
+        if (e.target.classList.contains('cell-input') || e.target.tagName === 'SELECT') {
+            markDirty(e.target.closest('tr'), true);
+        }
+    });
+
+    document.getElementById('membersBody').addEventListener('change', (e) => {
+        if (e.target.tagName === 'SELECT') {
+            const cell = e.target.closest('.cell-editable');
+            if (cell) cell.dataset.value = e.target.value;
+            markDirty(e.target.closest('tr'), true);
+        }
+    });
+
+    async function saveRow(row) {
+        const uuid = row.dataset.uuid;
+        const data = getRowData(row);
+
+        if (!data.first_name || !data.last_name) {
+            alert('Voor- en achternaam zijn verplicht.');
+            return false;
         }
 
-        function closeNewMemberModal() {
-            newMemberModal.classList.add('hidden');
+        try {
+            const response = await fetch(`/api/members/${uuid}/info`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'Opslaan mislukt');
+
+            if (ROLE === 'owner' || ROLE === 'co-owner') {
+                const orig = ORIGINAL_DATA[uuid];
+                if (orig && data.role !== orig.role) {
+                    const roleResp = await fetch(`/api/members/${uuid}/role`, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({role: data.role})
+                    });
+                    if (!roleResp.ok) {
+                        const rd = await roleResp.json();
+                        throw new Error(rd.message || 'Rol opslaan mislukt');
+                    }
+                }
+            }
+
+            ORIGINAL_DATA[uuid] = {first_name: data.first_name, middle_name: data.middle_name, last_name: data.last_name, role: data.role};
+            markDirty(row, false);
+            return true;
+        } catch (error) {
+            alert(error.message);
+            return false;
         }
+    }
 
-        newMemberBtn.addEventListener('click', openNewMemberModal);
+    document.querySelectorAll('.row-save').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            await saveRow(btn.closest('tr'));
+        });
+    });
 
-        document.getElementById('newMemberCancel').addEventListener('click', closeNewMemberModal);
+    document.getElementById('saveAllBtn').addEventListener('click', async () => {
+        const statusEl = document.getElementById('saveStatus');
+        statusEl.className = 'status-message';
+        statusEl.textContent = '';
+        let saved = 0, failed = 0;
+        const dirtyRows = document.querySelectorAll('tr.dirty');
+        for (const row of dirtyRows) {
+            (await saveRow(row)) ? saved++ : failed++;
+        }
+        if (dirtyRows.length === 0) {
+            statusEl.textContent = 'Geen wijzigingen om op te slaan.';
+        } else {
+            statusEl.textContent = `${saved} opgeslagen${failed ? `, ${failed} mislukt` : ''}.`;
+            statusEl.className = failed ? 'status-message error' : 'status-message ok';
+        }
+    });
 
-        newMemberModal.addEventListener('click', (event) => {
-            if (event.target === newMemberModal) closeNewMemberModal();
+    document.querySelectorAll('.row-delete').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            if (!confirm('Dit lid definitief verwijderen?')) return;
+            const row = btn.closest('tr');
+            try {
+                const response = await fetch(`/api/members/${row.dataset.uuid}`, {method: 'DELETE'});
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Verwijderen mislukt');
+                row.remove();
+            } catch (error) {
+                alert(error.message);
+            }
+        });
+    });
+
+    document.getElementById('addRowBtn').addEventListener('click', () => {
+        const tbody = document.getElementById('membersBody');
+        const newRow = document.createElement('tr');
+        newRow.dataset.uuid = '';
+        newRow.classList.add('dirty', 'new-row');
+
+        let html = '<td class="cell-code">-</td>';
+        html += '<td class="cell-editable" data-field="first_name"></td>';
+        html += '<td class="cell-editable" data-field="middle_name"></td>';
+        html += '<td class="cell-editable" data-field="last_name"></td>';
+        html += '<td class="cell-editable cell-select" data-field="role" data-value="user">Lener</td>';
+        if (ROLE === 'owner') html += '<td>0</td>';
+        html += '<td class="cell-actions">';
+        html += '<button class="row-create primary">Aanmaken</button> ';
+        html += '<button class="row-cancel">Annuleren</button>';
+        if (ROLE === 'owner') html += ' <button class="row-delete danger">X</button>';
+        html += '</td>';
+        newRow.innerHTML = html;
+        tbody.insertBefore(newRow, tbody.firstChild);
+
+        newRow.querySelectorAll('.cell-editable').forEach(cell => {
+            cell.addEventListener('click', cellClickHandler);
         });
 
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') closeNewMemberModal();
-        });
+        newRow.querySelector('.row-cancel').addEventListener('click', () => newRow.remove());
+        newRow.querySelector('.row-delete')?.addEventListener('click', () => newRow.remove());
 
-        document.getElementById('newMemberSave').addEventListener('click', async () => {
-            const statusEl = document.getElementById('newMemberStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = '';
-
-            const payload = {
-                first_name: document.getElementById('newMemberFirstName').value,
-                middle_name: document.getElementById('newMemberMiddleName').value,
-                last_name: document.getElementById('newMemberLastName').value,
-                role: document.getElementById('newMemberRole').value
-            };
-
+        newRow.querySelector('.row-create').addEventListener('click', async () => {
+            const data = getRowData(newRow);
+            if (!data.first_name || !data.last_name) {
+                alert('Voor- en achternaam zijn verplicht.');
+                return;
+            }
             try {
                 const response = await fetch('/api/members', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(data)
                 });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'Toevoegen mislukt');
-                location.reload();
-            } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = error.message;
-            }
-        });
-
-        let editingUuid = null;
-        const modal = document.getElementById('memberEditModal');
-
-        function openEditModal() {
-            modal.classList.remove('hidden');
-            document.getElementById('memberEditFirstName').focus();
-        }
-
-        function closeEditModal() {
-            modal.classList.add('hidden');
-        }
-
-        document.querySelectorAll('.member-edit-btn').forEach(button => {
-            button.addEventListener('click', () => {
-                editingUuid = button.dataset.uuid;
-                document.getElementById('memberEditName').textContent = button.dataset.name;
-                {% if role == 'owner' %}
-                document.getElementById('memberEditStatus').textContent = 'Gemiste reserveringen: ' + button.dataset.missed;
-                {% else %}
-                document.getElementById('memberEditStatus').textContent = '';
-                {% endif %}
-                document.getElementById('memberEditFirstName').value = button.dataset.first;
-                document.getElementById('memberEditMiddleName').value = button.dataset.middle;
-                document.getElementById('memberEditLastName').value = button.dataset.last;
-                document.getElementById('memberEditCode').value = button.dataset.code;
-                {% if role in ('owner', 'co-owner') %}
-                document.getElementById('memberEditRole').value = button.dataset.role;
-                {% endif %}
-                {% if role == 'owner' %}
-                document.getElementById('memberDeleteBtn').classList.toggle('hidden', editingUuid === currentUserUuid);
-                {% endif %}
-                openEditModal();
-            });
-        });
-
-        document.getElementById('memberEditClose').addEventListener('click', closeEditModal);
-
-        modal.addEventListener('click', (event) => {
-            if (event.target === modal) closeEditModal();
-        });
-
-        document.getElementById('memberInfoSave').addEventListener('click', async () => {
-            const payload = {
-                first_name: document.getElementById('memberEditFirstName').value,
-                middle_name: document.getElementById('memberEditMiddleName').value,
-                last_name: document.getElementById('memberEditLastName').value,
-                code: document.getElementById('memberEditCode').value
-            };
-            if (!payload.first_name.trim() || !payload.last_name.trim()) {
-                alert('Voor- en achternaam zijn verplicht.');
-                return;
-            }
-
-            try {
-                const response = await fetch(`/api/members/${editingUuid}/info`, {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(payload)
-                });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
-                location.reload();
-            } catch (error) {
-                alert(error.message);
-            }
-        });
-        {% endif %}
-
-        {% if role in ('owner', 'co-owner') %}
-        const currentUserUuid = '{{ user_uuid }}';
-
-        document.getElementById('memberRoleSave').addEventListener('click', async () => {
-            const newRole = document.getElementById('memberEditRole').value;
-
-            try {
-                const response = await fetch(`/api/members/${editingUuid}/role`, {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({role: newRole})
-                });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
-                location.reload();
-            } catch (error) {
-                alert(error.message);
-            }
-        });
-        {% endif %}
-
-        {% if role == 'owner' %}
-        document.getElementById('memberDeleteBtn').addEventListener('click', async () => {
-            if (!confirm('Dit lid definitief verwijderen? Zijn/haar uitleningen worden ook verwijderd.')) return;
-
-            try {
-                const response = await fetch(`/api/members/${editingUuid}`, {method: 'DELETE'});
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'Verwijderen mislukt');
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message || 'Aanmaken mislukt');
                 location.reload();
             } catch (error) {
                 alert(error.message);
             }
         });
 
-        document.getElementById('memberReservationsReset').addEventListener('click', async () => {
-            if (!confirm('Gemiste reserveringen voor deze gebruiker resetten?')) return;
+        const firstCell = newRow.querySelector('.cell-editable');
+        if (firstCell) firstCell.click();
+    });
 
-            try {
-                const response = await fetch(`/api/members/${editingUuid}/reservations/reset`, {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'}
-                });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'Resetten mislukt');
-                location.reload();
-            } catch (error) {
-                alert(error.message);
-            }
-        });
-        {% endif %}
-    </script>
+    {% if role == 'owner' %}
+    document.querySelectorAll('.row-delete').forEach(btn => {
+        if (btn.closest('tr').dataset.uuid === '{{ user_uuid }}') btn.style.display = 'none';
+    });
+    {% endif %}
+    {% endif %}
+</script>
 {% endblock %}

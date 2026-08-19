@@ -5,6 +5,12 @@
 {% block content %}
     <div class="file-actions">
         <button id="newGenreBtn" class="primary">Nieuw genre</button>
+        <form method="get" action="/export/genres.csv">
+            <button type="submit" class="primary">Exporteren CSV</button>
+        </form>
+        <form method="get" action="/export/genres.json">
+            <button type="submit" class="primary">Exporteren JSON</button>
+        </form>
     </div>
 
     <div class="table-wrap">
