@@ -1,5 +1,6 @@
 import io
 import csv
+import json as _json
 import psycopg
 from flask.wrappers import Response
 from flask import session
@@ -17,6 +18,13 @@ def csv_response(filename, header, rows):
     writer.writerow(header)
     writer.writerows(rows)
     resp = Response(buf.getvalue(), mimetype="text/csv")
+    resp.headers["Content-Disposition"] = f"attachment; filename={filename}"
+    return resp
+
+
+def json_response(filename, data):
+    """Geeft een lijst terug als downloadbare JSON."""
+    resp = Response(_json.dumps(data, ensure_ascii=False, indent=2), mimetype="application/json")
     resp.headers["Content-Disposition"] = f"attachment; filename={filename}"
     return resp
 

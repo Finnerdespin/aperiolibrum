@@ -7,7 +7,10 @@
         {% if role in ('owner', 'co-owner', 'admin') %}
             <button id="newBookBtn" class="primary">Nieuw boek</button>
             <form method="get" action="/export/books.csv">
-                <button type="submit" class="primary">Exporteren</button>
+                <button type="submit" class="primary">Exporteren CSV</button>
+            </form>
+            <form method="get" action="/export/books.json">
+                <button type="submit" class="primary">Exporteren JSON</button>
             </form>
         {% endif %}
     </div>

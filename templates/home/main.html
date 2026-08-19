@@ -3,6 +3,14 @@
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
+    <div class="quick-links">
+        <a href="/loans/">Uitleningen</a>
+        <a href="/books/">Boeken</a>
+        <a href="/users/">Leden</a>
+        <a href="/reservations/">Reserveringen</a>
+        <a href="/genres/">Genres</a>
+    </div>
+
     <div class="widget-grid">
         <div class="widget-card">
             <div class="widget-value">{{ stats.total_books }}</div>

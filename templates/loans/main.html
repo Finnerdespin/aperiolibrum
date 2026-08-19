@@ -3,46 +3,6 @@
 {% block title %}Uitleningen{% endblock %}
 
 {% block content %}
-    {% if role in ('owner', 'co-owner', 'admin') %}
-        <div class="file-actions">
-            <button id="newLoanBtn" class="primary">Nieuw uitlenen</button>
-            <form method="get" action="/export/loans.csv">
-                <button type="submit" class="primary">Exporteren</button>
-            </form>
-        </div>
-
-        <div id="loanModal" class="modal-overlay hidden">
-            <div class="member-edit-panel">
-                <h3>Nieuw uitlenen</h3>
-                <label for="loan-book">Boek:</label>
-                <input type="text" id="loan-book-search" placeholder="Zoek een boek..." autocomplete="off">
-                <select id="loan-book" class="hidden" required>
-                    <option value="">Kies een boek...</option>
-                    {% for book in available_books %}
-                        <option value="{{ book.uuid }}">{{ book.name }}</option>
-                    {% endfor %}
-                </select>
-                <p id="loan-book-selected" class="status-message" style="margin-top: 4px;"></p>
-                <label for="loan-user">Lener:</label>
-                <input type="text" id="loan-user-search" placeholder="Zoek een lener..." autocomplete="off">
-                <select id="loan-user" class="hidden" required>
-                    <option value="">Kies een lener...</option>
-                    {% for user in users %}
-                        <option value="{{ user.uuid }}">{{ user.name }}</option>
-                    {% endfor %}
-                </select>
-                <p id="loan-user-selected" class="status-message" style="margin-top: 4px;"></p>
-                <label for="loan-due">Inleverdatum (standaard 3 weken):</label>
-                <input type="date" id="loan-due">
-                <div class="file-actions">
-                    <button id="loanSave" class="primary">Uitlenen</button>
-                    <button id="loanCancel">Annuleren</button>
-                </div>
-                <p id="loanStatus" class="status-message"></p>
-            </div>
-        </div>
-    {% endif %}
-
     {% if loans %}
         <div class="table-wrap">
             <table>
@@ -52,7 +12,7 @@
                         <th>Lener</th>
                         <th>Uitgeleend op</th>
                         <th>Inleverdatum</th>
-                        {% if role in ('owner', 'co-owner', 'admin') %}<th>Reserveringen</th><th>Actie</th>{% endif %}
+                        <th>Reserveringen</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -65,19 +25,13 @@
                                 {{ loan.due_date or '-' }}
                                 {% if loan.overdue %}<span class="badge loaned">Over tijd</span>{% endif %}
                             </td>
-                            {% if role in ('owner', 'co-owner', 'admin') %}
-                                <td>
-                                    {% if reservations_by_book.get(loan.book_uuid) %}
-                                        {{ reservations_by_book[loan.book_uuid] | join(', ') }}
-                                    {% else %}
-                                        -
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <button class="loan-extend-btn" data-uuid="{{ loan.book_uuid }}">Verlengen</button>
-                                    <button class="loan-return danger" data-uuid="{{ loan.book_uuid }}">Terugbrengen</button>
-                                </td>
-                            {% endif %}
+                            <td>
+                                {% if reservations_by_book.get(loan.book_uuid) %}
+                                    {{ reservations_by_book[loan.book_uuid] | join(', ') }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -86,205 +40,4 @@
     {% else %}
         <p class="status-message">Geen openstaande uitleningen op dit moment.</p>
     {% endif %}
-
-    {% if role in ('owner', 'co-owner', 'admin') %}
-        <div id="extendModal" class="modal-overlay hidden">
-            <div class="member-edit-panel">
-                <h3>Inleverdatum verlengen</h3>
-                <label for="extendDate">Nieuwe inleverdatum:</label>
-                <input type="date" id="extendDate">
-                <div class="file-actions">
-                    <button id="extendSave" class="primary">Opslaan</button>
-                    <button id="extendCancel">Annuleren</button>
-                </div>
-                <p id="extendStatus" class="status-message"></p>
-            </div>
-        </div>
-    {% endif %}
-{% endblock %}
-
-{% block scripts %}
-<script>
-    {% if role in ('owner', 'co-owner', 'admin') %}
-    const loanModal = document.getElementById('loanModal');
-
-    function setupSearchableDropdown(searchInput, selectElement, selectedDisplay) {
-        const options = Array.from(selectElement.options).slice(1);
-        searchInput.addEventListener('input', () => {
-            const q = searchInput.value.toLowerCase().trim();
-            selectElement.innerHTML = '<option value="">Kies een boek...</option>';
-            if (q.length < 1) {
-                options.forEach(opt => selectElement.appendChild(opt.cloneNode(true)));
-                selectedDisplay.textContent = '';
-                return;
-            }
-            const matches = options.filter(opt => opt.textContent.toLowerCase().includes(q));
-            matches.forEach(opt => selectElement.appendChild(opt.cloneNode(true)));
-            if (matches.length === 1) {
-                selectElement.value = matches[0].value;
-                selectedDisplay.textContent = matches[0].textContent;
-                selectedDisplay.className = 'status-message ok';
-            } else {
-                selectedDisplay.textContent = matches.length > 0 ? `${matches.length} resultaten` : 'Geen resultaten';
-                selectedDisplay.className = matches.length > 0 ? 'status-message' : 'status-message error';
-            }
-        });
-    }
-
-    const loanBookSearch = document.getElementById('loan-book-search');
-    const loanBookSelect = document.getElementById('loan-book');
-    const loanBookSelected = document.getElementById('loan-book-selected');
-    const loanUserSearch = document.getElementById('loan-user-search');
-    const loanUserSelect = document.getElementById('loan-user');
-    const loanUserSelected = document.getElementById('loan-user-selected');
-
-    setupSearchableDropdown(loanBookSearch, loanBookSelect, loanBookSelected);
-    setupSearchableDropdown(loanUserSearch, loanUserSelect, loanUserSelected);
-
-    function setDefaultDueDate() {
-        const due = document.getElementById('loan-due');
-        if (!due.value) {
-            const d = new Date();
-            d.setDate(d.getDate() + 21);
-            due.value = d.toISOString().split('T')[0];
-        }
-    }
-
-    document.getElementById('newLoanBtn').addEventListener('click', () => {
-        document.getElementById('loanStatus').className = 'status-message';
-        document.getElementById('loanStatus').textContent = '';
-        loanBookSearch.value = '';
-        loanUserSearch.value = '';
-        loanBookSelected.textContent = '';
-        loanUserSelected.textContent = '';
-        loanBookSelect.value = '';
-        loanUserSelect.value = '';
-        loanBookSelect.innerHTML = '<option value="">Kies een boek...</option>' + Array.from(loanBookSelect.options).map(o => o.outerHTML).join('');
-        loanUserSelect.innerHTML = '<option value="">Kies een lener...</option>' + Array.from(loanUserSelect.options).map(o => o.outerHTML).join('');
-        setDefaultDueDate();
-        loanModal.classList.remove('hidden');
-        loanBookSearch.focus();
-    });
-
-    function closeLoanModal() {
-        loanModal.classList.add('hidden');
-    }
-
-    document.getElementById('loanCancel').addEventListener('click', closeLoanModal);
-
-    loanModal.addEventListener('click', (event) => {
-        if (event.target === loanModal) closeLoanModal();
-    });
-
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') closeLoanModal();
-    });
-
-    document.getElementById('loanSave').addEventListener('click', async () => {
-        const statusEl = document.getElementById('loanStatus');
-        statusEl.className = 'status-message';
-        statusEl.textContent = '';
-
-        const bookUuid = loanBookSelect.value;
-        const userUuid = loanUserSelect.value;
-        const dueDate = document.getElementById('loan-due').value;
-
-        if (!bookUuid) {
-            statusEl.className = 'status-message error';
-            statusEl.textContent = 'Kies een boek.';
-            return;
-        }
-        if (!userUuid) {
-            statusEl.className = 'status-message error';
-            statusEl.textContent = 'Kies een lener.';
-            return;
-        }
-
-        try {
-            const response = await fetch('/api/loans', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({book_uuid: bookUuid, user_uuid: userUuid, due_date: dueDate})
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.message || 'Uitlenen mislukt');
-            statusEl.className = 'status-message ok';
-            statusEl.textContent = data.message;
-            setTimeout(() => location.reload(), 800);
-        } catch (error) {
-            statusEl.className = 'status-message error';
-            statusEl.textContent = error.message;
-        }
-    });
-    {% endif %}
-
-    document.querySelectorAll('.loan-return').forEach(button => {
-        button.addEventListener('click', async () => {
-            if (!confirm('Dit boek terugbrengen?')) return;
-
-            try {
-                const response = await fetch(`/api/loans/${button.dataset.uuid}/return`, {method: 'POST'});
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'Terugbrengen mislukt');
-                location.reload();
-            } catch (error) {
-                alert(error.message);
-            }
-        });
-    });
-
-    {% if role in ('owner', 'co-owner', 'admin') %}
-    const extendModal = document.getElementById('extendModal');
-    let extendBookUuid = null;
-
-    function openExtendModal() {
-        document.getElementById('extendDate').value = '';
-        document.getElementById('extendStatus').className = 'status-message';
-        document.getElementById('extendStatus').textContent = '';
-        extendModal.classList.remove('hidden');
-        document.getElementById('extendDate').focus();
-    }
-
-    function closeExtendModal() {
-        extendModal.classList.add('hidden');
-    }
-
-    document.querySelectorAll('.loan-extend-btn').forEach(button => {
-        button.addEventListener('click', () => {
-            extendBookUuid = button.dataset.uuid;
-            openExtendModal();
-        });
-    });
-
-    document.getElementById('extendCancel').addEventListener('click', closeExtendModal);
-
-    extendModal.addEventListener('click', (event) => {
-        if (event.target === extendModal) closeExtendModal();
-    });
-
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') closeExtendModal();
-    });
-
-    document.getElementById('extendSave').addEventListener('click', async () => {
-        const statusEl = document.getElementById('extendStatus');
-        statusEl.className = 'status-message';
-        statusEl.textContent = '';
-
-        try {
-            const response = await fetch(`/api/loans/${extendBookUuid}/extend`, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({due_date: document.getElementById('extendDate').value})
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.message || 'Verlengen mislukt');
-            location.reload();
-        } catch (error) {
-            statusEl.className = 'status-message error';
-            statusEl.textContent = error.message;
-        }
-    });
-    {% endif %}
-</script>
 {% endblock %}

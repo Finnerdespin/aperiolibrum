@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Verlengen{% endblock %}
+
+{% block content %}
+    <div class="card-form">
+        <h3>Uitlening verlengen</h3>
+        <label>Uitlening:</label>
+        <div class="autocomplete-wrap">
+            <input type="text" id="extend-search" placeholder="Zoek een uitlening..." autocomplete="off">
+            <div id="extend-results" class="autocomplete-results"></div>
+        </div>
+        <p id="extend-selected" class="status-message"></p>
+        <label for="extendDate">Nieuwe inleverdatum:</label>
+        <input type="date" id="extendDate">
+        <div class="file-actions">
+            <button id="extendSave" class="primary">Verlengen</button>
+        </div>
+        <p id="extendStatus" class="status-message"></p>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const LOANS_DATA = [
+        {% for loan in open_loans %}
+            {uuid: '{{ loan.book_uuid }}', name: {{ loan.book_name | tojson }} + ' - ' + {{ loan.user_name | tojson }}, due: '{{ loan.due_date or '' }}'} {{ ',' if not loop.last }}
+        {% endfor %}
+    ];
+
+    function setupAutocomplete(input, resultsDiv, data, onSelect) {
+        let debounceTimer;
+        input.addEventListener('input', () => {
+            clearTimeout(debounceTimer);
+            const q = input.value.toLowerCase().trim();
+            if (q.length < 1) {
+                resultsDiv.innerHTML = '';
+                resultsDiv.classList.remove('visible');
+                onSelect(null);
+                return;
+            }
+            debounceTimer = setTimeout(() => {
+                const matches = data.filter(d => d.name.toLowerCase().includes(q));
+                if (matches.length === 0) {
+                    resultsDiv.innerHTML = '<div class="autocomplete-item empty">Geen resultaten</div>';
+                } else {
+                    resultsDiv.innerHTML = matches.map(m =>
+                        `<div class="autocomplete-item" data-uuid="${m.uuid}" data-due="${m.due || ''}">${m.name}${m.due ? ' (deadline: ' + m.due + ')' : ''}</div>`
+                    ).join('');
+                    resultsDiv.querySelectorAll('.autocomplete-item[data-uuid]').forEach(el => {
+                        el.addEventListener('click', () => {
+                            input.value = el.textContent;
+                            resultsDiv.classList.remove('visible');
+                            onSelect({uuid: el.dataset.uuid, name: el.textContent});
+                        });
+                    });
+                }
+                resultsDiv.classList.add('visible');
+            }, 200);
+        });
+        input.addEventListener('focus', () => {
+            if (input.value.trim().length >= 1) input.dispatchEvent(new Event('input'));
+        });
+        document.addEventListener('click', (e) => {
+            if (!input.contains(e.target) && !resultsDiv.contains(e.target)) {
+                resultsDiv.classList.remove('visible');
+            }
+        });
+    }
+
+    let selectedExtend = null;
+
+    setupAutocomplete(
+        document.getElementById('extend-search'),
+        document.getElementById('extend-results'),
+        LOANS_DATA,
+        (item) => {
+            selectedExtend = item;
+            const el = document.getElementById('extend-selected');
+            if (item) { el.textContent = item.name; el.className = 'status-message ok'; }
+            else { el.textContent = ''; el.className = 'status-message'; }
+        }
+    );
+
+    document.getElementById('extendSave').addEventListener('click', async () => {
+        const statusEl = document.getElementById('extendStatus');
+        statusEl.className = 'status-message';
+        statusEl.textContent = '';
+
+        if (!selectedExtend) { statusEl.className = 'status-message error'; statusEl.textContent = 'Kies een uitlening.'; return; }
+
+        try {
+            const response = await fetch(`/api/loans/${selectedExtend.uuid}/extend`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({due_date: document.getElementById('extendDate').value})
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Verlengen mislukt');
+            statusEl.className = 'status-message ok';
+            statusEl.textContent = data.message;
+            setTimeout(() => window.location.href = '/loans/', 800);
+        } catch (error) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = error.message;
+        }
+    });
+</script>
+{% endblock %}
