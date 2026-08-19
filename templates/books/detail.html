@@ -3,7 +3,7 @@
 {% block title %}{{ book.name }}{% endblock %}
 
 {% block content %}
-    <p><a href="{{ url_for('books_menu') }}" class="back-link">&larr; Terug naar boeken</a></p>
+    <p><a href="{{ url_for('non_api_routes.books_menu') }}" class="back-link">&larr; Terug naar boeken</a></p>
 
     <h2>{{ book.name }}</h2>
     <div class="book-meta">
@@ -13,7 +13,16 @@
     </div>
 
     {% if not reserve_allowed and not reserved_by_me %}
-        <p class="status-message error">Je kunt nu geen boeken meer reserveren ({{ my_active }} actief, {{ missed }} gemist). Bekijk <a href="/reservations/">je reserveringen</a>.</p>
+        <div class="status-message error" style="margin-bottom: 16px;">
+            <strong>Je kunt niet reserveren.</strong><br>
+            {% if my_active >= 5 %}
+                Je hebt het maximum van 5 actieve reserveringen bereikt. Annuleer een reservering om een nieuwe te maken.
+            {% elif missed >= 5 %}
+                Je hebt 5 of meer reserveringen gemist. Vraag de beheerder om je reserveringen te resetten.
+            {% else %}
+                Je kunt op dit moment geen boeken reserveren. Bekijk <a href="/reservations/">je reserveringen</a> voor meer informatie.
+            {% endif %}
+        </div>
     {% endif %}
 
     <div class="book-detail-actions">

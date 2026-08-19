@@ -20,12 +20,6 @@ body {
     font-family: 'Segoe UI', Arial, sans-serif;
     background: var(--bg-main);
     color: var(--text-main);
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-}
-
-body::-webkit-scrollbar {
-    display: none;
 }
 
 /* ── Layout ── */
@@ -47,8 +41,6 @@ body::-webkit-scrollbar {
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
     box-shadow: 4px 0 20px rgba(0, 0, 0, 0.15);
 }
 
@@ -136,12 +128,6 @@ body::-webkit-scrollbar {
     max-height: 190px;
     overflow: auto;
     border-radius: 10px;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-}
-
-.sidebar-search-results::-webkit-scrollbar {
-    display: none;
 }
 
 .search-item,
@@ -167,8 +153,6 @@ body::-webkit-scrollbar {
     padding: 28px 32px;
     height: 100vh;
     overflow-y: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
     animation: fadeIn 0.25s ease;
 }
 
@@ -178,7 +162,12 @@ body::-webkit-scrollbar {
 }
 
 .content::-webkit-scrollbar {
-    display: none;
+    width: 6px;
+}
+
+.content::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 3px;
 }
 
 .content-header {
@@ -455,6 +444,67 @@ button.danger {
 .filter-bar a:hover {
     text-decoration: underline;
 }
+
+/* ── Demo-style search wrapper ── */
+.demo-wrap {
+    max-width: 560px;
+    margin: 0 auto;
+    position: relative;
+}
+
+.demo-wrap input {
+    width: 100%;
+    padding: 16px 20px;
+    font-size: 18px;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.demo-wrap input:focus {
+    border-color: var(--primary);
+}
+
+.book-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-top: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    transition: max-height 0.3s, opacity 0.2s;
+    z-index: 50;
+}
+
+.book-results.visible {
+    max-height: 400px;
+    opacity: 1;
+    overflow-y: auto;
+}
+
+.book-result {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 20px;
+    border-bottom: 1px solid #f0f0f0;
+    transition: background 0.15s;
+}
+
+.book-result:last-child { border-bottom: none; }
+.book-result:hover { background: #f8f9fb; }
+.book-result.empty { color: #999; justify-content: center; }
+
+.book-info { text-align: left; }
+.book-title { display: block; font-weight: 600; font-size: 15px; color: var(--text-main); }
+.book-genre { display: block; font-size: 13px; color: #888; margin-top: 2px; }
 
 .card-form {
     background: #fff;
@@ -1044,4 +1094,218 @@ button#backToUsersFromCodeBtn:hover {
 
 .password-change-form .file-actions {
     margin-top: 16px;
+}
+
+/* ── Password strength bar ── */
+.password-strength {
+    margin: 8px 0 12px;
+}
+
+.strength-bar {
+    height: 6px;
+    background: #e0e0e0;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.strength-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 3px;
+    transition: width 0.3s, background 0.3s;
+}
+
+.strength-fill.weak { background: #e74c3c; }
+.strength-fill.fair { background: #e67e22; }
+.strength-fill.medium { background: #f1c40f; }
+.strength-fill.strong { background: #2ecc71; }
+.strength-fill.very-strong { background: #27ae60; }
+
+.strength-label {
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 4px;
+    display: block;
+}
+
+.strength-label:empty {
+    display: none;
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+    .layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+    }
+
+    .sidebar {
+        position: relative;
+        height: auto;
+        padding: 12px 14px;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 4px;
+        overflow-y: visible;
+    }
+
+    .sidebar h1 {
+        width: 100%;
+        margin: 0 0 8px;
+        font-size: 18px;
+    }
+
+    .nav-btn {
+        display: inline-block;
+        width: auto;
+        padding: 8px 12px;
+        font-size: 13px;
+        margin: 2px;
+    }
+
+    .nav-btn:hover {
+        transform: none;
+    }
+
+    .sidebar-divider {
+        display: none;
+    }
+
+    .sidebar > div {
+        margin-top: 0 !important;
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .content {
+        height: auto;
+        min-height: calc(100vh - 120px);
+        padding: 16px;
+    }
+
+    .content-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .content-header h2 {
+        font-size: 18px;
+    }
+
+    .table-wrap {
+        overflow-x: auto;
+    }
+
+    table {
+        min-width: 500px;
+    }
+
+    .widget-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+
+    .widget-value {
+        font-size: 24px;
+    }
+
+    .inline-form {
+        grid-template-columns: 1fr;
+    }
+
+    .inline-form.short {
+        grid-template-columns: 1fr;
+    }
+
+    .filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filter-bar input[type="text"] {
+        min-width: 0;
+    }
+
+    .file-actions {
+        flex-direction: column;
+    }
+
+    .file-actions button {
+        width: 100%;
+        text-align: center;
+    }
+
+    .book-detail-actions {
+        flex-direction: column;
+    }
+
+    .book-detail-actions button {
+        width: 100%;
+    }
+
+    .member-edit-panel {
+        max-width: 100%;
+        margin: 8px;
+        padding: 16px;
+    }
+
+    .modal-overlay {
+        padding: 8px;
+    }
+
+    .hero-card {
+        padding: 24px;
+        margin: 8px;
+    }
+
+    .hero-container {
+        padding: 20px;
+    }
+
+    .password-change-form {
+        max-width: 100%;
+    }
+
+    .chart {
+        overflow-x: auto;
+    }
+
+    .bar-label {
+        width: 100px;
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 480px) {
+    .widget-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .badge {
+        font-size: 11px;
+        padding: 3px 8px;
+    }
+
+    .hero h1 {
+        font-size: 28px;
+    }
+
+    .hero-sub {
+        font-size: 15px;
+    }
+
+    .features-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .steps {
+        flex-direction: column;
+    }
+
+    .step-arrow {
+        transform: rotate(90deg);
+    }
 }

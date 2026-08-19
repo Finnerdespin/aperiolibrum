@@ -15,20 +15,24 @@
             <div class="member-edit-panel">
                 <h3>Nieuw uitlenen</h3>
                 <label for="loan-book">Boek:</label>
-                <select id="loan-book" required>
+                <input type="text" id="loan-book-search" placeholder="Zoek een boek..." autocomplete="off">
+                <select id="loan-book" class="hidden" required>
                     <option value="">Kies een boek...</option>
                     {% for book in available_books %}
                         <option value="{{ book.uuid }}">{{ book.name }}</option>
                     {% endfor %}
                 </select>
+                <p id="loan-book-selected" class="status-message" style="margin-top: 4px;"></p>
                 <label for="loan-user">Lener:</label>
-                <select id="loan-user" required>
+                <input type="text" id="loan-user-search" placeholder="Zoek een lener..." autocomplete="off">
+                <select id="loan-user" class="hidden" required>
                     <option value="">Kies een lener...</option>
                     {% for user in users %}
                         <option value="{{ user.uuid }}">{{ user.name }}</option>
                     {% endfor %}
                 </select>
-                <label for="loan-due">Inleverdatum:</label>
+                <p id="loan-user-selected" class="status-message" style="margin-top: 4px;"></p>
+                <label for="loan-due">Inleverdatum (standaard 3 weken):</label>
                 <input type="date" id="loan-due">
                 <div class="file-actions">
                     <button id="loanSave" class="primary">Uitlenen</button>
@@ -39,47 +43,49 @@
         </div>
     {% endif %}
 
-    <div class="table-wrap">
-        <table>
-            <thead>
-                <tr>
-                    <th>Boek</th>
-                    <th>Lener</th>
-                    <th>Uitgeleend op</th>
-                    <th>Inleverdatum</th>
-                    {% if role in ('owner', 'co-owner', 'admin') %}<th>Reserveringen</th><th>Actie</th>{% endif %}
-                </tr>
-            </thead>
-            <tbody>
-                    {% for loan in loans %}
+    {% if loans %}
+        <div class="table-wrap">
+            <table>
+                <thead>
                     <tr>
-                        <td><a href="/books/{{ loan.book_uuid }}/">{{ loan.book }}</a></td>
-                        <td><a href="/members/{{ loan.user_uuid }}/">{{ loan.user }}</a></td>
-                        <td>{{ loan.loaned_at }}</td>
-                        <td>
-                            {{ loan.due_date or '-' }}
-                            {% if loan.overdue %}<span class="badge loaned">Over tijd</span>{% endif %}
-                        </td>
-                        {% if role in ('owner', 'co-owner', 'admin') %}
-                            <td>
-                                {% if reservations_by_book.get(loan.book_uuid) %}
-                                    {{ reservations_by_book[loan.book_uuid] | join(', ') }}
-                                {% else %}
-                                    -
-                                {% endif %}
-                            </td>
-                            <td>
-                                <button class="loan-extend-btn" data-uuid="{{ loan.book_uuid }}">Verlengen</button>
-                                <button class="loan-return danger" data-uuid="{{ loan.book_uuid }}">Terugbrengen</button>
-                            </td>
-                        {% endif %}
+                        <th>Boek</th>
+                        <th>Lener</th>
+                        <th>Uitgeleend op</th>
+                        <th>Inleverdatum</th>
+                        {% if role in ('owner', 'co-owner', 'admin') %}<th>Reserveringen</th><th>Actie</th>{% endif %}
                     </tr>
-                {% else %}
-                    <tr><td colspan="6">Geen uitleningen op dit moment.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    {% for loan in loans %}
+                        <tr>
+                            <td><a href="/books/{{ loan.book_uuid }}/">{{ loan.book }}</a></td>
+                            <td><a href="/members/{{ loan.user_uuid }}/">{{ loan.user }}</a></td>
+                            <td>{{ loan.loaned_at }}</td>
+                            <td>
+                                {{ loan.due_date or '-' }}
+                                {% if loan.overdue %}<span class="badge loaned">Over tijd</span>{% endif %}
+                            </td>
+                            {% if role in ('owner', 'co-owner', 'admin') %}
+                                <td>
+                                    {% if reservations_by_book.get(loan.book_uuid) %}
+                                        {{ reservations_by_book[loan.book_uuid] | join(', ') }}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <button class="loan-extend-btn" data-uuid="{{ loan.book_uuid }}">Verlengen</button>
+                                    <button class="loan-return danger" data-uuid="{{ loan.book_uuid }}">Terugbrengen</button>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message">Geen openstaande uitleningen op dit moment.</p>
+    {% endif %}
 
     {% if role in ('owner', 'co-owner', 'admin') %}
         <div id="extendModal" class="modal-overlay hidden">
@@ -102,11 +108,62 @@
     {% if role in ('owner', 'co-owner', 'admin') %}
     const loanModal = document.getElementById('loanModal');
 
+    function setupSearchableDropdown(searchInput, selectElement, selectedDisplay) {
+        const options = Array.from(selectElement.options).slice(1);
+        searchInput.addEventListener('input', () => {
+            const q = searchInput.value.toLowerCase().trim();
+            selectElement.innerHTML = '<option value="">Kies een boek...</option>';
+            if (q.length < 1) {
+                options.forEach(opt => selectElement.appendChild(opt.cloneNode(true)));
+                selectedDisplay.textContent = '';
+                return;
+            }
+            const matches = options.filter(opt => opt.textContent.toLowerCase().includes(q));
+            matches.forEach(opt => selectElement.appendChild(opt.cloneNode(true)));
+            if (matches.length === 1) {
+                selectElement.value = matches[0].value;
+                selectedDisplay.textContent = matches[0].textContent;
+                selectedDisplay.className = 'status-message ok';
+            } else {
+                selectedDisplay.textContent = matches.length > 0 ? `${matches.length} resultaten` : 'Geen resultaten';
+                selectedDisplay.className = matches.length > 0 ? 'status-message' : 'status-message error';
+            }
+        });
+    }
+
+    const loanBookSearch = document.getElementById('loan-book-search');
+    const loanBookSelect = document.getElementById('loan-book');
+    const loanBookSelected = document.getElementById('loan-book-selected');
+    const loanUserSearch = document.getElementById('loan-user-search');
+    const loanUserSelect = document.getElementById('loan-user');
+    const loanUserSelected = document.getElementById('loan-user-selected');
+
+    setupSearchableDropdown(loanBookSearch, loanBookSelect, loanBookSelected);
+    setupSearchableDropdown(loanUserSearch, loanUserSelect, loanUserSelected);
+
+    function setDefaultDueDate() {
+        const due = document.getElementById('loan-due');
+        if (!due.value) {
+            const d = new Date();
+            d.setDate(d.getDate() + 21);
+            due.value = d.toISOString().split('T')[0];
+        }
+    }
+
     document.getElementById('newLoanBtn').addEventListener('click', () => {
         document.getElementById('loanStatus').className = 'status-message';
         document.getElementById('loanStatus').textContent = '';
+        loanBookSearch.value = '';
+        loanUserSearch.value = '';
+        loanBookSelected.textContent = '';
+        loanUserSelected.textContent = '';
+        loanBookSelect.value = '';
+        loanUserSelect.value = '';
+        loanBookSelect.innerHTML = '<option value="">Kies een boek...</option>' + Array.from(loanBookSelect.options).map(o => o.outerHTML).join('');
+        loanUserSelect.innerHTML = '<option value="">Kies een lener...</option>' + Array.from(loanUserSelect.options).map(o => o.outerHTML).join('');
+        setDefaultDueDate();
         loanModal.classList.remove('hidden');
-        document.getElementById('loan-book').focus();
+        loanBookSearch.focus();
     });
 
     function closeLoanModal() {
@@ -128,15 +185,26 @@
         statusEl.className = 'status-message';
         statusEl.textContent = '';
 
+        const bookUuid = loanBookSelect.value;
+        const userUuid = loanUserSelect.value;
+        const dueDate = document.getElementById('loan-due').value;
+
+        if (!bookUuid) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = 'Kies een boek.';
+            return;
+        }
+        if (!userUuid) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = 'Kies een lener.';
+            return;
+        }
+
         try {
             const response = await fetch('/api/loans', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    book_uuid: document.getElementById('loan-book').value,
-                    user_uuid: document.getElementById('loan-user').value,
-                    due_date: document.getElementById('loan-due').value
-                })
+                body: JSON.stringify({book_uuid: bookUuid, user_uuid: userUuid, due_date: dueDate})
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.message || 'Uitlenen mislukt');

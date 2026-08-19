@@ -1,0 +1,140 @@
+import json
+import urllib.request
+import os
+import psycopg
+from datetime import datetime, timezone
+from flask import request
+from sql_utils import sql_command
+
+import logging
+logger = logging.getLogger(__name__)
+
+DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL")
+
+
+def discord_error_payload(status_code, ip, target_url, full_request, full_response):
+    """Bouwt het Discord webhook payload op uit het discord_error template."""
+    embeds = [
+        {
+            "title": "Details",
+            "description": f"**IP**: {ip}\n**STATUS CODE**: {status_code}\n**TARGET URL**: {target_url}",
+            "color": 11608379,
+            "image": {"url": f"https://http.cat/{status_code}"},
+        }
+    ]
+    if status_code >= 500:
+        embeds.append({
+            "title": "PREVIEW OF REQUEST",
+            "description": str(full_request or "")[:3900],
+            "color": 11608379,
+        })
+        embeds.append({
+            "title": "PREVIEW OF RESPONSE",
+            "description": str(full_response or "")[:3900],
+            "color": 11608379,
+        })
+    return json.dumps({"content": "# AN ERROR OCCURED ON APERIOLIBRUM.COM", "embeds": embeds, "attachments": []})
+
+
+def build_full_request():
+    """Bouwt een tekstuele weergave van het huidige verzoek."""
+    lines = [f"{request.method} {request.url}"]
+    lines += [f"{k}: {v}" for k, v in request.headers.items()]
+    try:
+        body = request.get_data(as_text=True)
+    except Exception:
+        body = ""
+    if body:
+        lines.append("")
+        lines.append(body)
+    return "\n".join(lines)
+
+
+def build_full_response(response):
+    """Bouwt een tekstuele weergave van de gegeven Flask response."""
+    lines = [f"HTTP {response.status_code} {response.status}"]
+    lines += [f"{k}: {v}" for k, v in response.headers.items()]
+    if not response.direct_passthrough:
+        try:
+            body = response.get_data(as_text=True)
+        except Exception:
+            body = ""
+        if body:
+            lines.append("")
+            lines.append(body)
+    return "\n".join(lines)
+
+
+def send_discord_error(status_code, ip, target_url, full_request, full_response, app):
+    """Stuurt een foutmelding naar de Discord webhook."""
+    if not DISCORD_WEBHOOK_URL:
+        return
+    try:
+        body = discord_error_payload(
+            status_code, ip, target_url, full_request, full_response
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            DISCORD_WEBHOOK_URL,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            resp.read()
+    except Exception:
+        app.logger.exception("Discord webhook send failed")
+
+
+LIBRARY_ERROR_DESCRIPTIONS = {
+    400: "Bad request",
+    401: "Invalid or missing login credentials",
+    403: "You do not have permission to access this page",
+    405: "This action is not allowed",
+}
+
+
+def discord_library_payload(status_code, target_url):
+    """Bouwt een simpel Discord webhook payload voor library-fouten."""
+    description = LIBRARY_ERROR_DESCRIPTIONS.get(status_code, f"An error occurred (HTTP {status_code})")
+    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    return json.dumps({
+        "content": "",
+        "embeds": [{
+            "title": "AperioLibrum Alert",
+            "description": f"**What happened:** {description}\n**Page:** {target_url}\n**Time:** {timestamp}",
+            "color": 16711680,
+        }],
+        "attachments": [],
+    })
+
+
+def send_library_discord_error(status_code, target_url, library, app):
+    """Stuurt een foutmelding naar het Discord webhook van de bibliotheek."""
+    try:
+        rows = sql_command("SELECT discord_webhook FROM all_dbs WHERE name_db = %s", (library,))
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return
+    if not rows or not rows[0][0]:
+        return
+    webhook_url = rows[0][0].strip()
+    if not webhook_url:
+        return
+    try:
+        body = discord_library_payload(status_code, target_url).encode("utf-8")
+        req = urllib.request.Request(
+            webhook_url,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            resp.read()
+    except Exception:
+        app.logger.exception("Library Discord webhook send failed")

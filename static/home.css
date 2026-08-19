@@ -216,7 +216,9 @@ body {
 
 .feature-icon {
     font-size: 36px;
+    line-height: 1;
     margin-bottom: 12px;
+    display: block;
 }
 
 .feature-card h3 {

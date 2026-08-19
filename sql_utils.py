@@ -1,0 +1,108 @@
+from psycopg import sql
+from psycopg_pool import ConnectionPool
+import os
+import re
+import psycopg
+
+import logging
+logger = logging.getLogger(__name__)
+
+DATABASE_URL = os.getenv("DATABASE_URL")
+if DATABASE_URL is None: exit()
+pool = ConnectionPool(DATABASE_URL, min_size=2, max_size=10)
+
+def sql_command(sql_query, params=()):
+    """Voert een SQL query veilig uit met parameters."""
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql_query, params)
+            return cur.fetchall()
+
+
+def sql_execute(sql_query, params=()):
+    """Voert een SQL query uit die de database wijzigt (INSERT/UPDATE/DELETE)."""
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql_query, params)
+            conn.commit()
+
+
+def sql_transaction(queries):
+    """Voert meerdere SQL queries uit in één transactie."""
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            for query, params in queries:
+                cur.execute(query, params)
+        conn.commit()
+
+
+def users_table(library):
+    """Geeft een veilig gequote identifier voor db_users.<library>."""
+    return sql.Identifier("db_users", library)
+
+
+def books_table(library):
+    """Geeft een veilig gequote identifier voor books.<library>."""
+    return sql.Identifier("books", library)
+
+
+def loans_table(library):
+    """Geeft een veilig gequote identifier voor loans.<library>."""
+    return sql.Identifier("loans", library)
+
+
+def genres_table(library):
+    """Geeft een veilig gequote identifier voor genres.<library>."""
+    return sql.Identifier("genres", library)
+
+
+def reservations_table(library):
+    """Geeft een veilig gequote identifier voor reservations.<library>."""
+    return sql.Identifier("reservations", library)
+
+
+def first_alpha(s):
+    """Geeft de eerste letter van een string terug, of 'X' als die er niet is."""
+    for ch in (s or ""):
+        if ch.isalpha():
+            return ch.upper()
+    return "X"
+
+
+def initials_code(first_name, last_name):
+    """Geeft een initiaalcode zoals 'FR' voor 'Finn Rijnhout'."""
+    return first_alpha(first_name) + first_alpha(last_name)
+
+
+def next_code(table_ident, prefix):
+    """Geeft het volgende volgnummer voor een code met het gegeven voorvoegsel."""
+    rows = sql_command(
+        sql.SQL("SELECT COALESCE(MAX(SUBSTRING(code FROM '[0-9]+$')::int), 0) FROM {0} WHERE code ILIKE %s").format(
+            table_ident
+        ),
+        (prefix + "%",),
+    )
+    return (rows[0][0] if rows and rows[0][0] else 0) + 1
+
+
+def normalize_code(value):
+    """Geeft een genormaliseerde code terug (hoofdletters, alleen alfanumeriek)."""
+    code = re.sub(r"[^A-Za-z0-9]", "", (value or "")).upper()
+    return code or None
+
+
+def genre_code_prefix(library, genre_name):
+    """Geeft het codevoorvoegsel voor een genre: de eigen code, of afgeleid van de naam."""
+    if not genre_name:
+        return None
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT code FROM {0} WHERE name = %s").format(genres_table(library)),
+            (genre_name,),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        rows = []
+    if rows and rows[0][0]:
+        return rows[0][0]
+    return normalize_code(genre_name)
