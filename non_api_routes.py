@@ -21,7 +21,7 @@ def home():
 
 
 
-@non_api_routes.route("/zohoverify/verifyzoho.html")
+@non_api_routes.route("/zohoverify/verifyforzoho.html")
 def zohoverify():
     return "62695073"
 
