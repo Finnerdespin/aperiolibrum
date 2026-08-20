@@ -20,6 +20,12 @@ def home():
     return render_template("main.html")
 
 
+
+@non_api_routes.route("/zohoverify/verifyzoho.html")
+def zohoverify():
+    return "62695073"
+
+
 @csrf.exempt
 @non_api_routes.route("/api/demo/books")
 def demo_books():
