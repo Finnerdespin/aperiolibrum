@@ -7,5 +7,3 @@ bcrypt
 psycopg
 psycopg_pool
 werkzeug
-secrets
-OpenSSL
