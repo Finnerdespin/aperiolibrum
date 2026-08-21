@@ -3,6 +3,7 @@ import bcrypt
 from flask import Blueprint, jsonify, request
 from uuid import uuid4
 from sql_commands import update_reserved_books, expire_reservations
+from loan_notifications import notify_available_reservations, notify_loaned_reservation
 from utils import *
 from utils import _save_session_user
 from sql_utils import *
@@ -846,6 +847,11 @@ def reserve_book(book_uuid):
         logger.exception("Database error")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
+    if state == "available":
+        notify_available_reservations([(book_uuid, user_uuid)], library)
+    elif state == "loaned":
+        notify_loaned_reservation(library, book_uuid, user_uuid)
+
     return jsonify({"status": "success", "message": "Boek gereserveerd"}), 200
 
 
@@ -971,7 +977,7 @@ def extend_loan(book_uuid):
 
     try:
         sql_execute(
-            sql.SQL("UPDATE {0} SET due_date = %s WHERE book_uuid = %s AND returned_at IS NULL").format(loans_table(library)),
+            sql.SQL("UPDATE {0} SET due_date = %s, overdue_notified_at = NULL WHERE book_uuid = %s AND returned_at IS NULL").format(loans_table(library)),
             (due_date, book_uuid),
         )
     except psycopg.Error as e:
