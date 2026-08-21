@@ -46,6 +46,22 @@ def is_owner_level():
     """Owner of co-owner: mag wachtwoorden en rechten wijzigen."""
     return session.get("user_role") in ("owner", "co-owner")
 
+def can_manage_books():
+    """Eigenaar, co-eigenaar en beheerder: boeken en leningen beheren."""
+    return session.get("user_role") in ("owner", "co-owner", "admin")
+
+def can_manage_genres():
+    """Eigenaar, co-eigenaar en beheerder: genres beheren."""
+    return session.get("user_role") in ("owner", "co-owner", "admin")
+
+def can_manage_members():
+    """Eigenaar, co-eigenaar en beheerder: leden beheren."""
+    return session.get("user_role") in ("owner", "co-owner", "admin")
+
+def can_export():
+    """Eigenaar, co-eigenaar en beheerder: data exporteren."""
+    return session.get("user_role") in ("owner", "co-owner", "admin")
+
 
 def _save_session_user(library, user_name, token):
     """Slaat de gebruikersnaam op in de library_sessions tabel."""

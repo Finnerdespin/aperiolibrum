@@ -3,6 +3,36 @@
 {% block title %}Uitleningen{% endblock %}
 
 {% block content %}
+    {% if role in ('owner', 'co-owner', 'admin') %}
+        <div class="file-actions" style="margin-bottom: 16px;">
+            <button id="exportBtn" class="primary">Exporteren</button>
+        </div>
+
+        <div id="exportModal" class="modal-overlay hidden">
+            <div class="member-edit-panel">
+                <h3>Uitleningen exporteren</h3>
+                <label>Kolommen:</label>
+                <div class="export-columns">
+                    <label><input type="checkbox" value="book_name" checked> Boek</label>
+                    <label><input type="checkbox" value="book_code" checked> Code</label>
+                    <label><input type="checkbox" value="user_name" checked> Lener</label>
+                    <label><input type="checkbox" value="loaned_at" checked> Uitgeleend op</label>
+                    <label><input type="checkbox" value="due_date" checked> Inleverdatum</label>
+                    <label><input type="checkbox" value="returned_at" checked> Teruggebracht op</label>
+                </div>
+                <label>Datum range:</label>
+                <div class="filter-bar">
+                    <input type="date" id="exportDateFrom" placeholder="Vanaf">
+                    <input type="date" id="exportDateTo" placeholder="Tot en met">
+                </div>
+                <div class="file-actions" style="margin-top: 12px;">
+                    <button id="exportCsvBtn" class="primary">CSV</button>
+                    <button id="exportCancel">Annuleren</button>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
     {% if loans %}
         <div class="table-wrap">
             <table>
@@ -39,5 +69,31 @@
         </div>
     {% else %}
         <p class="status-message">Geen openstaande uitleningen op dit moment.</p>
+    {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    {% if role in ('owner', 'co-owner', 'admin') %}
+    <script>
+        const exportModal = document.getElementById('exportModal');
+        if (exportModal) {
+            document.getElementById('exportBtn').addEventListener('click', () => {
+                exportModal.classList.remove('hidden');
+            });
+            document.getElementById('exportCancel').addEventListener('click', () => exportModal.classList.add('hidden'));
+            exportModal.addEventListener('click', (e) => { if (e.target === exportModal) exportModal.classList.add('hidden'); });
+
+            document.getElementById('exportCsvBtn').addEventListener('click', () => {
+                const params = new URLSearchParams();
+                document.querySelectorAll('.export-columns input:checked').forEach(cb => params.append('columns', cb.value));
+                const from = document.getElementById('exportDateFrom').value;
+                const to = document.getElementById('exportDateTo').value;
+                if (from) params.set('from', from);
+                if (to) params.set('to', to);
+                window.location.href = `/export/loans.csv?${params.toString()}`;
+                exportModal.classList.add('hidden');
+            });
+        }
+    </script>
     {% endif %}
 {% endblock %}

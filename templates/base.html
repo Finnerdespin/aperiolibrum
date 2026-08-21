@@ -14,28 +14,64 @@
         <aside class="sidebar">
             <h1>AperioLibrum</h1>
             {% if role in ('owner', 'co-owner', 'admin') %}
-                <a href="/home/" class="nav-btn {{ 'active' if active == 'dashboard' }}">Dashboard</a>
+                <a href="/home/" class="nav-btn {{ 'active' if active == 'dashboard' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/home.svg') }}"></use></svg>
+                    Dashboard
+                </a>
             {% endif %}
-            <a href="/books/" class="nav-btn {{ 'active' if active == 'books' }}">Boeken</a>
-            <a href="/reservations/" class="nav-btn {{ 'active' if active == 'reservations' }}">Jouw reservaties</a>
+            <a href="/books/" class="nav-btn {{ 'active' if active == 'books' }}">
+                <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/book.svg') }}"></use></svg>
+                Boeken
+            </a>
+            <a href="/reservations/" class="nav-btn {{ 'active' if active == 'reservations' }}">
+                <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/calendar.svg') }}"></use></svg>
+                Jouw reservaties
+            </a>
             {% if role in ('owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
-                <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">Recente uitleningen</a>
-                <a href="/loans/lend/" class="nav-btn {{ 'active' if active == 'loans_lend' }}">Uitlenen</a>
-                <a href="/loans/return/" class="nav-btn {{ 'active' if active == 'loans_return' }}">Terugbrengen</a>
-                <a href="/loans/extend/" class="nav-btn {{ 'active' if active == 'loans_extend' }}">Verlengen</a>
+                <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/clock.svg') }}"></use></svg>
+                    Recente uitleningen
+                </a>
+                <a href="/loans/lend/" class="nav-btn {{ 'active' if active == 'loans_lend' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/file-plus.svg') }}"></use></svg>
+                    Uitlenen
+                </a>
+                <a href="/loans/return/" class="nav-btn {{ 'active' if active == 'loans_return' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/rotate-ccw.svg') }}"></use></svg>
+                    Terugbrengen
+                </a>
+                <a href="/loans/extend/" class="nav-btn {{ 'active' if active == 'loans_extend' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/plus-circle.svg') }}"></use></svg>
+                    Verlengen
+                </a>
                 <hr class="sidebar-divider">
-                <a href="/history/" class="nav-btn {{ 'active' if active == 'history' }}">Historie</a>
-                <a href="/users/" class="nav-btn {{ 'active' if active == 'users' }}">Leden</a>
-                <a href="/genres/" class="nav-btn {{ 'active' if active == 'genres' }}">Genres</a>
+                <a href="/history/" class="nav-btn {{ 'active' if active == 'history' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/history.svg') }}"></use></svg>
+                    Historie
+                </a>
+                <a href="/users/" class="nav-btn {{ 'active' if active == 'users' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/users.svg') }}"></use></svg>
+                    Leden
+                </a>
+                <a href="/genres/" class="nav-btn {{ 'active' if active == 'genres' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/list.svg') }}"></use></svg>
+                    Genres
+                </a>
             {% endif %}
             {% if role in ('owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
-                <a href="/owner_settings/" class="nav-btn {{ 'active' if active == 'settings' }}">Instellingen</a>
+                <a href="/owner_settings/" class="nav-btn {{ 'active' if active == 'settings' }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/settings.svg') }}"></use></svg>
+                    Instellingen
+                </a>
             {% endif %}
             <div style="margin-top:auto">
                 <hr class="sidebar-divider">
-                <a href="/logout/" class="nav-btn">Uitloggen</a>
+                <a href="/logout/" class="nav-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24"><use href="{{ url_for('static', filename='images/icons/log-out.svg') }}"></use></svg>
+                    Uitloggen
+                </a>
             </div>
         </aside>
 
@@ -53,6 +89,7 @@
             {% block content %}{% endblock %}
         </main>
     </div>
+    <div class="toast-container" id="toastContainer"></div>
     {% block scripts %}{% endblock %}
     <script>
         (function() {
@@ -96,7 +133,7 @@
             });
 
             document.querySelectorAll('form').forEach(form => {
-                form.addEventListener('submit', (e) => {
+                form.addEventListener('submit', () => {
                     form.querySelectorAll('input[type="text"], input[type="password"]').forEach(input => {
                         input.value = sanitizeInput(input.value);
                     });
@@ -136,6 +173,19 @@
             } else {
                 location.reload();
             }
+        }
+    </script>
+    <script>
+        function showToast(message, type) {
+            type = type || 'info';
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = 'toast ' + type;
+            toast.innerHTML = '<span>' + message + '</span><button class="toast-close" onclick="this.parentElement.remove()">&times;</button>';
+            container.appendChild(toast);
+            setTimeout(function() {
+                if (toast.parentElement) toast.remove();
+            }, 4000);
         }
     </script>
 </body>

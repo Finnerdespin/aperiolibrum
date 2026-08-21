@@ -73,7 +73,7 @@
                     if (!response.ok) throw new Error(data.message || 'Annuleren mislukt');
                     location.reload();
                 } catch (error) {
-                    alert(error.message);
+                    showToast(error.message, 'error');
                 }
             });
         });
