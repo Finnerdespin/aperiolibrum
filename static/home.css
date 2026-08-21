@@ -335,6 +335,16 @@ body {
     font-size: 14px;
 }
 
+.footer .privacy-link {
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.footer .privacy-link:hover {
+    text-decoration: underline;
+}
+
 /* ── Responsive ── */
 @media (max-width: 700px) {
     .hero h1 { font-size: 36px; }

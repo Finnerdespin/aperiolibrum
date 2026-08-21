@@ -185,7 +185,7 @@
                     if (!response.ok) throw new Error(data.message || 'Verwijderen mislukt');
                     location.reload();
                 } catch (error) {
-                    alert(error.message);
+                    showToast(error.message, 'error');
                 }
             });
         });

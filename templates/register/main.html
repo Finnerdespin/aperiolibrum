@@ -44,16 +44,14 @@
                 </form>
 
                 <div id="step3" class="invisible">
-                    <p>Er wordt een verificatiecode aangemaakt. Dit is een eenmalige code voor je eerste login.</p>
+                    <p>Er wordt een verificatiecode naar je e-mail gesteld. Dit is een eenmalige code voor je eerste login.</p>
                     <button type="button" id="backToStep2From3">Terug</button>
                     <button id="requestCodeBtn" class="primary">Code aanvragen</button>
                     <p id="codeRequestStatus" class="status-message"></p>
                 </div>
 
                 <div id="step4" class="invisible">
-                    <p>Je verificatiecode is:</p>
-                    <div class="code-display" id="codeValue"></div>
-                    <p>Voer de code hieronder in.</p>
+                    <p>De verificatiecode is per e-mail verstuurd. Voer de code hieronder in.</p>
                     <form id="codeVerifyForm">
                         <input type="text" id="codeInput" maxlength="6" pattern="[0-9]{6}" placeholder="000000" autocomplete="one-time-code" required><br><br>
                         <input type="submit" value="Verifieer">
@@ -78,6 +76,20 @@
         </div>
 
     </body>
+    <div class="toast-container" id="toastContainer"></div>
+    <script>
+        function showToast(message, type) {
+            type = type || 'info';
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = 'toast ' + type;
+            toast.innerHTML = '<span>' + message + '</span><button class="toast-close" onclick="this.parentElement.remove()">&times;</button>';
+            container.appendChild(toast);
+            setTimeout(function() {
+                if (toast.parentElement) toast.remove();
+            }, 4000);
+        }
+    </script>
     <script>
         let loggedInLibrary = null;
         let selectedUser = null;
@@ -170,7 +182,7 @@
                     if (saved) document.getElementById('user_name_input').value = saved;
                     document.getElementById('user_name_input').focus();
                 } else {
-                    alert('Bibliotheek niet gevonden.');
+                    showToast('Bibliotheek niet gevonden.', 'error');
                 }
             } catch (error) {
                 console.error('Netwerkfout:', error);
@@ -284,7 +296,6 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    document.getElementById('codeValue').textContent = data.code;
                     hideAllSteps();
                     setVisible(document.getElementById('step4'), true);
                     document.getElementById('codeInput').value = '';

@@ -20,31 +20,6 @@ def home():
     return render_template("main.html")
 
 
-
-@non_api_routes.route("/zohoverify/verifyforzoho.html")
-def zohoverify():
-    return "62695073"
-
-
-@csrf.exempt
-@non_api_routes.route("/api/demo/books")
-def demo_books():
-    q = request.args.get("q", "").strip()
-    if not q:
-        return jsonify({"status": "success", "books": []})
-    try:
-        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        rows = sql_command(
-            'SELECT name, genre, state FROM public.demo_books WHERE name ILIKE %s ESCAPE \'\\\' ORDER BY name LIMIT 15',
-            ("%" + escaped + "%",),
-        )
-        books = [{"name": r[0], "genre": r[1], "state": r[2]} for r in rows]
-    except psycopg.Error as e:
-        logger.exception("Database error")
-        books = []
-    return jsonify({"status": "success", "books": books})
-
-
 @non_api_routes.route("/ping")
 def ping():
     return "pong"
@@ -73,7 +48,18 @@ def reset_password_route(token):
 def books_menu():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    return render_template("books/main.html", active="books", reserve_allowed=True)
+
+    library = session["library"]
+    book_code_system = "genre"
+    try:
+        rows = sql_command("SELECT book_code_system FROM all_dbs WHERE name_db = %s", (library,))
+        if rows and rows[0][0]:
+            book_code_system = rows[0][0]
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass
+
+    return render_template("books/main.html", active="books", reserve_allowed=True, book_code_system=book_code_system)
 
 
 @non_api_routes.route("/books/<book_uuid>/")
@@ -209,7 +195,7 @@ def users_menu():
     library = session["library"]
     try:
         mrows = sql_command(
-            sql.SQL("SELECT uuid, {0}, role, use_password, hashed_password, code, missed_reservations, first_name, middle_name, last_name FROM {1} ORDER BY last_name, first_name").format(
+            sql.SQL("SELECT uuid, {0}, role, use_password, hashed_password, code, missed_reservations, first_name, middle_name, last_name, email FROM {1} ORDER BY last_name, first_name").format(
                 full_name_sql(),
                 users_table(library),
             )
@@ -226,6 +212,7 @@ def users_menu():
                 "first_name": r[7],
                 "middle_name": r[8] or "",
                 "last_name": r[9],
+                "email": r[10] or "",
             }
             for r in mrows
         ]
@@ -651,6 +638,8 @@ def owner_settings_menu():
 
     library = session["library"]
     discord_webhook = ""
+    book_code_system = "genre"
+    book_code_custom_prefix = ""
     try:
         rows = sql_command("SELECT discord_webhook FROM all_dbs WHERE name_db = %s", (library,))
         if rows and rows[0][0]:
@@ -658,8 +647,16 @@ def owner_settings_menu():
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
+    try:
+        rows = sql_command("SELECT book_code_system, book_code_custom_prefix FROM all_dbs WHERE name_db = %s", (library,))
+        if rows and rows[0][0]:
+            book_code_system = rows[0][0]
+            book_code_custom_prefix = rows[0][1] or ""
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass
 
-    return render_template("settings/main.html", discord_webhook=discord_webhook, active="settings")
+    return render_template("settings/main.html", discord_webhook=discord_webhook, book_code_system=book_code_system, book_code_custom_prefix=book_code_custom_prefix, active="settings")
 
 @non_api_routes.route("/history/")
 def history_menu():
@@ -710,16 +707,40 @@ def export_books():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
+    all_cols = ["code", "name", "genre", "state"]
+    cols = request.args.getlist("columns") or all_cols
+    cols = [c for c in cols if c in all_cols]
+    if not cols:
+        cols = all_cols
+
+    genre_filter = request.args.get("genre", "").strip()
+    state_filter = request.args.get("state", "").strip()
+
+    conditions = []
+    params = []
+    if genre_filter:
+        conditions.append("genre = %s")
+        params.append(genre_filter)
+    if state_filter:
+        conditions.append("state = %s")
+        params.append(state_filter)
+
+    where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    col_select = ", ".join(cols)
+
     try:
         rows = sql_command(
-            sql.SQL("SELECT code, name, genre, state FROM {0} ORDER BY name").format(
-                books_table(library)
-            )
+            sql.SQL("SELECT {0} FROM {1}{2} ORDER BY name").format(
+                sql.SQL(col_select),
+                books_table(library),
+                sql.SQL(where),
+            ),
+            tuple(params) if params else None,
         )
     except psycopg.Error as e:
         logger.exception("Database error")
         rows = []
-    return csv_response("boeken.csv", ["code", "name", "genre", "state"], rows)
+    return csv_response("boeken.csv", cols, rows)
 
 
 @non_api_routes.route("/export/books.json")
@@ -730,16 +751,40 @@ def export_books_json():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
+    all_cols = ["code", "name", "genre", "state"]
+    cols = request.args.getlist("columns") or all_cols
+    cols = [c for c in cols if c in all_cols]
+    if not cols:
+        cols = all_cols
+
+    genre_filter = request.args.get("genre", "").strip()
+    state_filter = request.args.get("state", "").strip()
+
+    conditions = []
+    params = []
+    if genre_filter:
+        conditions.append("genre = %s")
+        params.append(genre_filter)
+    if state_filter:
+        conditions.append("state = %s")
+        params.append(state_filter)
+
+    where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    col_select = ", ".join(cols)
+
     try:
         rows = sql_command(
-            sql.SQL("SELECT code, name, genre, state FROM {0} ORDER BY name").format(
-                books_table(library)
-            )
+            sql.SQL("SELECT {0} FROM {1}{2} ORDER BY name").format(
+                sql.SQL(col_select),
+                books_table(library),
+                sql.SQL(where),
+            ),
+            tuple(params) if params else None,
         )
     except psycopg.Error as e:
         logger.exception("Database error")
         rows = []
-    data = [{"code": r[0], "name": r[1], "genre": r[2] or "", "state": r[3] or ""} for r in rows]
+    data = [dict(zip(cols, r)) for r in rows]
     return json_response("boeken.json", data)
 
 
@@ -751,16 +796,36 @@ def export_members():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
+    all_cols = ["code", "first_name", "middle_name", "last_name", "role", "email"]
+    cols = request.args.getlist("columns") or all_cols
+    cols = [c for c in cols if c in all_cols]
+    if not cols:
+        cols = all_cols
+
+    role_filter = request.args.get("role", "").strip()
+
+    conditions = []
+    params = []
+    if role_filter:
+        conditions.append("role = %s")
+        params.append(role_filter)
+
+    where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    col_select = ", ".join(cols)
+
     try:
         rows = sql_command(
-            sql.SQL("SELECT code, first_name, middle_name, last_name, role FROM {0} ORDER BY last_name, first_name").format(
+            sql.SQL("SELECT {0} FROM {1}{2} ORDER BY last_name, first_name").format(
+                sql.SQL(col_select),
                 users_table(library),
-            )
+                sql.SQL(where),
+            ),
+            tuple(params) if params else None,
         )
     except psycopg.Error as e:
         logger.exception("Database error")
         rows = []
-    return csv_response("leden.csv", ["code", "first_name", "middle_name", "last_name", "role"], rows)
+    return csv_response("leden.csv", cols, rows)
 
 
 @non_api_routes.route("/export/members.json")
@@ -771,16 +836,36 @@ def export_members_json():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
+    all_cols = ["code", "first_name", "middle_name", "last_name", "role", "email"]
+    cols = request.args.getlist("columns") or all_cols
+    cols = [c for c in cols if c in all_cols]
+    if not cols:
+        cols = all_cols
+
+    role_filter = request.args.get("role", "").strip()
+
+    conditions = []
+    params = []
+    if role_filter:
+        conditions.append("role = %s")
+        params.append(role_filter)
+
+    where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    col_select = ", ".join(cols)
+
     try:
         rows = sql_command(
-            sql.SQL("SELECT code, first_name, middle_name, last_name, role FROM {0} ORDER BY last_name, first_name").format(
+            sql.SQL("SELECT {0} FROM {1}{2} ORDER BY last_name, first_name").format(
+                sql.SQL(col_select),
                 users_table(library),
-            )
+                sql.SQL(where),
+            ),
+            tuple(params) if params else None,
         )
     except psycopg.Error as e:
         logger.exception("Database error")
         rows = []
-    data = [{"code": r[0], "first_name": r[1], "middle_name": r[2] or "", "last_name": r[3], "role": r[4]} for r in rows]
+    data = [dict(zip(cols, r)) for r in rows]
     return json_response("leden.json", data)
 
 
@@ -833,24 +918,66 @@ def export_loans():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
+    all_cols = ["book_name", "book_code", "user_name", "loaned_at", "due_date", "returned_at"]
+    cols = request.args.getlist("columns") or all_cols
+    cols = [c for c in cols if c in all_cols]
+    if not cols:
+        cols = all_cols
+
+    date_from = request.args.get("from", "").strip()
+    date_to = request.args.get("to", "").strip()
+
+    conditions = []
+    params = []
+    if date_from:
+        conditions.append("l.loaned_at::date >= %s")
+        params.append(date_from)
+    if date_to:
+        conditions.append("l.loaned_at::date <= %s")
+        params.append(date_to)
+
+    where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+
+    col_map = {
+        "book_name": "b.name",
+        "book_code": "b.code",
+        "user_name": full_name_sql(),
+        "loaned_at": "l.loaned_at",
+        "due_date": "l.due_date",
+        "returned_at": "l.returned_at",
+    }
+    col_select = ", ".join(col_map[c] for c in cols)
+
     try:
         rows = sql_command(
-            sql.SQL("""SELECT b.name, b.code, {0}, l.loaned_at, l.due_date, l.returned_at
+            sql.SQL("""SELECT {0}
                        FROM {1} l
                        JOIN {2} b ON b.uuid = l.book_uuid
                        JOIN {3} u ON u.uuid = l.user_uuid
+                       {4}
                        ORDER BY l.loaned_at DESC""").format(
-                full_name_sql(),
+                sql.SQL(col_select),
                 loans_table(library),
                 books_table(library),
                 users_table(library),
-            )
+                sql.SQL(where),
+            ),
+            tuple(params) if params else None,
         )
     except psycopg.Error as e:
         logger.exception("Database error")
         rows = []
+
+    display_cols = {
+        "book_name": "Boek",
+        "book_code": "Code",
+        "user_name": "Lener",
+        "loaned_at": "Uitgeleend op",
+        "due_date": "Inleverdatum",
+        "returned_at": "Teruggebracht op",
+    }
     return csv_response(
         "uitleningen.csv",
-        ["Boek", "Code", "Lener", "Uitgeleend op", "Inleverdatum", "Teruggebracht op"],
+        [display_cols[c] for c in cols],
         rows,
     )

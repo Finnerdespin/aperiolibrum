@@ -14,6 +14,8 @@ import random
 import hmac
 import secrets
 
+from mail import send_email
+
 import logging
 logger = logging.getLogger(__name__)
 
@@ -28,6 +30,31 @@ RESERVATION_MAX_MISSED = 5
 RESERVATION_MAX_ACTIVE = 5
 RESERVATION_HOLD_DAYS = 7
 
+WELCOME_MAIL_TEMPLATE_ID = "welcome-mail"
+WELCOME_MAIL_SENDER_EMAIL = "finn.rijnhout@aperiolibrum.com"
+WELCOME_MAIL_SENDER_NAME = "Finn Rijnhout"
+PASSWORD_FORGOTTEN_TEMPLATE_ID = "password-forgotten"
+PASSWORD_FORGOTTEN_SENDER_EMAIL = "password_reset@aperiolibrum.com"
+PASSWORD_FORGOTTEN_SENDER_NAME = "AperioLibrum | Wachtwoord vergeten"
+FIRST_LOGIN_CODE_TEMPLATE_ID = "first-login-code"
+FIRST_LOGIN_CODE_SENDER_EMAIL = "register@aperiolibrum.com"
+FIRST_LOGIN_CODE_SENDER_NAME = "AperioLibrum | Eerste login"
+SUPPORT_EMAIL = "mailto:contact@aperiolibrum.com"
+
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _is_valid_email(value):
+    return bool(value) and EMAIL_PATTERN.match(value) is not None
+
+
+def _base_url():
+    root_url = request.url_root.rstrip("/")
+    forwarded_proto = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip()
+    if forwarded_proto == "https" and root_url.startswith("http://"):
+        root_url = "https://" + root_url[len("http://"):]
+    return root_url
+
 
 @api_routes.route("/robots.txt")
 def robot_rules():
@@ -35,6 +62,24 @@ def robot_rules():
     return rules, 200, {"Content-Type": "text/plain"}
 
 
+
+@csrf.exempt
+@api_routes.route("/api/demo/books")
+def demo_books():
+    q = request.args.get("q", "").strip()
+    if not q:
+        return jsonify({"status": "success", "books": []})
+    try:
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        rows = sql_command(
+            'SELECT name, genre, state FROM public.demo_books WHERE name ILIKE %s ESCAPE \'\\\' ORDER BY name LIMIT 15',
+            ("%" + escaped + "%",),
+        )
+        books = [{"name": r[0], "genre": r[1], "state": r[2]} for r in rows]
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        books = []
+    return jsonify({"status": "success", "books": books})
 
 @csrf.exempt
 @api_routes.route("/api/libraries", methods=["GET"])
@@ -69,6 +114,31 @@ def save_discord_webhook():
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
     return jsonify({"status": "success", "message": "Settings saved"}), 200
+
+
+@api_routes.route("/api/settings/book-code-system", methods=["POST"])
+def save_book_code_system():
+    library = session.get("library")
+    if not library or not is_owner_level():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    code_system = (data.get("code_system") or "genre").strip()
+    custom_prefix = (data.get("custom_prefix") or "").strip() or None
+
+    if code_system not in ("genre", "initials", "custom_prefix", "custom"):
+        return jsonify({"status": "fail", "message": "Ongeldig codesysteem"}), 400
+
+    try:
+        sql_execute(
+            "UPDATE all_dbs SET book_code_system = %s, book_code_custom_prefix = %s WHERE name_db = %s",
+            (code_system, custom_prefix, library),
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Codesysteem opgeslagen"}), 200
 
 
 @csrf.exempt
@@ -313,7 +383,9 @@ def login_first_code():
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT first_login_done FROM {0} WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("SELECT first_login_done, {0}, email FROM {1} WHERE uuid = %s").format(
+                full_name_sql(), users_table(library)
+            ),
             (user_uuid,),
         )
     except psycopg.Error as e:
@@ -323,8 +395,13 @@ def login_first_code():
     if not rows:
         return jsonify({"status": "fail", "message": "Gebruiker niet gevonden"}), 404
 
-    if rows[0][0]:
+    first_login_done, full_name, recipient_email = rows[0]
+
+    if first_login_done:
         return jsonify({"status": "fail", "message": "Dit is niet de eerste keer"}), 403
+
+    if not recipient_email:
+        return jsonify({"status": "fail", "message": "Er is geen e-mailadres bekend voor dit account. Vraag de beheerder om dit toe te voegen."}), 400
 
     code = str(random.randint(10 ** (LOGIN_CODE_LENGTH - 1), 10**LOGIN_CODE_LENGTH - 1))
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=LOGIN_CODE_EXPIRY_MINUTES)
@@ -340,7 +417,22 @@ def login_first_code():
         logger.exception("Database error")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
-    return jsonify({"status": "success", "code": code}), 200
+    try:
+        send_email(
+            FIRST_LOGIN_CODE_TEMPLATE_ID,
+            FIRST_LOGIN_CODE_SENDER_NAME,
+            FIRST_LOGIN_CODE_SENDER_EMAIL,
+            recipient_email,
+            first_name=full_name,
+            verification_code=int(code),
+            library_name=str(library),
+            support_email=SUPPORT_EMAIL,
+        )
+    except Exception:
+        logger.exception("Kon first-login-code e-mail niet versturen")
+        return jsonify({"status": "fail", "message": "Kon de verificatiecode niet per e-mail versturen. Probeer het later opnieuw."}), 502
+
+    return jsonify({"status": "success"}), 200
 
 
 @csrf.exempt
@@ -441,6 +533,25 @@ def login_set_password():
         logger.exception("Database error")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT first_name, email FROM {0} WHERE uuid = %s").format(users_table(library)),
+            (user_uuid,),
+        )
+        if rows and rows[0][1]:
+            send_email(
+                WELCOME_MAIL_TEMPLATE_ID,
+                WELCOME_MAIL_SENDER_NAME,
+                WELCOME_MAIL_SENDER_EMAIL,
+                rows[0][1],
+                first_name=rows[0][0] or "",
+                library_name=library,
+                login_url=f"{_base_url()}/login/",
+                support_mail=SUPPORT_EMAIL,
+            )
+    except Exception:
+        logger.exception("Kon welcome-mail niet versturen")
+
     return jsonify({"status": "success", "message": "Wachtwoord ingesteld"}), 200
 
 
@@ -455,9 +566,12 @@ def create_member():
     middle_name = (data.get("middle_name") or "").strip() or None
     last_name = (data.get("last_name") or "").strip()
     new_role = (data.get("role") or "user").strip()
+    email = (data.get("email") or "").strip() or None
 
     if not first_name or not last_name:
         return jsonify({"status": "fail", "message": "Voor- en achternaam zijn verplicht"}), 400
+    if email and not _is_valid_email(email):
+        return jsonify({"status": "fail", "message": "Ongeldig e-mailadres"}), 400
     if new_role not in ("user", "admin", "co-owner", "owner"):
         return jsonify({"status": "fail", "message": "Ongeldige rol"}), 400
     if new_role != "user" and not is_owner_level():
@@ -468,10 +582,10 @@ def create_member():
 
     try:
         sql_execute(
-            sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code) VALUES (%s, %s, %s, %s, FALSE, 'NULL', %s)").format(
+            sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email) VALUES (%s, %s, %s, %s, FALSE, 'NULL', %s, %s)").format(
                 users_table(library)
             ),
-            (first_name, middle_name, last_name, new_role, code),
+            (first_name, middle_name, last_name, new_role, code, email),
         )
     except psycopg.Error as e:
         logger.exception("Database error")
@@ -548,9 +662,12 @@ def update_member_info(user_uuid):
     middle_name = (data.get("middle_name") or "").strip() or None
     last_name = (data.get("last_name") or "").strip()
     code = normalize_code(data.get("code"))
+    email = (data.get("email") or "").strip() or None
 
     if not first_name or not last_name:
         return jsonify({"status": "fail", "message": "Voor- en achternaam zijn verplicht"}), 400
+    if email and not _is_valid_email(email):
+        return jsonify({"status": "fail", "message": "Ongeldig e-mailadres"}), 400
 
     try:
         rows = sql_command(
@@ -562,10 +679,10 @@ def update_member_info(user_uuid):
         if not code:
             code = rows[0][0]
         sql_execute(
-            sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, code = %s WHERE uuid = %s").format(
+            sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, code = %s, email = %s WHERE uuid = %s").format(
                 users_table(library)
             ),
-            (first_name, middle_name, last_name, code, user_uuid),
+            (first_name, middle_name, last_name, code, email, user_uuid),
         )
     except psycopg.Error as e:
         logger.exception("Database error")
@@ -576,7 +693,7 @@ def update_member_info(user_uuid):
 
 @api_routes.route("/api/members/<user_uuid>/role", methods=["POST"])
 def update_member_role(user_uuid):
-    """Wijzigt de rol van een lid. Alleen voor owner of co-owner."""
+    """Wijzigt de rol van een lid."""
     library = session.get("library")
     if not library or not is_owner_level():
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
@@ -683,7 +800,7 @@ def reserve_book(book_uuid):
         )
         missed = strike_rows[0][0] if strike_rows and strike_rows[0][0] else 0
         if missed >= RESERVATION_MAX_MISSED:
-            return jsonify({"status": "fail", "message": "Je kunt niet meer reserveren door 5 gemiste reserveringen. Vraag de beheerder om dit te resetten."}), 403
+            return jsonify({"status": "fail", "message": f"Je kunt niet meer reserveren: je hebt {missed} van de maximaal {RESERVATION_MAX_MISSED} gemiste reserveringen bereikt. Vraag de beheerder om dit te resetten."}), 403
 
         count_rows = sql_command(
             sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active'").format(
@@ -1048,9 +1165,9 @@ def forgot_password():
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, {0} FROM {1} WHERE {0} = %s LIMIT 1").format(
-                full_name_sql(),
+            sql.SQL("SELECT uuid, first_name, email FROM {0} WHERE {1} = %s LIMIT 1").format(
                 users_table(library),
+                full_name_sql(),
             ),
             (name,),
         )
@@ -1058,10 +1175,12 @@ def forgot_password():
         logger.exception("Database error")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
-    if not rows:
-        return jsonify({"status": "success", "message": "Als deze gebruiker bestaat, is er een herstellink aangemaakt."}), 200
+    generic_message = "Als deze gebruiker bestaat en er een e-mailadres bekend is, is er een herstellink naar je e-mailadres verstuurd."
 
-    user_uuid = rows[0][0]
+    if not rows:
+        return jsonify({"status": "success", "message": generic_message}), 200
+
+    user_uuid, first_name, recipient_email = rows[0]
     token = secrets.token_urlsafe(32)
     expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
 
@@ -1074,14 +1193,27 @@ def forgot_password():
         logger.exception("Database error")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
-    reset_url = f"/reset-password/{token}"
+    if not recipient_email:
+        logger.warning("Wachtwoordherstel aangevraagd voor gebruiker zonder e-mailadres (bibliotheek: %s)", library)
+        return jsonify({"status": "success", "message": generic_message}), 200
 
-    return jsonify({
-        "status": "success",
-        "message": "Herstellink aangemaakt.",
-        "reset_url": reset_url,
-        "token": token,
-    }), 200
+    reset_url = f"{_base_url()}/reset-password/{token}"
+
+    try:
+        send_email(
+            PASSWORD_FORGOTTEN_TEMPLATE_ID,
+            PASSWORD_FORGOTTEN_SENDER_NAME,
+            PASSWORD_FORGOTTEN_SENDER_EMAIL,
+            recipient_email,
+            first_name=first_name,
+            link=reset_url,
+            support_email=SUPPORT_EMAIL,
+        )
+    except Exception:
+        logger.exception("Kon password-forgotten e-mail niet versturen")
+        return jsonify({"status": "fail", "message": "Kon de herstellink niet per e-mail versturen. Probeer het later opnieuw."}), 502
+
+    return jsonify({"status": "success", "message": generic_message}), 200
 
 
 @csrf.exempt
@@ -1146,14 +1278,35 @@ def create_book():
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
     genre = (data.get("genre") or "").strip() or None
+    code_override = (data.get("code") or "").strip() or None
     if not name:
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
 
     code = None
-    if genre:
-        prefix = genre_code_prefix(library, genre)
+    code_system = "genre"
+    custom_prefix = None
+    try:
+        rows = sql_command("SELECT book_code_system, book_code_custom_prefix FROM all_dbs WHERE name_db = %s", (library,))
+        if rows and rows[0][0]:
+            code_system = rows[0][0]
+            custom_prefix = rows[0][1]
+    except psycopg.Error:
+        pass
+
+    if code_system == "custom":
+        code = code_override
+    elif code_system == "custom_prefix" and custom_prefix:
+        prefix = normalize_code(custom_prefix)
         if prefix:
             code = f"{prefix}{next_code(books_table(library), prefix)}"
+    elif genre:
+        if code_system == "initials":
+            prefix = initials_code(name.split()[0] if name else "", name.split()[-1] if name and len(name.split()) > 1 else name.split()[0] if name else "")
+            code = f"{prefix}{next_code(books_table(library), prefix)}"
+        else:
+            prefix = genre_code_prefix(library, genre)
+            if prefix:
+                code = f"{prefix}{next_code(books_table(library), prefix)}"
 
     try:
         sql_transaction(
@@ -1191,6 +1344,16 @@ def edit_book(book_uuid):
             return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
         old_genre = rows[0][0]
 
+        code_system = "genre"
+        custom_prefix = None
+        try:
+            rs = sql_command("SELECT book_code_system, book_code_custom_prefix FROM all_dbs WHERE name_db = %s", (library,))
+            if rs and rs[0][0]:
+                code_system = rs[0][0]
+                custom_prefix = rs[0][1]
+        except psycopg.Error:
+            pass
+
         queries = []
         if old_genre != new_genre:
             if old_genre:
@@ -1199,10 +1362,21 @@ def edit_book(book_uuid):
                 queries.append((sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(genres_table(library)), (new_genre,)))
 
             code = code_override
-            if not code and new_genre:
-                prefix = genre_code_prefix(library, new_genre)
-                if prefix:
-                    code = f"{prefix}{next_code(books_table(library), prefix)}"
+            if not code:
+                if code_system == "custom":
+                    code = None
+                elif code_system == "custom_prefix" and custom_prefix:
+                    prefix = normalize_code(custom_prefix)
+                    if prefix:
+                        code = f"{prefix}{next_code(books_table(library), prefix)}"
+                elif new_genre:
+                    if code_system == "initials":
+                        prefix = initials_code(new_name.split()[0] if new_name else "", new_name.split()[-1] if new_name and len(new_name.split()) > 1 else new_name.split()[0] if new_name else "")
+                        code = f"{prefix}{next_code(books_table(library), prefix)}"
+                    else:
+                        prefix = genre_code_prefix(library, new_genre)
+                        if prefix:
+                            code = f"{prefix}{next_code(books_table(library), prefix)}"
 
             queries.append(
                 (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s WHERE uuid = %s").format(books_table(library)), (new_name, new_genre, code, book_uuid))
@@ -1358,8 +1532,13 @@ def import_users():
             middle_name = (item.get("middle_name") or "").strip() or None
             last_name = (item.get("last_name") or "").strip()
             role = (item.get("role") or "user").strip()
+            email = (item.get("email") or "").strip() or None
 
             if not first_name or not last_name:
+                continue
+
+            if email and not _is_valid_email(email):
+                conflicts.append(f"{first_name} {last_name}")
                 continue
 
             full = f"{first_name} {middle_name or ''} {last_name}".strip().lower()
@@ -1370,8 +1549,8 @@ def import_users():
                 if mode == "replace":
                     user_uuid = existing_map[full]
                     sql_execute(
-                        sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, role = %s WHERE uuid = %s").format(users_table(library)),
-                        (first_name, middle_name, last_name, role, user_uuid),
+                        sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, role = %s, email = COALESCE(%s, email) WHERE uuid = %s").format(users_table(library)),
+                        (first_name, middle_name, last_name, role, email, user_uuid),
                     )
                     updated += 1
                 else:
@@ -1382,8 +1561,8 @@ def import_users():
             code = f"{prefix}{next_code(users_table(library), prefix)}"
 
             sql_execute(
-                sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code) VALUES (%s, %s, %s, %s, FALSE, 'NULL', %s)").format(users_table(library)),
-                (first_name, middle_name, last_name, role, code),
+                sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email) VALUES (%s, %s, %s, %s, FALSE, 'NULL', %s, %s)").format(users_table(library)),
+                (first_name, middle_name, last_name, role, code, email),
             )
             added += 1
             existing_map[full] = None

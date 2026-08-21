@@ -7,3 +7,5 @@ bcrypt
 psycopg
 psycopg_pool
 werkzeug
+fpdf2
+resend

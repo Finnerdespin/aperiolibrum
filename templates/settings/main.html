@@ -18,6 +18,26 @@
     <p id="webhookStatus" class="status-message"></p>
 
     <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
+
+    <h3>Boek-codesysteem</h3>
+    <p style="font-size: 14px; color: #666;">Kies hoe boekcodes automatisch worden gegenereerd.</p>
+
+    <div class="filter-bar" style="margin-top: 8px;">
+        <select id="bookCodeSystem" style="max-width: 300px;">
+            <option value="genre" {{ 'selected' if book_code_system == 'genre' }}>Genre + nummer (bijv. FVR1)</option>
+            <option value="initials" {{ 'selected' if book_code_system == 'initials' }}>Initialen + nummer (bijv. FR1)</option>
+            <option value="custom_prefix" {{ 'selected' if book_code_system == 'custom_prefix' }}>Aangepaste prefix + nummer</option>
+            <option value="custom" {{ 'selected' if book_code_system == 'custom' }}>Handmatig (geen automatische code)</option>
+        </select>
+        <button id="saveCodeSystem" class="primary">Opslaan</button>
+    </div>
+    <div id="customPrefixWrap" class="filter-bar" style="margin-top: 8px; {{ '' if book_code_system == 'custom_prefix' else 'display:none' }}">
+        <label for="customPrefix" style="font-weight:600; font-size:14px;">Prefix:</label>
+        <input type="text" id="customPrefix" placeholder="bijv. ISBN, FVR" value="{{ book_code_custom_prefix or '' }}" style="max-width: 200px;">
+    </div>
+    <p id="codeSystemStatus" class="status-message"></p>
+
+    <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
     {% endif %}
 
     <h3>Gegevens importeren</h3>
@@ -165,6 +185,33 @@
                 statusEl.className = 'status-message error';
                 statusEl.textContent = error.message;
             }
+        });
+
+        document.getElementById('saveCodeSystem').addEventListener('click', async () => {
+            const statusEl = document.getElementById('codeSystemStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
+            const codeSystem = document.getElementById('bookCodeSystem').value;
+            const customPrefix = document.getElementById('customPrefix').value.trim();
+            try {
+                const response = await fetch('/api/settings/book-code-system', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({code_system: codeSystem, custom_prefix: customPrefix})
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+                statusEl.className = 'status-message ok';
+                statusEl.textContent = 'Opgeslagen!';
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = error.message;
+            }
+        });
+
+        document.getElementById('bookCodeSystem').addEventListener('change', () => {
+            const wrap = document.getElementById('customPrefixWrap');
+            wrap.style.display = document.getElementById('bookCodeSystem').value === 'custom_prefix' ? 'flex' : 'none';
         });
         {% endif %}
 
