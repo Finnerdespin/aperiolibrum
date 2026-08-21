@@ -1,12 +1,12 @@
 /* ── AperioLibrum – Internal Styles ── */
 :root {
-    --bg-side: #084066;
-    --bg-side-hover: #0d5a8a;
+    --bg-side: #c0ddcf;
+    --bg-side-hover: #c0ddcf;
     --bg-main: #f5f5f5;
     --text-main: #222;
-    --line: #e2e6ea;
-    --primary: #084066;
-    --primary-light: #0d5a8a;
+    --line: rgba(0, 0, 0, 0.1);
+    --primary: #c0ddcf;
+    --primary-light: #c0ddcf;
     --success: #2ecc71;
     --hover-row: #f0f4ff;
 }
@@ -32,7 +32,7 @@ body {
 
 /* ── Sidebar ── */
 .sidebar {
-    background: linear-gradient(180deg, #084066 0%, #063050 100%);
+    background: linear-gradient(180deg, #c0ddcf 0%, #acc6ba 100%);
     color: #fff;
     padding: 24px 14px;
     height: 100vh;
@@ -48,12 +48,26 @@ body {
     display: none;
 }
 
-.sidebar h1 {
+.sidebar .brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
     margin: 0 0 24px;
+}
+
+.brand-logo {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+}
+
+.sidebar h1 {
+    margin: 0;
     text-align: center;
     font-size: 22px;
     font-weight: 700;
-    color: #fff;
+    color: #222;
     letter-spacing: -0.5px;
 }
 
@@ -69,7 +83,7 @@ body {
     padding: 11px 14px;
     border-radius: 10px;
     cursor: pointer;
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--text-main);
     background: transparent;
     text-align: left;
     font-size: 15px;
@@ -83,19 +97,19 @@ body {
 
 .nav-btn:hover {
     background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    color: rgba(0, 0, 0, 0.6);
     transform: translateX(3px);
 }
 
 .nav-btn.active {
-    background: rgba(255, 255, 255, 0.18);
+    background: var(--text-main);
     color: #fff;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .sidebar-divider {
     border: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    border-top: 1px solid rgba(0, 0, 0, 0.35);
     margin: 10px 0;
 }
 
@@ -188,7 +202,7 @@ body {
 .content-header h2 {
     margin: 0;
     font-size: 22px;
-    color: var(--primary);
+    color: var(--text-main);
 }
 
 /* ── Refresh button ── */
@@ -252,7 +266,7 @@ th {
     font-size: 13px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: var(--primary);
+    color: var(--text-main);
 }
 
 tbody tr {
@@ -1255,9 +1269,21 @@ button#backToUsersFromCodeBtn:hover {
         overflow-y: visible;
     }
 
-    .sidebar h1 {
+    .sidebar .brand {
         width: 100%;
+        flex-direction: row;
+        justify-content: center;
+        gap: 8px;
         margin: 0 0 8px;
+    }
+
+    .brand-logo {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+    }
+
+    .sidebar h1 {
         font-size: 18px;
     }
 

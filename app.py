@@ -3,12 +3,15 @@ dotenv.load_dotenv()
 
 
 # IMPORTS
+import os
+
 from flask import Flask, jsonify
 from werkzeug.exceptions import HTTPException
 from discord import *
 from utils import *
 from non_api_routes import non_api_routes, csrf
 from api_routes import api_routes, limiter
+from loan_notifications import start_scheduler
 
 
 # Variablen
@@ -69,6 +72,10 @@ def notify_discord_on_error(response):
         except Exception:
             app.logger.exception("Failed to notify discord on error")
     return response
+
+
+if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+    start_scheduler()
 
 
 if __name__ == "__main__":
