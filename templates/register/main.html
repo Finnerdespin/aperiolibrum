@@ -18,7 +18,7 @@
         <div class="hero-container">
             <main class="hero-card">
                 <h2>Registreren</h2>
-                <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Heb je al een account met een wachtwoord? <a href="/login/" style="color: var(--primary); font-weight: 600;">Inloggen</a></p>
+                <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Maak je account aan. Je ontvangt een eenmalige code per e-mail en stelt daarna je wachtwoord in. Heb je al een account? <a href="/login/" style="color: var(--primary); font-weight: 600;">Inloggen</a></p>
 
                 <form id="step1" class="visible">
                     <label for="name_db">Bibliotheek- of schoolnaam:</label><br>
@@ -31,27 +31,23 @@
                 </form>
 
                 <form id="step2" class="invisible">
-                    <label for="user_name_input">Jouw naam:</label><br>
-                    <input type="text" id="user_name_input" placeholder="Typ je volledige naam..." required><br>
-                    <div id="nameSuggestions" class="invisible">
-                        <p class="suggestion-label">Bedoel je:</p>
-                        <div id="suggestionList"></div>
-                    </div>
-                    <p id="userFormStatus" class="status-message"></p>
-                    <br>
+                    <label for="first_name_input">Voornaam:</label><br>
+                    <input type="text" id="first_name_input" name="first_name" maxlength="60" autocomplete="given-name" required><br><br>
+                    <label for="last_name_input">Achternaam:</label><br>
+                    <input type="text" id="last_name_input" name="last_name" maxlength="60" autocomplete="family-name" required><br><br>
+                    <label for="email_input">E-mailadres:</label><br>
+                    <input type="email" id="email_input" name="email" autocomplete="email" required>
+                    <p id="identityStatus" class="status-message"></p>
+                    <label class="accept-row">
+                        <input type="checkbox" id="privacyAccept" required>
+                        <span>Ik accepteer het <a href="/static/documents/privacybeleid.pdf" target="_blank" rel="noopener">privacybeleid</a>.</span>
+                    </label>
                     <button type="button" id="backToStep1">Terug</button>
-                    <input type="submit" value="Volgende">
+                    <input type="submit" value="Code ontvangen">
                 </form>
 
                 <div id="step3" class="invisible">
-                    <p>Er wordt een verificatiecode naar je e-mail gesteld. Dit is een eenmalige code voor je eerste login.</p>
-                    <button type="button" id="backToStep2From3">Terug</button>
-                    <button id="requestCodeBtn" class="primary">Code aanvragen</button>
-                    <p id="codeRequestStatus" class="status-message"></p>
-                </div>
-
-                <div id="step4" class="invisible">
-                    <p>De verificatiecode is per e-mail verstuurd. Voer de code hieronder in.</p>
+                    <p>De verificatiecode is verstuurd naar <strong id="sentToEmail"></strong>. Voer de code hieronder in.</p>
                     <form id="codeVerifyForm">
                         <input type="text" id="codeInput" maxlength="6" pattern="[0-9]{6}" placeholder="000000" autocomplete="one-time-code" required><br><br>
                         <input type="submit" value="Verifieer">
@@ -59,7 +55,7 @@
                     <p id="codeVerifyStatus" class="status-message"></p>
                 </div>
 
-                <form id="step5" class="invisible">
+                <form id="step4" class="invisible">
                     <p>Stel een wachtwoord in voor de volgende keer.</p>
                     <label for="newPassword">Nieuw wachtwoord:</label><br>
                     <input type="password" id="newPassword" minlength="8" required>
@@ -92,10 +88,8 @@
     </script>
     <script>
         let loggedInLibrary = null;
-        let selectedUser = null;
         let selectedUserUuid = null;
-        let selectedUserRole = null;
-        let allLibraries = [];
+        const LIBRARY_SESSION_KEY = 'aperioLibroLibrarySession';
 
         function setVisible(element, visible) {
             element.classList.remove(visible ? 'invisible' : 'visible');
@@ -103,19 +97,30 @@
         }
 
         function hideAllSteps() {
-            ['step1', 'step2', 'step3', 'step4', 'step5'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) setVisible(el, false);
+            ['step1', 'step2', 'step3', 'step4'].forEach(id => {
+                setVisible(document.getElementById(id), false);
             });
-            document.getElementById('nameSuggestions').classList.add('invisible');
-            document.getElementById('userFormStatus').textContent = '';
+        }
+
+        function setStatus(id, message, isError) {
+            const el = document.getElementById(id);
+            el.className = isError ? 'status-message error' : 'status-message';
+            el.textContent = message || '';
+        }
+
+        function redirectForRole(role) {
+            if (role && role !== 'user') {
+                window.location.href = "/home/";
+            } else {
+                window.location.href = "/books/";
+            }
         }
 
         async function loadLibraries() {
             try {
                 const response = await fetch('/api/libraries');
                 const data = await response.json();
-                if (data.status === 'success') allLibraries = data.libraries;
+                if (data.status === 'success') window.allLibraries = data.libraries;
             } catch (e) {}
         }
 
@@ -133,7 +138,7 @@
                     return;
                 }
                 debounceTimer = setTimeout(() => {
-                    const matches = allLibraries.filter(l => l.toLowerCase().includes(q));
+                    const matches = (window.allLibraries || []).filter(l => l.toLowerCase().includes(q));
                     if (matches.length === 0) {
                         results.innerHTML = '<div class="book-result empty">Geen bibliotheek gevonden...</div>';
                     } else {
@@ -162,11 +167,9 @@
         loadLibraries();
         setupLibrarySearch();
 
-        // Step 1: pick library
+        // ── Stap 1: bibliotheek kiezen ──
         document.getElementById('step1').addEventListener('submit', async (event) => {
             event.preventDefault();
-            const name_db = document.getElementById('name_db').value.trim();
-            if (!name_db) return;
 
             try {
                 const response = await fetch('/api/form-handlers/login/1', {
@@ -175,12 +178,11 @@
                 });
                 if (response.ok) {
                     const data = await response.json();
-                    loggedInLibrary = data.library || name_db;
+                    loggedInLibrary = data.library || document.getElementById('name_db').value;
+                    localStorage.setItem(LIBRARY_SESSION_KEY, data.token);
                     hideAllSteps();
                     setVisible(document.getElementById('step2'), true);
-                    const saved = localStorage.getItem('aperioLibrumUserName');
-                    if (saved) document.getElementById('user_name_input').value = saved;
-                    document.getElementById('user_name_input').focus();
+                    document.getElementById('first_name_input').focus();
                 } else {
                     showToast('Bibliotheek niet gevonden.', 'error');
                 }
@@ -189,136 +191,60 @@
             }
         });
 
+        // ── Stap 2: naam + e-mail → account aanmaken en code versturen ──
+        document.getElementById('step2').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            setStatus('identityStatus', '', false);
+
+            const first_name = document.getElementById('first_name_input').value.trim();
+            const last_name = document.getElementById('last_name_input').value.trim();
+            const email = document.getElementById('email_input').value.trim();
+            const token = localStorage.getItem(LIBRARY_SESSION_KEY) || '';
+
+            try {
+                const response = await fetch('/api/register/start', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        library: loggedInLibrary,
+                        token: token,
+                        first_name: first_name,
+                        last_name: last_name,
+                        email: email
+                    })
+                });
+                const data = await response.json();
+
+                if (response.ok && data.status === 'code_sent') {
+                    selectedUserUuid = data.user_uuid;
+                    hideAllSteps();
+                    document.getElementById('sentToEmail').textContent = email;
+                    setVisible(document.getElementById('step3'), true);
+                    document.getElementById('codeInput').value = '';
+                    document.getElementById('codeInput').focus();
+                } else {
+                    setStatus('identityStatus', data.message || 'Registreren mislukt.', true);
+                }
+            } catch (error) {
+                setStatus('identityStatus', 'Netwerkfout.', true);
+            }
+        });
+
         document.getElementById('backToStep1').addEventListener('click', () => {
             loggedInLibrary = null;
+            localStorage.removeItem(LIBRARY_SESSION_KEY);
             hideAllSteps();
             setVisible(document.getElementById('step1'), true);
             document.getElementById('name_db').focus();
         });
 
-        // Step 2: pick user
-        document.getElementById('step2').addEventListener('submit', async (event) => {
-            event.preventDefault();
-            const name = document.getElementById('user_name_input').value.trim();
-            if (!name) return;
-
-            const statusEl = document.getElementById('userFormStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = '';
-
-            try {
-                const response = await fetch('/api/form-handlers/login/find-user', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({library: loggedInLibrary, name: name})
-                });
-                const data = await response.json();
-
-                if (data.status === 'exact') {
-                    selectedUser = data.name;
-                    localStorage.setItem('aperioLibrumUserName', data.name);
-
-                    const loginResp = await fetch('/api/form-handlers/login/2', {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({library: loggedInLibrary, name: data.name, password: ''})
-                    });
-                    const loginData = await loginResp.json();
-
-                    if (loginData.status === 'need_code') {
-                        selectedUserUuid = loginData.user_uuid;
-                        selectedUserRole = loginData.role || null;
-                        hideAllSteps();
-                        setVisible(document.getElementById('step3'), true);
-                    } else if (loginData.status === 'need_password') {
-                        statusEl.className = 'status-message error';
-                        statusEl.textContent = 'Je hebt al een wachtwoord. Ga naar de inlogpagina.';
-                    } else if (loginData.status === 'success') {
-                        statusEl.className = 'status-message error';
-                        statusEl.textContent = 'Je bent al ingelogd. Ga naar de inlogpagina.';
-                    } else {
-                        statusEl.className = 'status-message error';
-                        statusEl.textContent = loginData.message || 'Kon niet verdergaan.';
-                    }
-                } else if (data.status === 'similar') {
-                    const list = document.getElementById('suggestionList');
-                    list.innerHTML = '';
-                    data.suggestions.forEach(s => {
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = 'suggestion-btn';
-                        btn.textContent = s;
-                        btn.addEventListener('click', () => {
-                            document.getElementById('user_name_input').value = s;
-                            document.getElementById('nameSuggestions').classList.add('invisible');
-                            selectedUser = s;
-                            localStorage.setItem('aperioLibrumUserName', s);
-                            document.getElementById('step2').dispatchEvent(new Event('submit'));
-                        });
-                        list.appendChild(btn);
-                    });
-                    document.getElementById('nameSuggestions').classList.remove('invisible');
-                } else {
-                    statusEl.className = 'status-message error';
-                    statusEl.textContent = 'Gebruiker niet gevonden. Vraag aan je bib-beheerder om een account voor je te maken.';
-                }
-            } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Netwerkfout.';
-            }
-        });
-
-        document.getElementById('user_name_input').addEventListener('input', () => {
-            document.getElementById('nameSuggestions').classList.add('invisible');
-            document.getElementById('userFormStatus').textContent = '';
-        });
-
-        // Step 3: request code
-        document.getElementById('backToStep2From3').addEventListener('click', () => {
-            selectedUser = null;
-            selectedUserUuid = null;
-            hideAllSteps();
-            setVisible(document.getElementById('step2'), true);
-            document.getElementById('user_name_input').focus();
-        });
-
-        document.getElementById('requestCodeBtn').addEventListener('click', async () => {
-            const statusEl = document.getElementById('codeRequestStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = 'Code aanvragen...';
-
-            try {
-                const response = await fetch('/api/login/first-code', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({library: loggedInLibrary, user_uuid: selectedUserUuid})
-                });
-                const data = await response.json();
-
-                if (response.ok) {
-                    hideAllSteps();
-                    setVisible(document.getElementById('step4'), true);
-                    document.getElementById('codeInput').value = '';
-                    document.getElementById('codeInput').focus();
-                } else {
-                    statusEl.className = 'status-message error';
-                    statusEl.textContent = data.message || 'Code aanvragen mislukt.';
-                }
-            } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Netwerkfout.';
-            }
-        });
-
-        // Step 4: verify code
+        // ── Stap 3: code verifiëren ──
         document.getElementById('codeVerifyForm').addEventListener('submit', async (event) => {
             event.preventDefault();
-            const statusEl = document.getElementById('codeVerifyStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = '';
+            setStatus('codeVerifyStatus', '', false);
 
             const code = document.getElementById('codeInput').value.trim();
-            if (!code) return;
+            if (!code || !selectedUserUuid) return;
 
             try {
                 const response = await fetch('/api/login/check-code', {
@@ -329,40 +255,37 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    selectedUserRole = data.role || null;
-                    hideAllSteps();
-                    setVisible(document.getElementById('step5'), true);
-                    document.getElementById('newPassword').value = '';
-                    document.getElementById('newPasswordConfirm').value = '';
-                    document.getElementById('newPassword').focus();
+                    if (data.has_password) {
+                        redirectForRole(data.role);
+                    } else {
+                        hideAllSteps();
+                        setVisible(document.getElementById('step4'), true);
+                        document.getElementById('newPassword').value = '';
+                        document.getElementById('newPasswordConfirm').value = '';
+                        document.getElementById('newPassword').focus();
+                    }
                 } else {
-                    statusEl.className = 'status-message error';
-                    statusEl.textContent = data.message || 'Ongeldige code.';
+                    setStatus('codeVerifyStatus', data.message || 'Ongeldige code.', true);
                 }
             } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Netwerkfout.';
+                setStatus('codeVerifyStatus', 'Netwerkfout.', true);
             }
         });
 
-        // Step 5: set password
-        document.getElementById('step5').addEventListener('submit', async (event) => {
+        // ── Stap 4: wachtwoord instellen ──
+        document.getElementById('step4').addEventListener('submit', async (event) => {
             event.preventDefault();
-            const statusEl = document.getElementById('setPasswordStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = '';
+            setStatus('setPasswordStatus', '', false);
 
             const password = document.getElementById('newPassword').value;
             const confirm = document.getElementById('newPasswordConfirm').value;
 
             if (password !== confirm) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Wachtwoorden komen niet overeen.';
+                setStatus('setPasswordStatus', 'Wachtwoorden komen niet overeen.', true);
                 return;
             }
             if (password.length < 8) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Wachtwoord moet minimaal 8 tekens bevatten.';
+                setStatus('setPasswordStatus', 'Wachtwoord moet minimaal 8 tekens bevatten.', true);
                 return;
             }
 
@@ -375,18 +298,12 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    if (selectedUserRole && selectedUserRole !== 'user') {
-                        window.location.href = "/home/";
-                    } else {
-                        window.location.href = "/books/";
-                    }
+                    redirectForRole(data.role || null);
                 } else {
-                    statusEl.className = 'status-message error';
-                    statusEl.textContent = data.message || 'Wachtwoord instellen mislukt.';
+                    setStatus('setPasswordStatus', data.message || 'Wachtwoord instellen mislukt.', true);
                 }
             } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Netwerkfout.';
+                setStatus('setPasswordStatus', 'Netwerkfout.', true);
             }
         });
     </script>

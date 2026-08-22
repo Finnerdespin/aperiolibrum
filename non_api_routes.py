@@ -640,6 +640,7 @@ def owner_settings_menu():
     discord_webhook = ""
     book_code_system = "genre"
     book_code_custom_prefix = ""
+    email_suffix = ""
     try:
         rows = sql_command("SELECT discord_webhook FROM all_dbs WHERE name_db = %s", (library,))
         if rows and rows[0][0]:
@@ -648,15 +649,16 @@ def owner_settings_menu():
         logger.exception("Database error")
         pass
     try:
-        rows = sql_command("SELECT book_code_system, book_code_custom_prefix FROM all_dbs WHERE name_db = %s", (library,))
+        rows = sql_command("SELECT book_code_system, book_code_custom_prefix, email_suffix FROM all_dbs WHERE name_db = %s", (library,))
         if rows and rows[0][0]:
             book_code_system = rows[0][0]
             book_code_custom_prefix = rows[0][1] or ""
+            email_suffix = (rows[0][2] or "").lstrip("@")
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
 
-    return render_template("settings/main.html", discord_webhook=discord_webhook, book_code_system=book_code_system, book_code_custom_prefix=book_code_custom_prefix, active="settings")
+    return render_template("settings/main.html", discord_webhook=discord_webhook, book_code_system=book_code_system, book_code_custom_prefix=book_code_custom_prefix, email_suffix=email_suffix, active="settings")
 
 @non_api_routes.route("/history/")
 def history_menu():
