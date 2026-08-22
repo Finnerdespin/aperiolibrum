@@ -18,7 +18,7 @@
         <div class="hero-container">
             <main class="hero-card">
                 <h2>Welkom bij AperioLibrum</h2>
-                <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Nog geen account? Vraag je beheerder om een account aan te maken. Bij je eerste login stel je zelf een wachtwoord in.</p>
+                <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Log in met je e-mailadres en wachtwoord.</p>
 
                 <form id="loginForm1" class="visible">
                     <label for="name_db">Bibliotheek- of schoolnaam:</label><br>
@@ -27,59 +27,26 @@
                         <div id="libraryResults" class="book-results"></div>
                     </div>
                     <br>
-                    <input type="submit" value="Inloggen">
-                    <p style="margin-top: 12px; font-size: 14px; color: #666;">Nog geen wachtwoord? <a href="/register/" style="color: var(--primary); font-weight: 600;">Registreren</a></p>
+                    <input type="submit" value="Volgende">
                 </form>
 
-                <form id="userForm" class="invisible">
-                    <label for="user_name_input">Jouw naam:</label><br>
-                    <input type="text" id="user_name_input" placeholder="Typ je volledige naam..." required><br>
-                    <div id="nameSuggestions" class="invisible">
-                        <p class="suggestion-label">Bedoel je:</p>
-                        <div id="suggestionList"></div>
-                    </div>
-                    <p id="userFormStatus" class="status-message"></p>
-                    <br>
-                    <button type="button" id="backToLibraryBtn">Terug</button>
-                    <input type="submit" value="Ga verder">
-                </form>
-
-                <form id="passwordForm" class="invisible">
+                <form id="credentialsForm" class="invisible">
+                    <label for="email_input">E-mailadres:</label><br>
+                    <input type="email" id="email_input" name="email" autocomplete="email" required><br><br>
                     <label for="password_user">Wachtwoord:</label><br>
-                    <input type="password" id="password_user" name="password_user" required><br><br>
-                    <button type="button" id="backToUsersFromPasswordBtn">Terug</button>
-                    <input type="submit" value="Verder">
-                    <p style="margin-top: 12px;"><a href="/forgot-password/" style="color: var(--primary); font-size: 14px; font-weight: 600;">Wachtwoord vergeten?</a></p>
-                </form>
-
-                <div id="codeRequestForm" class="invisible">
-                    <p>Er wordt een verificatiecode naar je e-mail gesteld.</p>
-                    <button type="button" id="backToUsersFromCodeBtn">Terug</button>
-                    <button id="requestCodeBtn" class="primary">Code aanvragen</button>
-                    <p id="codeRequestStatus" class="status-message"></p>
-                </div>
-
-                <div id="codeDisplay" class="invisible">
-                    <p>De verificatiecode is per e-mail verstuurd. Voer de code hieronder in.</p>
-                    <form id="codeVerifyForm">
-                        <input type="text" id="codeInput" maxlength="6" pattern="[0-9]{6}" placeholder="000000" autocomplete="one-time-code" required><br><br>
-                        <input type="submit" value="Verifieer">
-                    </form>
-                    <p id="codeVerifyStatus" class="status-message"></p>
-                </div>
-
-                <form id="setPasswordForm" class="invisible">
-                    <p>Stel een wachtwoord in voor de volgende keer.</p>
-                    <label for="newPassword">Nieuw wachtwoord:</label><br>
-                    <input type="password" id="newPassword" minlength="8" required>
-                    <div class="password-strength">
-                        <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
-                        <span class="strength-label" id="strengthLabel"></span>
-                    </div>
-                    <label for="newPasswordConfirm">Bevestig wachtwoord:</label><br>
-                    <input type="password" id="newPasswordConfirm" minlength="8" required><br><br>
-                    <input type="submit" value="Opslaan">
-                    <p id="setPasswordStatus" class="status-message"></p>
+                    <input type="password" id="password_user" name="password_user" autocomplete="current-password" required>
+                    <p id="credentialsStatus" class="status-message"></p>
+                    <label class="accept-row">
+                        <input type="checkbox" id="privacyAccept" required>
+                        <span>Ik accepteer het <a href="/static/documents/privacybeleid.pdf" target="_blank" rel="noopener">privacybeleid</a>.</span>
+                    </label>
+                    <button type="button" id="backToLibraryBtn">Terug</button>
+                    <input type="submit" value="Inloggen">
+                    <p style="margin-top: 12px; font-size: 14px;">
+                        <a href="/forgot-password/" style="color: var(--primary); font-weight: 600;">Wachtwoord vergeten?</a>
+                        &nbsp;·&nbsp;
+                        Nog geen account? <a href="/register/" style="color: var(--primary); font-weight: 600;">Registreer</a>
+                    </p>
                 </form>
 
                 <p id="sessionHint" class="invisible"></p>
@@ -103,36 +70,35 @@
     </script>
     <script>
         let loggedInLibrary = null;
-        let selectedUser = null;
-        let selectedUserUuid = null;
-        let selectedUserRole = null;
         let allLibraries = [];
         const LIBRARY_SESSION_KEY = 'aperioLibroLibrarySession';
-        const USER_NAME_KEY = 'aperioLibrumUserName';
+        const USER_EMAIL_KEY = 'aperioLibrumUserEmail';
 
         function setVisible(element, visible) {
             element.classList.remove(visible ? 'invisible' : 'visible');
             element.classList.add(visible ? 'visible' : 'invisible');
         }
 
-        function hideAllSecondary() {
-            setVisible(document.getElementById('userForm'), false);
-            setVisible(document.getElementById('passwordForm'), false);
-            setVisible(document.getElementById('codeRequestForm'), false);
-            setVisible(document.getElementById('codeDisplay'), false);
-            setVisible(document.getElementById('setPasswordForm'), false);
-            document.getElementById('nameSuggestions').classList.add('invisible');
-            document.getElementById('userFormStatus').textContent = '';
+        function setStatus(id, message, isError) {
+            const el = document.getElementById(id);
+            el.className = isError ? 'status-message error' : 'status-message';
+            el.textContent = message || '';
         }
 
-        function showUserForm() {
-            setVisible(document.getElementById('loginForm1'), false);
-            setVisible(document.getElementById('userForm'), true);
-            const saved = localStorage.getItem(USER_NAME_KEY);
-            if (saved) {
-                document.getElementById('user_name_input').value = saved;
+        function redirectForRole(role) {
+            if (role && role !== 'user') {
+                window.location.href = "/home/";
+            } else {
+                window.location.href = "/books/";
             }
-            document.getElementById('user_name_input').focus();
+        }
+
+        function showCredentialsForm() {
+            setVisible(document.getElementById('loginForm1'), false);
+            setVisible(document.getElementById('credentialsForm'), true);
+            const saved = localStorage.getItem(USER_EMAIL_KEY);
+            if (saved) document.getElementById('email_input').value = saved;
+            document.getElementById('password_user').focus();
         }
 
         async function tryResumeLibrarySession() {
@@ -150,89 +116,27 @@
                 if (response.ok) {
                     loggedInLibrary = data.library;
                     const hint = document.getElementById('sessionHint');
-                    const savedName = data.user_name || localStorage.getItem(USER_NAME_KEY);
-                    if (savedName) {
-                        hint.textContent = `Bibliotheek "${data.library}" is ontgrendeld. `;
-                        const switchLink = document.createElement('a');
-                        switchLink.href = '#';
-                        switchLink.textContent = 'Wissel van bibliotheek';
-                        switchLink.addEventListener('click', (event) => {
-                            event.preventDefault();
-                            localStorage.removeItem(LIBRARY_SESSION_KEY);
-                            localStorage.removeItem(USER_NAME_KEY);
-                            location.reload();
-                        });
-                        hint.appendChild(switchLink);
-                        setVisible(hint, true);
-                        showUserForm();
-                    } else {
-                        hint.textContent = `Bibliotheek "${data.library}" is ontgrendeld. `;
-                        const switchLink = document.createElement('a');
-                        switchLink.href = '#';
-                        switchLink.textContent = 'Wissel van bibliotheek';
-                        switchLink.addEventListener('click', (event) => {
-                            event.preventDefault();
-                            localStorage.removeItem(LIBRARY_SESSION_KEY);
-                            localStorage.removeItem(USER_NAME_KEY);
-                            location.reload();
-                        });
-                        hint.appendChild(switchLink);
-                        setVisible(hint, true);
-                        showUserForm();
-                    }
+                    hint.textContent = `Bibliotheek "${data.library}" is ontgrendeld. `;
+                    const switchLink = document.createElement('a');
+                    switchLink.href = '#';
+                    switchLink.textContent = 'Wissel van bibliotheek';
+                    switchLink.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        localStorage.removeItem(LIBRARY_SESSION_KEY);
+                        localStorage.removeItem(USER_EMAIL_KEY);
+                        location.reload();
+                    });
+                    hint.appendChild(switchLink);
+                    setVisible(hint, true);
+                    showCredentialsForm();
                 } else {
                     localStorage.removeItem(LIBRARY_SESSION_KEY);
-                    localStorage.removeItem(USER_NAME_KEY);
+                    localStorage.removeItem(USER_EMAIL_KEY);
                 }
             } catch (error) {
                 console.error('Netwerkfout:', error);
             }
         }
-
-        document.getElementById('loginForm1').addEventListener('submit', async (event) => {
-            event.preventDefault();
-            const formData = new FormData(event.target);
-
-            try {
-                const response = await fetch('/api/form-handlers/login/1', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    localStorage.setItem(LIBRARY_SESSION_KEY, data.token);
-                    loggedInLibrary = data.library || document.getElementById('name_db').value;
-                    showUserForm();
-                } else {
-                    showToast('Bibliotheek niet gevonden.', 'error');
-                }
-            } catch (error) {
-                console.error('Netwerkfout:', error);
-            }
-        });
-
-        document.getElementById('userForm').addEventListener('submit', async (event) => {
-            event.preventDefault();
-            const name = document.getElementById('user_name_input').value.trim();
-            if (!name) return;
-            await findAndLogin(name);
-        });
-
-        document.getElementById('backToLibraryBtn').addEventListener('click', () => {
-            loggedInLibrary = null;
-            localStorage.removeItem(LIBRARY_SESSION_KEY);
-            localStorage.removeItem(USER_NAME_KEY);
-            hideAllSecondary();
-            setVisible(document.getElementById('loginForm1'), true);
-            document.getElementById('name_db').value = '';
-            document.getElementById('name_db').focus();
-        });
-
-        document.getElementById('user_name_input').addEventListener('input', () => {
-            document.getElementById('nameSuggestions').classList.add('invisible');
-            document.getElementById('userFormStatus').textContent = '';
-        });
 
         async function loadLibraries() {
             try {
@@ -284,280 +188,69 @@
             });
         }
 
-        tryResumeLibrarySession();
-        loadLibraries();
-        setupLibrarySearch();
-
-        async function findAndLogin(name) {
-            const statusEl = document.getElementById('userFormStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = '';
-
-            const token = localStorage.getItem(LIBRARY_SESSION_KEY) || '';
-
-            try {
-                const response = await fetch('/api/form-handlers/login/find-user', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({library: loggedInLibrary, name: name, token: token})
-                });
-                const data = await response.json();
-
-                if (data.status === 'exact') {
-                    selectedUser = data.name;
-                    localStorage.setItem(USER_NAME_KEY, data.name);
-                    await requestLogin(data.name, '');
-                } else if (data.status === 'similar') {
-                    const list = document.getElementById('suggestionList');
-                    list.innerHTML = '';
-                    data.suggestions.forEach(s => {
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = 'suggestion-btn';
-                        btn.textContent = s;
-                        btn.addEventListener('click', () => {
-                            document.getElementById('user_name_input').value = s;
-                            document.getElementById('nameSuggestions').classList.add('invisible');
-                            selectedUser = s;
-                            localStorage.setItem(USER_NAME_KEY, s);
-                            requestLogin(s, '');
-                        });
-                        list.appendChild(btn);
-                    });
-                    document.getElementById('nameSuggestions').classList.remove('invisible');
-                } else {
-                    statusEl.className = 'status-message error';
-                    statusEl.textContent = 'Gebruiker niet gevonden. Controleer je naam.';
-                }
-            } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Netwerkfout.';
-            }
-        }
-
-        tryResumeLibrarySession();
-        loadLibraries();
-        setupLibrarySearch();
-
-        async function requestLogin(username, password) {
-            const url = '/api/form-handlers/login/2';
-
-            try {
-                const response = await fetch(url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({library: loggedInLibrary, name: username, password: password})
-                });
-
-                const data = await response.json();
-
-                if (data.status === 'need_code') {
-                    selectedUser = username;
-                    selectedUserUuid = data.user_uuid;
-                    selectedUserRole = data.role || null;
-                    hideAllSecondary();
-                    setVisible(document.getElementById('codeRequestForm'), true);
-                    document.getElementById('codeRequestStatus').textContent = '';
-                } else if (data.status === 'need_password') {
-                    selectedUser = username;
-                    selectedUserRole = data.role || null;
-                    hideAllSecondary();
-                    setVisible(document.getElementById('passwordForm'), true);
-                    document.getElementById('password_user').value = '';
-                    document.getElementById('password_user').focus();
-                } else if (response.ok) {
-                    if (data.role && data.role !== 'user') {
-                        window.location.href = "/home/"
-                    } else {
-                        window.location.href = "/books/"
-                    }
-                } else {
-                    showToast(data.message || "Inloggen mislukt. Check de inloggegevens.", 'error')
-                }
-            } catch (error) {
-                console.error("Netwerkfout: " + error)
-            }
-        }
-
-        document.getElementById('passwordForm').addEventListener('submit', async (event) => {
+        // ── Stap 1: bibliotheek kiezen ──
+        document.getElementById('loginForm1').addEventListener('submit', async (event) => {
             event.preventDefault();
 
+            try {
+                const response = await fetch('/api/form-handlers/login/1', {
+                    method: 'POST',
+                    body: new FormData(event.target)
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem(LIBRARY_SESSION_KEY, data.token);
+                    loggedInLibrary = data.library || document.getElementById('name_db').value;
+                    showCredentialsForm();
+                } else {
+                    showToast('Bibliotheek niet gevonden.', 'error');
+                }
+            } catch (error) {
+                console.error('Netwerkfout:', error);
+            }
+        });
+
+        // ── Stap 2: inloggen met e-mail en wachtwoord ──
+        document.getElementById('credentialsForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            setStatus('credentialsStatus', '', false);
+
+            const email = document.getElementById('email_input').value.trim();
             const password = document.getElementById('password_user').value;
-            if (!selectedUser) {
-                showToast("Voer eerst je naam in.", 'error')
-                return;
-            }
-
-            await requestLogin(selectedUser, password);
-        });
-
-        document.getElementById('backToUsersFromPasswordBtn').addEventListener('click', () => {
-            selectedUser = null;
-            hideAllSecondary();
-            showUserForm();
-        });
-
-        document.getElementById('requestCodeBtn').addEventListener('click', async () => {
-            const statusEl = document.getElementById('codeRequestStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = 'Code aanvragen...';
+            if (!email || !password || !loggedInLibrary) return;
 
             try {
-                const response = await fetch('/api/login/first-code', {
+                const response = await fetch('/api/form-handlers/login/2', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({library: loggedInLibrary, user_uuid: selectedUserUuid})
+                    body: JSON.stringify({library: loggedInLibrary, email: email, password: password})
                 });
                 const data = await response.json();
 
-                if (response.ok) {
-                    hideAllSecondary();
-                    setVisible(document.getElementById('codeDisplay'), true);
-                    document.getElementById('codeInput').value = '';
-                    document.getElementById('codeInput').focus();
+                if (response.ok && data.status === 'success') {
+                    localStorage.setItem(USER_EMAIL_KEY, email);
+                    redirectForRole(data.role || null);
                 } else {
-                    statusEl.className = 'status-message error';
-                    statusEl.textContent = data.message || 'Code aanvragen mislukt.';
+                    setStatus('credentialsStatus', data.message || 'Inloggen mislukt. Check de inloggegevens.', true);
                 }
             } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Netwerkfout.';
+                setStatus('credentialsStatus', 'Netwerkfout.', true);
             }
         });
 
-        document.getElementById('backToUsersFromCodeBtn').addEventListener('click', () => {
-            selectedUser = null;
-            selectedUserUuid = null;
-            hideAllSecondary();
-            showUserForm();
+        document.getElementById('backToLibraryBtn').addEventListener('click', () => {
+            loggedInLibrary = null;
+            localStorage.removeItem(LIBRARY_SESSION_KEY);
+            localStorage.removeItem(USER_EMAIL_KEY);
+            setVisible(document.getElementById('credentialsForm'), false);
+            setVisible(document.getElementById('loginForm1'), true);
+            document.getElementById('name_db').value = '';
+            document.getElementById('name_db').focus();
         });
 
-        document.getElementById('codeVerifyForm').addEventListener('submit', async (event) => {
-            event.preventDefault();
-            const statusEl = document.getElementById('codeVerifyStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = '';
-
-            const code = document.getElementById('codeInput').value.trim();
-            if (!code) return;
-
-            try {
-                const response = await fetch('/api/login/check-code', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({library: loggedInLibrary, user_uuid: selectedUserUuid, code: code})
-                });
-                const data = await response.json();
-
-                if (response.ok) {
-                    hideAllSecondary();
-                    setVisible(document.getElementById('setPasswordForm'), true);
-                    document.getElementById('newPassword').value = '';
-                    document.getElementById('newPasswordConfirm').value = '';
-                    document.getElementById('newPassword').focus();
-                } else {
-                    statusEl.className = 'status-message error';
-                    statusEl.textContent = data.message || 'Ongeldige code.';
-                }
-            } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Netwerkfout.';
-            }
-        });
-
-        document.getElementById('setPasswordForm').addEventListener('submit', async (event) => {
-            event.preventDefault();
-            const statusEl = document.getElementById('setPasswordStatus');
-            statusEl.className = 'status-message';
-            statusEl.textContent = '';
-
-            const password = document.getElementById('newPassword').value;
-            const confirm = document.getElementById('newPasswordConfirm').value;
-
-            if (password !== confirm) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Wachtwoorden komen niet overeen.';
-                return;
-            }
-            if (password.length < 8) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Wachtwoord moet minimaal 8 tekens bevatten.';
-                return;
-            }
-
-            try {
-                const response = await fetch('/api/login/set-password', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({password: password})
-                });
-                const data = await response.json();
-
-                if (response.ok) {
-                    if (selectedUserRole && selectedUserRole !== 'user') {
-                        window.location.href = "/home/"
-                    } else {
-                        window.location.href = "/books/"
-                    }
-                } else {
-                    statusEl.className = 'status-message error';
-                    statusEl.textContent = data.message || 'Wachtwoord instellen mislukt.';
-                }
-            } catch (error) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Netwerkfout.';
-            }
-        });
-
-    </script>
-    <script>
-        function getPasswordStrength(password) {
-            let score = 0;
-            if (password.length >= 8) score++;
-            if (password.length >= 12) score++;
-            if (/[A-Z]/.test(password)) score++;
-            if (/[a-z]/.test(password)) score++;
-            if (/[0-9]/.test(password)) score++;
-            if (/[^A-Za-z0-9]/.test(password)) score++;
-            return score;
-        }
-
-        function updateStrengthBar(password) {
-            const fill = document.getElementById('strengthFill');
-            const label = document.getElementById('strengthLabel');
-            if (!fill || !label) return;
-
-            if (!password) {
-                fill.style.width = '0%';
-                fill.className = 'strength-fill';
-                label.textContent = '';
-                return;
-            }
-
-            const score = getPasswordStrength(password);
-            const levels = [
-                { min: 0, width: '15%', class: 'weak', text: 'Zwak' },
-                { min: 2, width: '35%', class: 'fair', text: 'Redelijk' },
-                { min: 3, width: '55%', class: 'medium', text: 'Gemiddeld' },
-                { min: 4, width: '75%', class: 'strong', text: 'Sterk' },
-                { min: 5, width: '100%', class: 'very-strong', text: 'Zeer sterk' }
-            ];
-
-            let level = levels[0];
-            for (const l of levels) {
-                if (score >= l.min) level = l;
-            }
-
-            fill.style.width = level.width;
-            fill.className = 'strength-fill ' + level.class;
-            label.textContent = level.text;
-        }
-
-        const newPasswordInput = document.getElementById('newPassword');
-        if (newPasswordInput) {
-            newPasswordInput.addEventListener('input', () => updateStrengthBar(newPasswordInput.value));
-        }
+        tryResumeLibrarySession();
+        loadLibraries();
+        setupLibrarySearch();
     </script>
 </html>

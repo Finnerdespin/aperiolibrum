@@ -38,6 +38,17 @@
     <p id="codeSystemStatus" class="status-message"></p>
 
     <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
+
+    <h3>E-mailsuffix</h3>
+    <p style="font-size: 14px; color: #666;">Alleen e-mailadressen die eindigen op deze suffix mogen inloggen of een account aanmaken. Bijv. <strong>so.antwerpen.be</strong> staat ook adressen toe zoals naam@eduso.antwerpen.be. Laat leeg voor geen beperking.</p>
+
+    <div class="filter-bar" style="margin-top: 8px;">
+        <input type="text" id="emailSuffix" placeholder="bijv. so.antwerpen.be" value="{{ email_suffix }}" style="max-width: 300px;">
+        <button id="saveEmailSuffix" class="primary">Opslaan</button>
+    </div>
+    <p id="emailSuffixStatus" class="status-message"></p>
+
+    <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
     {% endif %}
 
     <h3>Gegevens importeren</h3>
@@ -212,6 +223,27 @@
         document.getElementById('bookCodeSystem').addEventListener('change', () => {
             const wrap = document.getElementById('customPrefixWrap');
             wrap.style.display = document.getElementById('bookCodeSystem').value === 'custom_prefix' ? 'flex' : 'none';
+        });
+
+        document.getElementById('saveEmailSuffix').addEventListener('click', async () => {
+            const statusEl = document.getElementById('emailSuffixStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
+            const suffix = document.getElementById('emailSuffix').value.trim();
+            try {
+                const response = await fetch('/api/settings/email-suffix', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({email_suffix: suffix})
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+                statusEl.className = 'status-message ok';
+                statusEl.textContent = 'Opgeslagen!';
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = error.message;
+            }
         });
         {% endif %}
 
