@@ -5,7 +5,7 @@ dotenv.load_dotenv()
 # IMPORTS
 import threading
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request, render_template
 from werkzeug.exceptions import HTTPException
 from python.discord import *
 from python.utils import *
@@ -32,6 +32,27 @@ def inject_session_context():
         "user_uuid": session.get("user"),
     }
 
+
+
+ERROR_DESCRIPTIONS = {
+    400: "Het verzoek was ongeldig of incompleet.",
+    401: "Je bent niet ingelogd of je sessie is verlopen.",
+    403: "Je hebt geen toegang tot deze pagina.",
+    404: "Deze pagina bestaat niet (meer). Controleer de link of ga terug naar de startpagina.",
+    405: "Deze actie is niet toegestaan op deze pagina.",
+    410: "Deze pagina is niet langer beschikbaar.",
+    429: "Te veel verzoeken. Wacht even en probeer het opnieuw.",
+}
+
+
+@app.errorhandler(HTTPException)
+def handle_http_exception(e):
+    # API-requests en serverfouten blijven zoals ze zijn (JSON / standaardpagina);
+    # clientfouten op gewone pagina's krijgen een eigen foutpagina met http.cat-foto.
+    if request.path.startswith("/api/") or e.code is None or e.code >= 500:
+        return e
+    description = ERROR_DESCRIPTIONS.get(e.code) or e.description or "Er ging iets mis."
+    return render_template("errors/main.html", code=e.code, name=e.name, description=description), e.code
 
 
 @app.errorhandler(Exception)
