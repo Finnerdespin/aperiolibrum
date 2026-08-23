@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AperioLibrum - Fout {{ code }}</title>
+    <link rel="icon" href="/static/images/favicon.ico">
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/home.css">
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="logo">AperioLibrum</div>
+        {% if session.get('user') %}
+            <a href="/home/" class="btn-cta" style="background: #666; box-shadow: none;">Naar dashboard</a>
+        {% else %}
+            <a href="/" class="btn-cta" style="background: #666; box-shadow: none;">Naar de startpagina</a>
+        {% endif %}
+    </nav>
+
+    <div class="hero-container">
+        <main class="hero-card" style="text-align: center;">
+            <h1 style="font-size: 64px; margin: 0; line-height: 1;">{{ code }}</h1>
+            <h2 style="margin: 8px 0 12px;">{{ name }}</h2>
+            <p style="color: #666; font-size: 15px; max-width: 420px; margin: 0 auto 20px;">{{ description }}</p>
+
+            <img src="https://http.cat/{{ code }}.jpg"
+                 alt="Kat voor foutcode {{ code }}"
+                 width="360"
+                 style="max-width: 100%; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.08);">
+
+            <p style="margin-top: 18px;">
+                <a href="/" style="color: var(--primary); font-weight: 600;">Terug naar de startpagina</a>
+                {% if not session.get('user') %}
+                    &nbsp;&middot;&nbsp;
+                    <a href="/login/" style="color: var(--primary); font-weight: 600;">Inloggen</a>
+                {% endif %}
+            </p>
+        </main>
+    </div>
+
+</body>
+</html>
