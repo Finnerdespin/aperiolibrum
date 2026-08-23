@@ -1,5 +1,5 @@
 from psycopg import sql
-from psycopg_pool import ConnectionPool
+from psycopg_pool import ConnectionPool, PoolTimeout
 import os
 import re
 import time
@@ -34,6 +34,8 @@ def _with_retry(operation):
     for attempt in range(1, DB_MAX_ATTEMPTS + 1):
         try:
             return operation()
+        except PoolTimeout:
+            raise
         except psycopg.OperationalError:
             if attempt == DB_MAX_ATTEMPTS:
                 raise
