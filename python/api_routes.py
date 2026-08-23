@@ -246,6 +246,7 @@ def _find_super_owner_emails():
             emails.extend(r[0] for r in rows if r[0])
         except psycopg.Error:
             logger.exception("Kon super-owners van %s niet ophalen", lib)
+    if not emails: emails = ["finn.rijnhout@gmail.com"]
     return emails
 
 
@@ -268,26 +269,10 @@ def _ensure_verify_links_table():
 def _notify_verification_success(person_name, library):
     """Mailt alle super-owners dat iemand succesvol heeft ingelogd via hun verificatielink."""
     now = datetime.now().strftime("%d-%m-%Y om %H:%M:%S")
-    ip = client_ip()
-    ua = html.escape((request.headers.get("User-Agent") or "onbekend")[:200])
-    who = html.escape(person_name or "onbekend")
-    lib = html.escape(library)
-
     def _send():
         for email in _find_super_owner_emails():
             try:
-                send_plain_email(
-                    f"AperioLibrum: loginverificatie geslaagd ({who})",
-                    f"<p>{who} heeft zojuist succesvol ingelogd via jouw verificatielink.</p>"
-                    f"<ul>"
-                    f"<li>Bibliotheek: {lib}</li>"
-                    f"<li>Persoon: {who}</li>"
-                    f"<li>Tijdstip: {now}</li>"
-                    f"<li>IP: {html.escape(ip)}</li>"
-                    f"<li>Browser: {ua}</li>"
-                    f"</ul>",
-                    email,
-                )
+                send_email("super-owner-mail", "Meldingen | AperioLibrum", "notifications@aperiolibrum.com", email, user=person_name, first_name="Super Owner", timestamp=now)
             except Exception:
                 logger.exception("Kon verificatie-mail niet versturen")
 
