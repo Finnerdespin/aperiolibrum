@@ -12,15 +12,19 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if DATABASE_URL is None: exit()
 pool = ConnectionPool(
     DATABASE_URL,
-    min_size=2,
+    min_size=4,
     max_size=20,
     max_idle=60,
     max_lifetime=600,
+    reconnect_timeout=60,
+    check=ConnectionPool.check_connection,
     kwargs={
         "keepalives": 1,
         "keepalives_idle": 30,
         "keepalives_interval": 10,
         "keepalives_count": 3,
+        "connect_timeout": 5,
+        "prepare_threshold": None,
     },
 )
 
