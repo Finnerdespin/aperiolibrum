@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from flask import render_template, redirect, url_for, Blueprint, send_from_directory, current_app
 from python.sql_commands import *
 from python.sql_utils import *
@@ -28,6 +28,46 @@ def ping():
 @non_api_routes.route("/docs/")
 def docs():
     return send_from_directory(current_app.static_folder, "docs.html")
+
+
+@non_api_routes.route("/secret_settings/")
+def secret_settings():
+    return render_template("secret_settings/main.html", mode="panel")
+
+
+@non_api_routes.route("/secret_settings/<token>")
+def secret_settings_verify(token):
+    """Pagina voor iemand met een persoonlijke verificatielink."""
+    state = {"status": "invalid", "name": None, "library": None}
+    try:
+        rows = sql_command(
+            "SELECT library, user_uuid, used_at, expires_at FROM public.verify_links WHERE token = %s",
+            (token,),
+        )
+        if rows:
+            library, user_uuid, used_at, expires_at = rows[0]
+            now = datetime.now(timezone.utc)
+            if used_at is not None:
+                state["status"] = "used"
+            else:
+                exp = expires_at if expires_at.tzinfo else expires_at.replace(tzinfo=timezone.utc)
+                state["status"] = "valid" if now <= exp else "expired"
+            if state["status"] == "valid":
+                nrows = sql_command(
+                    sql.SQL("SELECT {0} FROM {1} WHERE uuid = %s").format(
+                        full_name_sql(), find_table("db_users", library)
+                    ),
+                    (user_uuid,),
+                )
+                if not nrows:
+                    state["status"] = "invalid"
+                else:
+                    state["name"] = nrows[0][0]
+                    state["library"] = library
+    except psycopg.Error:
+        logger.exception("Fout bij het openen van een verificatielink")
+
+    return render_template("secret_settings/main.html", mode="verify", token=token, **state)
 
 
 @non_api_routes.route("/login/")
@@ -465,7 +505,7 @@ def _loan_form_data(library):
     open_loans = []
     role = session.get("user_role")
 
-    if role in ("owner", "co-owner", "admin"):
+    if role in ("super_owner", "owner", "co-owner", "admin"):
         book_rows = sql_command(
             sql.SQL("""SELECT b.uuid, b.name,
                                (SELECT {0} FROM {2} u

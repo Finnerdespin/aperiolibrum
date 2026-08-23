@@ -26,7 +26,8 @@ SUPPORT_EMAIL = "mailto:contact@aperiolibrum.com"
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 # ROLE VARS
-roles = {"owner": 4, "co-owner": 3, "admin": 2, "user": 1}
+roles = {"super_owner": 5, "owner": 4, "co-owner": 3, "admin": 2, "user": 1}
+ROLE_LABELS = {"super_owner": "Super-eigenaar", "owner": "Eigenaar", "co-owner": "Co-eigenaar", "admin": "Beheerder", "user": "Lener"}
 
 
 def csv_response(filename, header, rows):
@@ -60,7 +61,7 @@ def logged_in():
 
 def is_allowed_to(needed_permission):
     """Checkt of de rol hetzelfde of meer kan dan de gevraagde rol"""
-    return roles[str(session.get("user_role"))] >= roles[needed_permission]
+    return roles.get(str(session.get("user_role")), 0) >= roles[needed_permission]
 
 
 def _save_session_user(library, user_name, token):

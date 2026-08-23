@@ -5,7 +5,7 @@ from python.sql_commands import update_reserved_books, expire_reservations, EXPI
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.utils import *
 from python.utils import _save_session_user
-from python.mail import send_email
+from python.mail import send_email, send_plain_email
 from python.sql_utils import *
 from python.non_api_routes import csrf
 from flask_limiter import Limiter
@@ -13,6 +13,8 @@ from flask_limiter.util import get_remote_address
 import re
 import bcrypt
 import random
+import html
+import threading
 import hmac
 import secrets
 import logging
@@ -223,18 +225,78 @@ def login_session():
     return jsonify(result), 200
 
 
-@csrf.exempt
-@limiter.limit("10 per minute")
-@api_routes.route("/api/form-handlers/login/2", methods=["POST"])
-def login_form_handler_2():
-    data = request.get_json(silent=True) or {}
-    library = (data.get("library") or "").strip()
-    email = normalize_email(data.get("email"))
-    password = data.get("password") or ""
+VERIFY_LINK_EXPIRY_DAYS = 7
 
-    if not library or not email:
-        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
+def _find_super_owner_emails():
+    """Zoekt in alle bibliotheken naar accounts met de rol super_owner."""
+    emails = []
+    try:
+        libs = [r[0] for r in sql_command(sql.SQL("SELECT name_db FROM all_dbs ORDER BY name_db"))]
+    except psycopg.Error:
+        logger.exception("Kon bibliotheken niet ophalen")
+        return emails
+    for lib in libs:
+        try:
+            rows = sql_command(
+                sql.SQL("SELECT email FROM {0} WHERE role = 'super_owner' AND email IS NOT NULL").format(
+                    find_table("db_users", lib)
+                )
+            )
+            emails.extend(r[0] for r in rows if r[0])
+        except psycopg.Error:
+            logger.exception("Kon super-owners van %s niet ophalen", lib)
+    return emails
+
+
+def _ensure_verify_links_table():
+    """Maakt de tabel voor verificatielinks idempotent aan."""
+    sql_execute(
+        """
+        CREATE TABLE IF NOT EXISTS public.verify_links (
+            token TEXT PRIMARY KEY,
+            library TEXT NOT NULL,
+            user_uuid UUID NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            used_at TIMESTAMPTZ,
+            expires_at TIMESTAMPTZ NOT NULL
+        )
+        """
+    )
+
+
+def _notify_verification_success(person_name, library):
+    """Mailt alle super-owners dat iemand succesvol heeft ingelogd via hun verificatielink."""
+    now = datetime.now().strftime("%d-%m-%Y om %H:%M:%S")
+    ip = client_ip()
+    ua = html.escape((request.headers.get("User-Agent") or "onbekend")[:200])
+    who = html.escape(person_name or "onbekend")
+    lib = html.escape(library)
+
+    def _send():
+        for email in _find_super_owner_emails():
+            try:
+                send_plain_email(
+                    f"AperioLibrum: loginverificatie geslaagd ({who})",
+                    f"<p>{who} heeft zojuist succesvol ingelogd via jouw verificatielink.</p>"
+                    f"<ul>"
+                    f"<li>Bibliotheek: {lib}</li>"
+                    f"<li>Persoon: {who}</li>"
+                    f"<li>Tijdstip: {now}</li>"
+                    f"<li>IP: {html.escape(ip)}</li>"
+                    f"<li>Browser: {ua}</li>"
+                    f"</ul>",
+                    email,
+                )
+            except Exception:
+                logger.exception("Kon verificatie-mail niet versturen")
+
+    threading.Thread(target=_send, name="verification-alert", daemon=True).start()
+
+
+def _check_credentials(library, email, password):
+    """Authenticatieketen gedeeld door de login-endpoints.
+    Geeft (gebruikersrij, None) bij succes terug, anders (None, (response, status))."""
     try:
         rows = sql_command(
             sql.SQL("SELECT uuid, {0}, role, hashed_password, failed_login_attempts, locked_until FROM {1} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
@@ -243,12 +305,12 @@ def login_form_handler_2():
             ),
             (email,),
         )
-    except psycopg.Error as e:
+    except psycopg.Error:
         logger.exception("Database error")
-        return jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401
+        return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401)
 
     if not rows:
-        return jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401
+        return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401)
 
     user_uuid, full_name, role, hashed_password, failed_attempts, locked_until = rows[0]
 
@@ -258,12 +320,11 @@ def login_form_handler_2():
             locked_until = locked_until.replace(tzinfo=timezone.utc)
         if now < locked_until:
             remaining = int((locked_until - now).total_seconds() / 60) + 1
-            return jsonify({"status": "fail", "message": f"Account geblokkeerd. Probeer over {remaining} minuut(en) opnieuw."}), 429
+            return None, (jsonify({"status": "fail", "message": f"Account geblokkeerd. Probeer over {remaining} minuut(en) opnieuw."}), 429)
 
     has_password = hashed_password is not None and str(hashed_password).strip() not in ("", "NULL")
-
     if not has_password:
-        return jsonify({"status": "fail", "message": "Dit account heeft nog geen wachtwoord. Voltooi eerst je registratie."}), 401
+        return None, (jsonify({"status": "fail", "message": "Dit account heeft nog geen wachtwoord. Voltooi eerst je registratie."}), 401)
 
     if isinstance(hashed_password, str):
         hashed_password = hashed_password.encode("utf-8")
@@ -284,12 +345,11 @@ def login_form_handler_2():
                 ),
                 (new_attempts, new_locked, user_uuid),
             )
-        except psycopg.Error as e:
+        except psycopg.Error:
             logger.exception("Database error")
-            pass
         if new_locked:
-            return jsonify({"status": "fail", "message": f"Te veel mislukte pogingen. Account geblokkeerd voor {FAILED_LOGIN_LOCK_MINUTES} minuten."}), 429
-        return jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je wachtwoord."}), 401
+            return None, (jsonify({"status": "fail", "message": f"Te veel mislukte pogingen. Account geblokkeerd voor {FAILED_LOGIN_LOCK_MINUTES} minuten."}), 429)
+        return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je wachtwoord."}), 401)
 
     try:
         sql_execute(
@@ -298,14 +358,155 @@ def login_form_handler_2():
             ),
             (user_uuid,),
         )
-    except psycopg.Error as e:
+    except psycopg.Error:
         logger.exception("Database error")
-        pass
 
+    return rows[0], None
+
+
+@csrf.exempt
+@limiter.limit("10 per minute")
+@api_routes.route("/api/form-handlers/login/2", methods=["POST"])
+def login_form_handler_2():
+    data = request.get_json(silent=True) or {}
+    library = (data.get("library") or "").strip()
+    email = normalize_email(data.get("email"))
+    password = data.get("password") or ""
+
+    if not library or not email:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    user, fail = _check_credentials(library, email, password)
+    if fail:
+        response, status = fail
+        return response, status
+
+    user_uuid, full_name, role = user[0], user[1], user[2]
     session["library"] = library
     session["user"] = str(user_uuid)
     session["user_name"] = full_name
     session["user_role"] = role
+
+    return jsonify({"status": "success", "user": full_name, "role": role}), 200
+
+
+@api_routes.route("/api/secret/members")
+def secret_members():
+    """Personen van een bibliotheek voor de link-generator (alleen super-owner)."""
+    if session.get("user_role") != "super_owner":
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    library = (request.args.get("library") or "").strip()
+    if not library:
+        return jsonify({"status": "fail", "message": "Geen bibliotheek opgegeven"}), 400
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT uuid, {0}, hashed_password FROM {1} ORDER BY last_name NULLS LAST, first_name").format(
+                full_name_sql(),
+                find_table("db_users", library),
+            )
+        )
+    except psycopg.Error:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Onbekende bibliotheek"}), 400
+    members = [
+        {
+            "uuid": str(r[0]),
+            "name": r[1],
+            "has_password": bool(r[2] and str(r[2]).strip() not in ("", "NULL")),
+        }
+        for r in rows
+    ]
+    return jsonify({"status": "success", "members": members})
+
+
+@csrf.exempt
+@limiter.limit("30 per minute")
+@api_routes.route("/api/secret/generate-link", methods=["POST"])
+def secret_generate_link():
+    """Genereert een eenmalige verificatielink voor een gekozen persoon."""
+    if session.get("user_role") != "super_owner":
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    data = request.get_json(silent=True) or {}
+    library = (data.get("library") or "").strip()
+    user_uuid = (data.get("user_uuid") or "").strip()
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT uuid, hashed_password FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
+            (user_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Persoon niet gevonden"}), 404
+        hp = rows[0][1]
+        if not hp or str(hp).strip() in ("", "NULL"):
+            return jsonify({"status": "fail", "message": "Dit account heeft geen wachtwoord en kan niet inloggen."}), 400
+        _ensure_verify_links_table()
+        token = secrets.token_urlsafe(32)
+        expires = datetime.now(timezone.utc) + timedelta(days=VERIFY_LINK_EXPIRY_DAYS)
+        sql_execute(
+            "INSERT INTO public.verify_links (token, library, user_uuid, expires_at) VALUES (%s, %s, %s, %s)",
+            (token, library, user_uuid, expires),
+        )
+    except psycopg.Error:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+    origin = request.host_url.rstrip("/")
+    return jsonify({"status": "success", "url": f"{origin}/secret_settings/{token}", "expires_days": VERIFY_LINK_EXPIRY_DAYS})
+
+
+@csrf.exempt
+@limiter.limit("10 per minute")
+@api_routes.route("/api/secret/verify-login", methods=["POST"])
+def secret_verify_login():
+    """Login via een persoonlijke verificatielink; bij succes krijgen super-owners een mail."""
+    data = request.get_json(silent=True) or {}
+    token = (data.get("token") or "").strip()
+    email = normalize_email(data.get("email"))
+    password = data.get("password") or ""
+    if not token or not email:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    try:
+        trows = sql_command(
+            "SELECT library, user_uuid, used_at, expires_at FROM public.verify_links WHERE token = %s",
+            (token,),
+        )
+    except psycopg.Error:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+    if not trows:
+        return jsonify({"status": "fail", "message": "Deze link bestaat niet (meer)."}), 404
+    t_library, t_user_uuid, used_at, expires_at = trows[0]
+
+    now = datetime.now(timezone.utc)
+    if used_at is not None:
+        return jsonify({"status": "fail", "message": "Deze link is al gebruikt."}), 410
+    exp = expires_at if expires_at.tzinfo else expires_at.replace(tzinfo=timezone.utc)
+    if now > exp:
+        return jsonify({"status": "fail", "message": "Deze link is verlopen."}), 410
+
+    user, fail = _check_credentials(t_library, email, password)
+    if fail:
+        response, status = fail
+        return response, status
+
+    user_uuid, full_name, role = user[0], user[1], user[2]
+    if str(user_uuid) != str(t_user_uuid):
+        return jsonify({"status": "fail", "message": "Dit account hoort niet bij deze verificatielink."}), 403
+
+    try:
+        sql_execute("UPDATE public.verify_links SET used_at = now() WHERE token = %s", (token,))
+    except psycopg.Error:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    session["library"] = t_library
+    session["user"] = str(user_uuid)
+    session["user_name"] = full_name
+    session["user_role"] = role
+    _notify_verification_success(full_name, t_library)
+
     return jsonify({"status": "success", "user": full_name, "role": role}), 200
 
 
@@ -718,7 +919,9 @@ def update_member_role(user_uuid):
 
         if str(session.get("user")) == user_uuid and new_role != current_role:
             return jsonify({"status": "fail", "message": "Je kunt je eigen rol niet wijzigen"}), 400
-        if current_role == "owner" and session.get("user_role") == "co-owner":
+        if current_role == "super_owner" and not is_allowed_to("super_owner"):
+            return jsonify({"status": "fail", "message": "Alleen de super-eigenaar kan deze rol wijzigen"}), 403
+        if current_role == "owner" and not is_allowed_to("owner"):
             return jsonify({"status": "fail", "message": "Alleen de eigenaar kan de rol van een eigenaar wijzigen"}), 403
 
         sql_execute(
@@ -736,7 +939,7 @@ def update_member_role(user_uuid):
 def reset_member_reservations(user_uuid):
     library = session.get("library")
     role = session.get("user_role")
-    if not library or role != "owner":
+    if not library or role not in ("owner", "super_owner"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     try:
@@ -755,12 +958,21 @@ def reset_member_reservations(user_uuid):
 def delete_member(user_uuid):
     library = session.get("library")
     role = session.get("user_role")
-    if not library or role != "owner":
+    if not library or role not in ("owner", "super_owner"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
     if str(session.get("user")) == user_uuid:
         return jsonify({"status": "fail", "message": "Je kunt jezelf niet verwijderen"}), 400
 
     try:
+        target_role_rows = sql_command(
+            sql.SQL("SELECT role FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
+            (user_uuid,),
+        )
+        if not target_role_rows:
+            return jsonify({"status": "fail", "message": "Lid niet gevonden"}), 404
+        if target_role_rows[0][0] == "super_owner" and role != "super_owner":
+            return jsonify({"status": "fail", "message": "Alleen de super-eigenaar kan dit lid verwijderen"}), 403
+
         active = sql_command(
             sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND returned_at IS NULL").format(
                 find_table("loans", library)

@@ -3,7 +3,7 @@
 {% block title %}Uitleningen{% endblock %}
 
 {% block content %}
-    {% if role in ('owner', 'co-owner', 'admin') %}
+    {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
         <div class="file-actions" style="margin-bottom: 16px;">
             <button id="exportBtn" class="primary">Exporteren</button>
         </div>
@@ -73,7 +73,7 @@
 {% endblock %}
 
 {% block scripts %}
-    {% if role in ('owner', 'co-owner', 'admin') %}
+    {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
     <script src="{{ url_for('static', filename='js/pages/loans.js') }}"></script>
     {% endif %}
 {% endblock %}

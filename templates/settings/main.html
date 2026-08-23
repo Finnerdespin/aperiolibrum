@@ -3,7 +3,7 @@
 {% block title %}Instellingen{% endblock %}
 
 {% block content %}
-    {% if role in ('owner', 'co-owner') %}
+    {% if role in ('super_owner', 'owner', 'co-owner') %}
     <h3>Discord Notifications</h3>
     <p style="font-size: 14px; color: #666;">Stel een Discord webhook URL in om foutmeldingen te ontvangen (401, 403 errors).</p>
 
