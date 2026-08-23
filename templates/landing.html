@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AperioLibrum - Binnenkort beschikbaar</title>
+    <link rel="icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="logo">AperioLibrum</div>
+        <span class="release-date-pill">Release: 28 augustus 2026</span>
+    </nav>
+
+    <section class="hero">
+        <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="AperioLibrum logo" class="hero-logo">
+        <br>
+        <br>
+        <span class="hero-pill">Binnenkort beschikbaar</span>
+        <h1>De bib, maar dan <span class="highlight">simpel</span>.</h1>
+        <p class="hero-sub">Boeken beheren, leningen bijhouden en reserveringen regelen. Zonder gedoe, zonder ingewikkelde software. Gewoon lekker simpel.</p>
+
+        <div class="countdown" id="countdown" aria-live="polite">
+            <div class="count-card">
+                <span class="count-value" id="cd-days">--</span>
+                <span class="count-label">Dagen</span>
+            </div>
+            <div class="count-sep">:</div>
+            <div class="count-card">
+                <span class="count-value" id="cd-hours">--</span>
+                <span class="count-label">Uren</span>
+            </div>
+            <div class="count-sep">:</div>
+            <div class="count-card">
+                <span class="count-value" id="cd-minutes">--</span>
+                <span class="count-label">Minuten</span>
+            </div>
+            <div class="count-sep">:</div>
+            <div class="count-card">
+                <span class="count-value" id="cd-seconds">--</span>
+                <span class="count-label">Seconden</span>
+            </div>
+        </div>
+        <p class="countdown-note" id="countdownNote">Tot de verwachte release op vrijdag 28 augustus 2026</p>
+    </section>
+
+    <section class="features-section">
+        <h2>Wat kun je verwachten?</h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <span class="feature-icon">&#x1F4DA;</span>
+                <h3>Boekenraad</h3>
+                <p>Zoek en filter door het hele aanbod. Van Harry Potter tot de Donald Duck, alles staat erin.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">&#x1F501;</span>
+                <h3>Uitleningen</h3>
+                <p>Leen boeken uit en houd precies bij wie wat heeft. Met automatische deadlines en herinneringen.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">&#x1F4C5;</span>
+                <h3>Reserveren</h3>
+                <p>Is een boek uitgeleend? Zet jezelf op de wachtlijst. Zo gereserveerd, zo opgehaald.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">&#x1F465;</span>
+                <h3>Ledenbeheer</h3>
+                <p>Voeg leden toe, pas rollen aan en houd overzicht over iedereen in de bieb.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">&#x1F4CA;</span>
+                <h3>Overzichten</h3>
+                <p>Dashboards met statistieken, grafieken en exports. Zo weet je precies hoe de bieb ervoor staat.</p>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">&#x1F4C2;</span>
+                <h3>Genrebeheer</h3>
+                <p>Maak genres aan, hernoem ze en geef elk boek een plek. Zo vind je altijd wat je zoekt.</p>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <p>Gemaakt door Finn Rijnhout &hearts;</p>
+    </footer>
+
+    <script>
+        (function() {
+            const target = new Date(2026, 7, 28, 10, 0, 0);
+            const daysEl = document.getElementById("cd-days");
+            const hoursEl = document.getElementById("cd-hours");
+            const minutesEl = document.getElementById("cd-minutes");
+            const secondsEl = document.getElementById("cd-seconds");
+            const noteEl = document.getElementById("countdownNote");
+            let finished = false;
+
+            function pad(n) {
+                return String(n).padStart(2, "0");
+            }
+
+            function tick() {
+                const now = new Date();
+                let diff = Math.max(0, target - now);
+
+                if (diff === 0 && !finished) {
+                    finished = true;
+                    noteEl.textContent = "AperioLibrum is nu live!";
+                    document.getElementById("countdown").classList.add("done");
+                }
+
+                const days = Math.floor(diff / 86400000);
+                const hours = Math.floor(diff / 3600000) % 24;
+                const minutes = Math.floor(diff / 60000) % 60;
+                const seconds = Math.floor(diff / 1000) % 60;
+
+                daysEl.textContent = String(days);
+                hoursEl.textContent = pad(hours);
+                minutesEl.textContent = pad(minutes);
+                secondsEl.textContent = pad(seconds);
+            }
+
+            tick();
+            setInterval(tick, 1000);
+        })();
+    </script>
+
+</body>
+</html>
