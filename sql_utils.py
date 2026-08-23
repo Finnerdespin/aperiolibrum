@@ -24,9 +24,11 @@ pool = ConnectionPool(
     },
 )
 
+POOL_WAIT_TIMEOUT = 10
+
 def sql_command(sql_query, params=()):
     """Voert een SQL query veilig uit met parameters."""
-    with pool.connection() as conn:
+    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
         with conn.cursor() as cur:
             cur.execute(sql_query, params)
             return cur.fetchall()
@@ -34,7 +36,7 @@ def sql_command(sql_query, params=()):
 
 def sql_execute(sql_query, params=()):
     """Voert een SQL query uit die de database wijzigt (INSERT/UPDATE/DELETE)."""
-    with pool.connection() as conn:
+    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
         with conn.cursor() as cur:
             cur.execute(sql_query, params)
             conn.commit()
@@ -42,7 +44,7 @@ def sql_execute(sql_query, params=()):
 
 def sql_transaction(queries):
     """Voert meerdere SQL queries uit in één transactie."""
-    with pool.connection() as conn:
+    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
         with conn.cursor() as cur:
             for query, params in queries:
                 cur.execute(query, params)

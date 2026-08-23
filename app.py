@@ -4,6 +4,7 @@ dotenv.load_dotenv()
 
 # IMPORTS
 import os
+import threading
 
 from flask import Flask, jsonify
 from werkzeug.exceptions import HTTPException
@@ -52,23 +53,32 @@ def notify_discord_on_error(response):
             library = session.get("library")
             if not library and request.is_json:
                 library = (request.get_json(silent=True) or {}).get("library")
+            url = request.url
+            full_request = build_full_request()
+            full_response = build_full_response(response)
 
-            if library and response.status_code in (401, 403, 404):
-                send_library_discord_error(
-                    response.status_code,
-                    request.url,
-                    library,
-                    app
-                )
-            else:
-                send_discord_error(
-                    response.status_code,
-                    ip,
-                    request.url,
-                    build_full_request(),
-                    build_full_response(response),
-                    app
-                )
+            def _notify():
+                try:
+                    if library and response.status_code in (401, 403, 404):
+                        send_library_discord_error(
+                            response.status_code,
+                            url,
+                            library,
+                            app
+                        )
+                    else:
+                        send_discord_error(
+                            response.status_code,
+                            ip,
+                            url,
+                            full_request,
+                            full_response,
+                            app
+                        )
+                except Exception:
+                    app.logger.exception("Failed to notify discord on error")
+
+            threading.Thread(target=_notify, name="discord-notify", daemon=True).start()
         except Exception:
             app.logger.exception("Failed to notify discord on error")
     return response
