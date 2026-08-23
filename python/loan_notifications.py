@@ -7,8 +7,8 @@ from datetime import datetime, timedelta
 import psycopg
 from psycopg import sql
 
-from sql_utils import sql_command, sql_execute, users_table, books_table, loans_table
-from mail import send_email
+from python.sql_utils import sql_command, sql_execute, users_table, books_table, loans_table
+from python.mail import send_email
 
 logger = logging.getLogger(__name__)
 

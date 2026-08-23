@@ -1,8 +1,8 @@
 from datetime import date
 from flask import request, jsonify, render_template, redirect, url_for, Blueprint, session
-from sql_commands import *
-from sql_utils import *
-from utils import *
+from python.sql_commands import *
+from python.sql_utils import *
+from python.utils import *
 from flask_wtf import CSRFProtect
 
 import logging

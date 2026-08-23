@@ -1,5 +1,5 @@
-from sql_utils import *
-from loan_notifications import notify_available_reservations
+from python.sql_utils import *
+from python.loan_notifications import notify_available_reservations
 
 import threading
 import time

@@ -2,12 +2,12 @@ from datetime import datetime, timezone, timedelta
 import bcrypt
 from flask import Blueprint, jsonify, request
 from uuid import uuid4
-from sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
-from loan_notifications import notify_available_reservations, notify_loaned_reservation
-from utils import *
-from utils import _save_session_user
-from sql_utils import *
-from non_api_routes import csrf
+from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
+from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
+from python.utils import *
+from python.utils import _save_session_user
+from python.sql_utils import *
+from python.non_api_routes import csrf
 import re
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -15,7 +15,7 @@ import random
 import hmac
 import secrets
 
-from mail import send_email
+from python.mail import send_email
 
 import logging
 logger = logging.getLogger(__name__)

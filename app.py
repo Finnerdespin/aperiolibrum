@@ -3,16 +3,15 @@ dotenv.load_dotenv()
 
 
 # IMPORTS
-import os
 import threading
 
 from flask import Flask, jsonify
 from werkzeug.exceptions import HTTPException
-from discord import *
-from utils import *
-from non_api_routes import non_api_routes, csrf
-from api_routes import api_routes, limiter
-from loan_notifications import start_scheduler
+from python.discord import *
+from python.utils import *
+from python.non_api_routes import non_api_routes, csrf
+from python.api_routes import limiter, api_routes
+from python.loan_notifications import start_scheduler
 
 
 # Variablen
