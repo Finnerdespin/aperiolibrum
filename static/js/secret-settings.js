@@ -59,6 +59,7 @@ if (MODE === "panel") {
 
     genBtn.addEventListener("click", async () => {
         genStatus.textContent = "";
+        if (window.setButtonLoading) window.setButtonLoading(genBtn, true);
         try {
             const resp = await fetch("/api/secret/generate-link", {
                 method: "POST",
@@ -72,6 +73,8 @@ if (MODE === "panel") {
             genResult.classList.remove("invisible");
         } catch (err) {
             showToast(err.message || "Er ging iets mis.", "fail");
+        } finally {
+            if (window.setButtonLoading) window.setButtonLoading(genBtn, false);
         }
     });
 
