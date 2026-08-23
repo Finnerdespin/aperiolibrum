@@ -1,0 +1,255 @@
+/* ── AperioLibrum – Release landing page ── */
+:root {
+    --bg-main: #f5f5f5;
+    --text-main: #222;
+    --line: rgba(0, 0, 0, 0.1);
+    --brand: #c0ddcf;
+    --brand-dark: #acc6ba;
+    --accent: #2f6a52;
+    --accent-dark: #24523f;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--bg-main);
+    color: var(--text-main);
+    overflow-x: hidden;
+}
+
+/* ── Navbar ── */
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 40px;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.logo {
+    font-size: 22px;
+    font-weight: bold;
+    color: var(--accent);
+}
+
+.release-date-pill {
+    padding: 6px 16px;
+    background: rgba(192, 221, 207, 0.6);
+    color: var(--accent-dark);
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+}
+
+/* ── Hero ── */
+.hero {
+    text-align: center;
+    padding: 80px 40px 90px;
+    background:
+        radial-gradient(600px 300px at 15% 20%, rgba(192, 221, 207, 0.55), transparent),
+        radial-gradient(700px 350px at 85% 10%, rgba(192, 221, 207, 0.45), transparent),
+        linear-gradient(180deg, var(--bg-main) 0%, #ffffff 100%);
+}
+
+.hero-logo {
+    width: 110px;
+    height: 110px;
+    border-radius: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 8px 28px rgba(47, 106, 82, 0.18);
+}
+
+.hero-pill {
+    display: inline-block;
+    padding: 6px 16px;
+    background: rgba(192, 221, 207, 0.6);
+    color: var(--accent-dark);
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 999px;
+    margin-bottom: 22px;
+    letter-spacing: 0.3px;
+}
+
+.hero h1 {
+    font-size: 54px;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -1.5px;
+    line-height: 1.15;
+}
+
+.hero h1 .highlight {
+    color: var(--accent);
+}
+
+.hero-sub {
+    font-size: 20px;
+    max-width: 600px;
+    margin: 0 auto 48px;
+    color: #555;
+    line-height: 1.6;
+}
+
+/* ── Countdown ── */
+.countdown {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.count-card {
+    background: #fff;
+    border: 1px solid var(--brand-dark);
+    border-radius: 14px;
+    width: 130px;
+    padding: 22px 10px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 4px 14px rgba(47, 106, 82, 0.1);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.count-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(47, 106, 82, 0.16);
+}
+
+.count-value {
+    font-size: 42px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.count-label {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #666;
+}
+
+.count-sep {
+    font-size: 34px;
+    font-weight: 800;
+    color: var(--brand-dark);
+}
+
+.countdown.done .count-value {
+    animation: pulse 1.4s ease infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+}
+
+.countdown-note {
+    margin-top: 26px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #777;
+}
+
+/* ── Features Section ── */
+.features-section {
+    padding: 80px 40px;
+    text-align: center;
+    background: #fff;
+    border-top: 1px solid var(--line);
+}
+
+.features-section h2 {
+    font-size: 32px;
+    margin-bottom: 40px;
+    letter-spacing: -0.5px;
+}
+
+.features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 24px;
+    max-width: 960px;
+    margin: 0 auto;
+}
+
+.feature-card {
+    background: #fff;
+    padding: 28px 24px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    text-align: left;
+    transition: box-shadow 0.2s, transform 0.2s, border-color 0.2s;
+}
+
+.feature-card:hover {
+    box-shadow: 0 8px 24px rgba(47, 106, 82, 0.12);
+    transform: translateY(-3px);
+    border-color: var(--brand-dark);
+}
+
+.feature-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    background: rgba(192, 221, 207, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    line-height: 1;
+    margin-bottom: 14px;
+}
+
+.feature-card h3 {
+    font-size: 18px;
+    margin-bottom: 8px;
+}
+
+.feature-card p {
+    font-size: 14px;
+    line-height: 1.6;
+    color: #666;
+}
+
+/* ── Footer ── */
+.footer {
+    text-align: center;
+    padding: 30px 40px;
+    background: var(--bg-main);
+    border-top: 1px solid var(--line);
+    color: #888;
+    font-size: 14px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 700px) {
+    .hero h1 { font-size: 36px; }
+    .hero-sub { font-size: 17px; }
+    .hero { padding: 56px 20px 64px; }
+    .hero-logo { width: 84px; height: 84px; }
+    .countdown { gap: 8px; }
+    .count-card { width: 74px; padding: 16px 6px 12px; border-radius: 12px; }
+    .count-value { font-size: 26px; }
+    .count-label { font-size: 10px; letter-spacing: 0.5px; }
+    .count-sep { font-size: 20px; }
+    .features-section { padding: 60px 20px; }
+    .features-grid { grid-template-columns: 1fr; }
+    .navbar { padding: 14px 20px; }
+}
