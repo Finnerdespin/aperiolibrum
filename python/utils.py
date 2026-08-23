@@ -5,7 +5,7 @@ import psycopg
 from flask.wrappers import Response
 from flask import session
 from psycopg import sql
-from sql_utils import sql_execute
+from python.sql_utils import sql_execute
 
 import logging
 logger = logging.getLogger(__name__)

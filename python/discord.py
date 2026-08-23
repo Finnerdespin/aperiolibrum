@@ -4,7 +4,7 @@ import os
 import psycopg
 from datetime import datetime, timezone
 from flask import request
-from sql_utils import sql_command
+from python.sql_utils import sql_command
 
 import logging
 logger = logging.getLogger(__name__)
