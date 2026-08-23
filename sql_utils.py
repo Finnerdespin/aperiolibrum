@@ -9,7 +9,20 @@ logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 if DATABASE_URL is None: exit()
-pool = ConnectionPool(DATABASE_URL, min_size=2, max_size=10)
+pool = ConnectionPool(
+    DATABASE_URL,
+    min_size=2,
+    max_size=10,
+    max_idle=60,
+    max_lifetime=600,
+    check=ConnectionPool.check_connection,
+    kwargs={
+        "keepalives": 1,
+        "keepalives_idle": 30,
+        "keepalives_interval": 10,
+        "keepalives_count": 3,
+    },
+)
 
 def sql_command(sql_query, params=()):
     """Voert een SQL query veilig uit met parameters."""
