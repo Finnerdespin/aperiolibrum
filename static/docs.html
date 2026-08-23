@@ -313,6 +313,15 @@ ConnectionPool(
         <li>Bij succes wordt de link verbruikt, krijgt de persoon een normale sessie en gaat er async een mail naar alle accounts met rol <code>super_owner</code> (opgezocht via <code>_find_super_owner_emails()</code>) met naam, bibliotheek, tijdstip, IP en browser.</li>
         <li>De authenticatieketen (lockout, bcrypt, pogingen-teller) wordt gedeeld via <code>_check_credentials()</code> door zowel <code>login_form_handler_2</code> als het verify-endpoint.</li>
     </ul>
+    <h3>Beta-testers</h3>
+    <ul class="clean">
+        <li>Ledentabellen hebben de kolom <code>is_beta_tester BOOLEAN DEFAULT FALSE</code>. Inschakelen gaat alleen via Supabase:</li>
+    </ul>
+<pre><code>UPDATE db_users."&lt;bibliotheek&gt;" SET is_beta_tester = TRUE WHERE LOWER(TRIM(email)) = 'iemand@voorbeeld.nl';</code></pre>
+    <ul class="clean">
+        <li>De vlag komt bij inloggen (alle drie de flows) in de sessie als <code>session["is_beta"]</code>, en in de pagina als <code>&lt;body data-beta="1"&gt;</code> plus een BETA-badge in de statusregel.</li>
+        <li>Beta-functies afschermen: in templates <code>{% if session.get('is_beta') %} &hellip; {% endif %}</code>; in routes <code>if not session.get("is_beta"): abort(404)</code>; in JS <code>document.body.dataset.beta === "1"</code>.</li>
+    </ul>
 </section>
 
 <!-- ══════════════ 8. KERN ══════════════ -->

@@ -9,7 +9,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     {% block head %}{% endblock %}
 </head>
-<body>
+<body data-beta="{% if session.get('is_beta') %}1{% endif %}">
     <div class="layout">
         <aside class="sidebar">
             <div class="brand">
@@ -93,7 +93,7 @@
                     </button>
                 {% endif %}
             </div>
-            <p class="status-message">Ingelogd als {{ user_name }} ({{ role }})</p>
+            <p class="status-message">Ingelogd als {{ user_name }} ({{ role }}){% if session.get('is_beta') %} &middot; <span style="color: var(--primary); font-weight: 700;">BETA-tester</span>{% endif %}</p>
 
             {% block content %}{% endblock %}
         </main>

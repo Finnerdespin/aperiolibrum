@@ -284,7 +284,7 @@ def _check_credentials(library, email, password):
     Geeft (gebruikersrij, None) bij succes terug, anders (None, (response, status))."""
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, {0}, role, hashed_password, failed_login_attempts, locked_until FROM {1} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
+            sql.SQL("SELECT uuid, {0}, role, is_beta_tester, hashed_password, failed_login_attempts, locked_until FROM {1} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
                 full_name_sql(),
                 find_table("db_users", library),
             ),
@@ -297,7 +297,7 @@ def _check_credentials(library, email, password):
     if not rows:
         return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401)
 
-    user_uuid, full_name, role, hashed_password, failed_attempts, locked_until = rows[0]
+    user_uuid, full_name, role, is_beta_tester, hashed_password, failed_attempts, locked_until = rows[0]
 
     now = datetime.now(timezone.utc)
     if locked_until:
@@ -366,11 +366,12 @@ def login_form_handler_2():
         response, status = fail
         return response, status
 
-    user_uuid, full_name, role = user[0], user[1], user[2]
+    user_uuid, full_name, role, is_beta_tester = user[0], user[1], user[2], bool(user[3])
     session["library"] = library
     session["user"] = str(user_uuid)
     session["user_name"] = full_name
     session["user_role"] = role
+    session["is_beta"] = is_beta_tester
 
     return jsonify({"status": "success", "user": full_name, "role": role}), 200
 
@@ -476,7 +477,7 @@ def secret_verify_login():
         response, status = fail
         return response, status
 
-    user_uuid, full_name, role = user[0], user[1], user[2]
+    user_uuid, full_name, role, is_beta_tester = user[0], user[1], user[2], bool(user[3])
     if str(user_uuid) != str(t_user_uuid):
         return jsonify({"status": "fail", "message": "Dit account hoort niet bij deze verificatielink."}), 403
 
@@ -490,6 +491,7 @@ def secret_verify_login():
     session["user"] = str(user_uuid)
     session["user_name"] = full_name
     session["user_role"] = role
+    session["is_beta"] = is_beta_tester
     _notify_verification_success(full_name, t_library)
 
     return jsonify({"status": "success", "user": full_name, "role": role}), 200
@@ -620,7 +622,7 @@ def login_check_code():
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at, role, hashed_password FROM {0} WHERE uuid = %s").format(
+            sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at, role, is_beta_tester, hashed_password FROM {0} WHERE uuid = %s").format(
                 find_table("db_users", library)
             ),
             (user_uuid,),
@@ -632,7 +634,7 @@ def login_check_code():
     if not rows:
         return jsonify({"status": "fail", "message": "Gebruiker niet gevonden"}), 404
 
-    stored_code, stored_ip, expires_at, role, hashed_password = rows[0]
+    stored_code, stored_ip, expires_at, role, is_beta_tester, hashed_password = rows[0]
 
     if not stored_code or not stored_ip or not expires_at:
         return jsonify({"status": "fail", "message": "Geen code aangevraagd"}), 400
@@ -674,6 +676,7 @@ def login_check_code():
     session["user"] = user_uuid
     session["user_name"] = full_name
     session["user_role"] = role
+    session["is_beta"] = bool(is_beta_tester)
     has_password = hashed_password is not None and str(hashed_password).strip() not in ("", "NULL")
     return jsonify({"status": "success", "role": role, "has_password": has_password}), 200
 
