@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AperioLibrum - Documentatie</title>
+<link rel="icon" href="/static/images/favicon.ico">
+<style>
+:root {
+    --bg: #f5f3ee;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --muted: #6b7280;
+    --accent: #4f46e5;
+    --accent-soft: #eef0fe;
+    --border: #e3e0d8;
+    --code-bg: #14161d;
+    --code-ink: #dce1ec;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.65;
+}
+.wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 80px; }
+header.top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 28px;
+}
+header.top img { width: 42px; height: 42px; }
+header.top h1 { font-size: 1.6rem; margin: 0; }
+header.top p { margin: 0; color: var(--muted); font-size: .95rem; }
+nav.toc {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin-bottom: 28px;
+}
+nav.toc h2 { margin: 0 0 10px; font-size: 1rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+nav.toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 40px; }
+nav.toc li { margin: 4px 0; break-inside: avoid; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+nav.toc a:hover { text-decoration: underline; }
+section.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px 26px;
+    margin-bottom: 24px;
+}
+h2.sec { margin: 0 0 6px; font-size: 1.35rem; }
+p.lead { color: var(--muted); margin-top: 0; }
+h3 { margin: 26px 0 8px; font-size: 1.05rem; }
+code {
+    font-family: Consolas, "Cascadia Code", monospace;
+    background: var(--accent-soft);
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: .88em;
+}
+pre {
+    background: var(--code-bg);
+    color: var(--code-ink);
+    padding: 16px 18px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: .85rem;
+    line-height: 1.55;
+}
+pre code { background: none; padding: 0; color: inherit; }
+table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: .92rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: var(--accent-soft); font-weight: 600; }
+td code { white-space: nowrap; }
+.tag {
+    display: inline-block;
+    font-size: .72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 20px;
+    margin-right: 4px;
+    vertical-align: middle;
+}
+.tag-get  { background: #dcfce7; color: #166534; }
+.tag-post { background: #fef9c3; color: #854d0e; }
+.tag-del  { background: #fee2e2; color: #991b1b; }
+details {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 10px 0;
+    overflow: hidden;
+}
+summary {
+    cursor: pointer;
+    padding: 12px 16px;
+    font-weight: 600;
+    background: var(--accent-soft);
+    list-style-position: inside;
+}
+details > div { padding: 6px 16px 12px; }
+ul.clean { margin: 8px 0; padding-left: 22px; }
+li { margin: 4px 0; }
+.flow {
+    background: var(--code-bg);
+    color: var(--code-ink);
+    border-radius: 10px;
+    padding: 16px 18px;
+    font-family: Consolas, monospace;
+    font-size: .82rem;
+    overflow-x: auto;
+    white-space: pre;
+    line-height: 1.5;
+}
+footer.end { color: var(--muted); font-size: .88rem; text-align: center; margin-top: 36px; }
+@media (max-width: 700px) { nav.toc ol { columns: 1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+    <img src="/static/images/logo.svg" alt="AperioLibrum logo">
+    <div>
+        <h1>Documentatie</h1>
+        <p>Hoe AperioLibrum werkt &mdash; architectuur, database, API en frontend</p>
+    </div>
+</header>
+
+<nav class="toc">
+    <h2>Inhoud</h2>
+    <ol>
+        <li><a href="#overzicht">Overzicht</a></li>
+        <li><a href="#architectuur">Architectuur</a></li>
+        <li><a href="#structuur">Projectstructuur</a></li>
+        <li><a href="#database">Database-model</a></li>
+        <li><a href="#db-laag">Databaselaag (Python)</a></li>
+        <li><a href="#auth">Authenticatie &amp; sessies</a></li>
+        <li><a href="#rollen">Rollen &amp; rechten</a></li>
+        <li><a href="#kern">Kernfunctionaliteit</a></li>
+        <li><a href="#notificaties">Notificaties</a></li>
+        <li><a href="#frontend">Frontend</a></li>
+        <li><a href="#api">API-referentie</a></li>
+        <li><a href="#env">Omgevingsvariabelen</a></li>
+        <li><a href="#performance">Performance &amp; onderhoud</a></li>
+        <li><a href="#deploy">Deployment</a></li>
+    </ol>
+</nav>
+
+<!-- ══════════════ 1. OVERZICHT ══════════════ -->
+<section class="card" id="overzicht">
+    <h2 class="sec">1. Overzicht</h2>
+    <p class="lead">AperioLibrum is een multi-tenant bibliotheekbeheersysteem: meerdere bibliotheken delen &eacute;&eacute;n applicatie en &eacute;&eacute;n PostgreSQL-database, maar elk krijgt een eigen set tabellen.</p>
+    <ul class="clean">
+        <li><strong>Backend</strong>: Python + Flask, opgedeeld in twee blueprints (<code>non_api_routes</code> voor pagina's en exports, <code>api_routes</code> voor de JSON-API).</li>
+        <li><strong>Database</strong>: PostgreSQL bij Supabase, benaderd via de Supavisor transaction pooler met <code>psycopg</code> 3 en een verbindingspool.</li>
+        <li><strong>Frontend</strong>: Server-side gerenderde Jinja2-templates met vanilla JavaScript per pagina (geen framework, geen build-stap).</li>
+        <li><strong>E-mail</strong>: Resend (verificatiecodes, wachtwoordherstel, leenherinneringen).</li>
+        <li><strong>Foutafhandeling</strong>: onverwerkte fouten (HTTP &ge; 400) gaan automatisch naar een Discord-webhook.</li>
+        <li><strong>Hosting</strong>: Render (gunicorn), database bij Supabase.</li>
+    </ul>
+</section>
+
+<!-- ══════════════ 2. ARCHITECTUUR ══════════════ -->
+<section class="card" id="architectuur">
+    <h2 class="sec">2. Architectuur</h2>
+<pre class="flow">Browser
+   │  fetch()/form POST  (+ X-CSRFToken header)
+   ▼
+Render (gunicorn → Flask app.py)
+   ├── non_api_routes   → Jinja2 templates (pagina's, CSV/JSON-export)
+   ├── api_routes       → JSON-API (/api/...)
+   │      │
+   │      ▼
+   │   sql_utils.ConnectionPool ──► Supavisor pooler (:6543) ──► PostgreSQL
+   │
+   ├── loan_notifications.start_scheduler()  (achtergrondthread, dagelijkse mails)
+   ├── mail.py            (Resend API)
+   └── discord.py         (foutmeldingen → Discord-webhook)</pre>
+    <h3>Request-flow van een pagina</h3>
+    <ol class="clean">
+        <li>Browser vraagt bijvoorbeeld <code>/books/</code>.</li>
+        <li><code>non_api_routes.books()</code> controleert de sessie (<code>logged_in()</code>), voert de nodige query's uit (inclusief een eventueel gedrosselde <code>expire_reservations</code>) en rendert <code>templates/books/main.html</code>.</li>
+        <li>De template laadt zijn pagina-JavaScript van <code>/static/js/pages/books.js</code>; data zoals boekenlijsten worden meegegeven als <code>data-*</code>-attributen of als JSON in een <code>&lt;script type="application/json"&gt;</code>-blok.</li>
+        <li>Daarna praat de pagina uitsluitend nog via <code>fetch()</code> met de JSON-API onder <code>/api/...</code>.</li>
+    </ol>
+</section>
+
+<!-- ══════════════ 3. PROJECTSTRUCTUUR ══════════════ -->
+<section class="card" id="structuur">
+    <h2 class="sec">3. Projectstructuur</h2>
+<pre><code>app.py                     Flask-app, blueprints, error-handlers, Discord-hook, scheduler-start
+python/
+  non_api_routes.py        Alle pagina-routes + export-routes (Blueprint "non_api_routes")
+  api_routes.py            Alle /api/-routes + limiter (Blueprint "api_routes")
+  utils.py                 Sessie-hulpjes, rollen, e-mailchecks, client-ip, logincode-verzending
+  sql_utils.py             Verbindingspool + generieke query-hulpfuncties
+  sql_commands.py          Gedeelde SQL-operaties (reserveringen laten vervallen)
+  loan_notifications.py    Dagelijkse herinneringen + achtergrondthread
+  mail.py                  Resend-integratie (send_email)
+  discord.py               Foutpayload's + verzenden naar Discord-webhook
+add_indexes.py             Idempotent index-script (handmatig draaien tegen productie-DB)
+templates/
+  base.html                Layout met sidebar, CSRF-meta, toast-container
+  &lt;pagina&gt;/main.html       E&eacute;n map per pagina; bevat nauwelijks JS meer
+static/
+  style.css                Globale stijl
+  js/common.js             showToast()
+  js/base.js               Sessie-timeout, input-sanitizing, CSRF-fetch-patch, handleRefresh()
+  js/password-strength.js  Wachtwoordsterkte-meter
+  js/autocomplete.js       Autocomplete-invoerveld (uitlenen/terugbrengen/verlengen)
+  js/pages/&lt;pagina&gt;.js     Pagina-specifieke logica
+  js/auth/*.js, landing*.js Login-, registratie- en landingscripts</code></pre>
+</section>
+
+<!-- ══════════════ 4. DATABASE ══════════════ -->
+<section class="card" id="database">
+    <h2 class="sec">4. Database-model (multi-tenant)</h2>
+    <p class="lead">Elke bibliotheek heeft per domein een eigen tabel. De tabelnaam wordt veilig opgebouwd met <code>sql.Identifier("schema", library)</code>, zodat bibliotheeknamen nooit ge&iuml;njecteerd kunnen worden.</p>
+    <table>
+        <tr><th>Tabel</th><th>Inhoud</th></tr>
+        <tr><td><code>all_dbs</code></td><td>Register van alle bibliotheken: naam, instellingen (book_code_system, email_suffix, discord_webhook)</td></tr>
+        <tr><td><code>library_sessions</code></td><td>Sessietokens uit loginstap 1 (bibliotheek ontgrendelen), max. 30 dagen geldig</td></tr>
+        <tr><td><code>db_users.&lt;library&gt;</code></td><td>Leden: uuid, naam, rol, code, e-mail, hashed_password, use_password, missed, login_code(+ip/expiry)</td></tr>
+        <tr><td><code>books.&lt;library&gt;</code></td><td>Boeken: uuid, name, genre, state (available/loaned/reserved), code</td></tr>
+        <tr><td><code>loans.&lt;library&gt;</code></td><td>Uitleningen: book_uuid, user_uuid, uitgifte- en retourdatum</td></tr>
+        <tr><td><code>genres.&lt;library&gt;</code></td><td>Genres met afgekorte code die als boekcode-prefix dient</td></tr>
+        <tr><td><code>reservations.&lt;library&gt;</code></td><td>Reserveringen met status en missed-teller</td></tr>
+        <tr><td><code>public.demo_books</code></td><td>Publieke demogegevens voor de zoekfunctie op de landingspagina</td></tr>
+    </table>
+    <p>Bibliotheekcodesystemen worden bepaald door <code>all_dbs.book_code_system</code>: <code>genre</code> (genrecode + volgnummer), <code>initials</code> (initialen + volgnummer), <code>custom_prefix</code> of <code>custom</code> (vrij veld).</p>
+</section>
+
+<!-- ══════════════ 5. DB-LAAG ══════════════ -->
+<section class="card" id="db-laag">
+    <h2 class="sec">5. Databaselaag (Python)</h2>
+    <h3>Verbindingspool</h3>
+<pre><code># python/sql_utils.py
+ConnectionPool(
+    DATABASE_URL,                 # Supavisor transaction pooler, poort 6543
+    min_size=4, max_size=20,
+    max_idle=60, max_lifetime=600,
+    reconnect_timeout=60,
+    check=ConnectionPool.check_connection,   # dode verbindingen worden weggegooid
+    kwargs={
+        "keepalives": 1, "keepalives_idle": 30,
+        "keepalives_interval": 10, "keepalives_count": 3,
+        "connect_timeout": 5,     # hangende TCP/TLS-handshakes falen snel
+        "prepare_threshold": None,# geen prepared statements i.v.m. transaction pooling
+    },
+)</code></pre>
+    <h3>Query-hulpfuncties</h3>
+    <table>
+        <tr><th>Functie</th><th>Doel</th></tr>
+        <tr><td><code>sql_command(sql, params)</code></td><td>SELECT; geeft <code>fetchall()</code> terug</td></tr>
+        <tr><td><code>sql_execute(sql, params)</code></td><td>INSERT/UPDATE/DELETE met commit</td></tr>
+        <tr><td><code>sql_transaction(queries)</code></td><td>Meerdere queries in &eacute;&eacute;n transactie; geeft per query de rijen terug</td></tr>
+        <tr><td><code>sql_transaction_bulk(steps)</code></td><td>Zelfde, met <code>executemany</code> voor lijsten van parameter-tuples (imports)</td></tr>
+    </table>
+    <p>Alle vier lopen via <code>_with_retry()</code>: tijdelijke <code>OperationalError</code>s worden maximaal 3 keer opnieuw geprobeerd (met korte backoff). Een <code>PoolTimeout</code> wordt niet opnieuw geprobeerd maar direct doorgegeven.</p>
+</section>
+
+<!-- ══════════════ 6. AUTH ══════════════ -->
+<section class="card" id="auth">
+    <h2 class="sec">6. Authenticatie &amp; sessies</h2>
+    <h3>Loggen (bestaand account)</h3>
+    <ol class="clean">
+        <li><code>POST /api/form-handlers/login/1</code> &mdash; bibliotheeknaam valideren; token in <code>library_sessions</code> aanmaken en in <code>localStorage</code> bewaren.</li>
+        <li><code>POST /api/form-handlers/login/2</code> &mdash; e-mail + wachtwoord; bcrypt-check tegen <code>hashed_password</code>. Na <code>FAILED_LOGIN_MAX</code> (10) mislukte pogingen volgt een lock van 5 minuten.</li>
+    </ol>
+    <h3>Registreren (eerste login zonder wachtwoord)</h3>
+    <ol class="clean">
+        <li><code>POST /api/register/start</code> &mdash; account aanmaken (rol <code>user</code>, geen wachtwoord) en direct een code mailen.</li>
+        <li>Gebruiker typt de 6-cijferige code &rarr; <code>POST /api/login/check-code</code>.</li>
+        <li>De check valideert: code bestaat, niet verlopen (10 min), IP-netwerk komt overeen (prefix-vergelijking van <code>X-Forwarded-For</code>, zie <code>utils.client_ip()</code>/<code>ip_network_prefix()</code>) en de code zelf (constant-time via <code>hmac.compare_digest</code>).</li>
+        <li>Bij succes: codes wissen, sessie zetten. Heeft de gebruiker nog geen wachtwoord &rarr; stap 4: <code>POST /api/login/set-password</code> (bcrypt-hash opslaan).</li>
+        <li>Nieuwe code aanvragen kan via <code>POST /api/login/first-code</code> (max. 3 per 10 min).</li>
+    </ol>
+    <h3>Wachtwoord vergeten</h3>
+    <p><code>POST /api/forgot-password</code> stuurt een eenmalige herstel-link (token in de URL) &rarr; pagina <code>/reset-password/&lt;token&gt;</code> &rarr; <code>POST /api/reset-password</code>.</p>
+    <h3>Sessie &amp; beveiliging</h3>
+    <ul class="clean">
+        <li>Flask-sessie (ondertekende cookie) met <code>library</code>, <code>user</code>, <code>user_name</code>, <code>user_role</code>.</li>
+        <li>CSRF via Flask-WTF: token staat in <code>&lt;meta name="csrf-token"&gt;</code>; <code>base.js</code> plakt hem op elke niet-GET <code>fetch()</code>.</li>
+        <li>Rate limiting door Flask-Limiter: standaard 120 req/min per IP, plus strakere limieten op gevoelige endpoints (o.a. 5/min op code-checks).</li>
+        <li><code>base.js</code> logt na 60 minuten inactiviteit automatisch uit.</li>
+    </ul>
+</section>
+
+<!-- ══════════════ 7. ROLLEN ══════════════ -->
+<section class="card" id="rollen">
+    <h2 class="sec">7. Rollen &amp; rechten</h2>
+<pre><code>roles = {"owner": 4, "co-owner": 3, "admin": 2, "user": 1}</code></pre>
+    <p><code>is_allowed_to(rol)</code> slaagt als de eigen rang gelijk aan of hoger is dan gevraagd. In het kort:</p>
+    <table>
+        <tr><th>Rol</th><th>Kan o.a.</th></tr>
+        <tr><td><code>user</code></td><td>Boeken bekijken, zoeken, reserveren, eigen reserveringen annuleren, eigen wachtwoord wijzigen</td></tr>
+        <tr><td><code>admin</code></td><td>+ boeken/genres beheren, uitlenen/terugbrengen/verlengen, leden toevoegen/bewerken, historie en exports</td></tr>
+        <tr><td><code>co-owner</code></td><td>+ instellingen (webhook, codesysteem, e-mailsuffix), importeren</td></tr>
+        <tr><td><code>owner</code></td><td>+ rollen wijzigen, leden verwijderen, gemiste reserveringen resetten</td></tr>
+    </table>
+</section>
+
+<!-- ══════════════ 8. KERN ══════════════ -->
+<section class="card" id="kern">
+    <h2 class="sec">8. Kernfunctionaliteit</h2>
+    <h3>Reserveringen</h3>
+    <ul class="clean">
+        <li>Maximaal <code>RESERVATION_MAX_ACTIVE = 5</code> actieve reserveringen; wie er <code>RESERVATION_MAX_MISSED = 5</code> laat verstrijken wordt geblokkeerd tot een beheerder ze reset (<code>reset_member_reservations</code>).</li>
+        <li>Een gereserveerd boek moet binnen <code>RESERVATION_HOLD_DAYS = 7</code> opgehaald worden.</li>
+        <li><code>expire_reservations(library, throttle_seconds)</code> (sql_commands.py) zet verlopen reserveringen set-based terug naar beschikbaar via &eacute;&eacute;n CTE-query. Op lees-pagina's wordt hij maximaal &eacute;&eacute;nmaal per 60 seconden uitgevoerd (<code>EXPIRE_THROTTLE_SECONDS</code>); bij mutaties draait hij altijd.</li>
+    </ul>
+    <h3>Uitlenen</h3>
+    <p><code>POST /api/loans</code> controleert dat het boek <code>available</code> is (eventueel na expiratie) en de lener bestaat, zet de staat op <code>loaned</code> en maakt de lening aan &mdash; alles in &eacute;&eacute;n transactie. Terugbrengen en verlengen werken vergelijkbaar; bij terugbrengen wordt een eventuele wachtende reservering gepromoveerd en gemaild.</p>
+    <h3>Importeren (CSV/JSON)</h3>
+    <p>De drie import-endpoints (<code>/api/import/{books,users,genres}</code>) parsen het bestand server-side, lossen code-conflicten op en schrijven alles via <code>sql_transaction_bulk</code> in &eacute;&eacute;n transactie. Conflicten worden in het antwoord teruggegeven en in de UI getoond.</p>
+    <h3>Exports</h3>
+    <p><code>/export/{books,members,genres,loans}.{csv,json}</code> respecteren kolom- en filterkeuzes uit de exportmodal en streamen via <code>csv_response</code>/<code>json_response</code> (utils.py, met fpdf2 beschikbaar voor toekomstige PDF-export).</p>
+</section>
+
+<!-- ══════════════ 9. NOTIFICATIES ══════════════ -->
+<section class="card" id="notificaties">
+    <h2 class="sec">9. Notificaties</h2>
+    <h3>Dagelijkse mails (Resend)</h3>
+    <p><code>start_scheduler()</code> start een daemon-thread die elke dag om <code>NOTIFY_HOUR = 8</code> (lokale servertijd) over alle bibliotheken loopt:</p>
+    <ul class="clean">
+        <li><code>notify_due_loans</code> &mdash; herinnering: boek moet binnenkort terug</li>
+        <li><code>notify_overdue_loans</code> &mdash; waarschuwing: boek is te laat terug</li>
+    </ul>
+    <p>Bij het terugbrengen van een gereserveerd boek ontvangt de eerste reserveringshouder direct een "boek ligt voor je klaar"-mail.</p>
+    <h3>Discord-foutalerts</h3>
+    <p><code>app.after_request</code> spawn bij elke response &ge; 400 een daemon-thread die een compacte payload (status, IP, URL, request/response-samenvatting) naar <code>DISCORD_WEBHOOK_URL</code> stuurt. Bibliotheken kunnen ook hun eigen webhook instellen; dan krijgen zij bibliotheekspecifieke alerts (401/403/404).</p>
+</section>
+
+<!-- ══════════════ 10. FRONTEND ══════════════ -->
+<section class="card" id="frontend">
+    <h2 class="sec">10. Frontend</h2>
+    <h3>Script-lading</h3>
+    <ul class="clean">
+        <li><code>common.js</code> &mdash; <code>showToast(message, type)</code> (ook gebruikt door auth-pagina's die geen base.html erven).</li>
+        <li><code>base.js</code> &mdash; sessie-timeout, input-sanitizing, CSRF-fetch-patch en globale <code>handleRefresh()</code>.</li>
+        <li><code>js/pages/*.js</code> &mdash; paginalogica; wordt na de inhoud geladen, dus DOM is klaar.</li>
+    </ul>
+    <h3>Data van server naar JavaScript</h3>
+    <ul class="clean">
+        <li><strong>Data-attributen</strong> op de <code>&lt;script src&gt;</code>-tag voor simpele waarden, bv. <code>data-library="{{ library }}"</code>, gelezen via <code>document.currentScript.dataset</code>.</li>
+        <li><strong><code>&lt;script type="application/json"&gt;</code>-blokken</strong> voor lijsten (bv. <code>#lend-data</code>, <code>#users-data</code>): Jinja bouwt er letterlijk geldige JSON van en de pagina doet <code>JSON.parse(...textContent)</code>.</li>
+        <li>Jinja-rechtencontroles ({% raw %}{% if role in (...) %}{% endraw %}) worden in JS vertaald naar runtime-checks op elementbestaan of <code>ROLE</code>-waarde.</li>
+    </ul>
+    <h3>Vernieuwen zonder reload</h3>
+    <p>De vernieuw-knop roept <code>handleRefresh()</code> aan. Bestaat er een globaal <code>refreshPageData(callback)</code> (nu op de boekenpagina), dan worden alleen de data versgehaald inclusief localStorage-cache (<code>aperioBooks_&lt;library&gt;</code>, 5 min TTL); anders volgt een <code>location.reload()</code>.</p>
+</section>
+
+<!-- ══════════════ 11. API ══════════════ -->
+<section class="card" id="api">
+    <h2 class="sec">11. API-referentie</h2>
+    <p class="lead">Alle endpoints verwachten en antwoorden JSON (behalve waar vermeld). Authenticatie gaat via de Flask-sessie; mutaties vereisen het CSRF-token.</p>
+
+    <details open><div>
+    <h3>Publiek</h3>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/ping</code></td><td>Healthcheck</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/demo/books?q=</code></td><td>Demoboeken voor de landingspagina</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/robots.txt</code></td><td>Crawler-regels</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
+    <h3>Login &amp; registratie</h3>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/libraries</code></td><td>Bibliotheeknamen voor autocomplete</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/form-handlers/login/1</code></td><td>Bibliotheek ontgrendelen (sessietoken)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/form-handlers/login/session</code></td><td>Token hervatten</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/form-handlers/login/2</code></td><td>Inloggen met e-mail + wachtwoord</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/register/start</code></td><td>Account aanmaken + verificatiecode mailen</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/login/check-code</code></td><td>Code verifi&euml;ren (5/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/login/set-password</code></td><td>Eerste wachtwoord zetten</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/login/first-code</code></td><td>Nieuwe code aanvragen (3/10min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/forgot-password</code></td><td>Herstellink mailen</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/reset-password</code></td><td>Wachtwoord herstellen met token</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
+    <h3>Boeken &amp; genres</h3>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/books/all</code></td><td>Alle boeken + genres + reserveringsstatus (gedrosseerd)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/books</code></td><td>Boek toevoegen (admin+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek bewerken (admin+)</td></tr>
+        <tr><td><span class="tag tag-del">DEL</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek verwijderen (admin+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;/reserve</code></td><td>Reserveren (POST) / annuleren (DELETE)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/genres</code></td><td>Genre aanmaken</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/genres/rename</code></td><td>Genre hernoemen (+ codes herberekenen)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/genres/delete</code></td><td>Genre verwijderen</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
+    <h3>Uitleningen</h3>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/loans</code></td><td>Uitlenen (admin+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/loans/&lt;uuid&gt;/return</code></td><td>Terugbrengen (admin+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/loans/&lt;uuid&gt;/extend</code></td><td>Verlengen (admin+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/users/quick-add</code></td><td>Lener ter plekke aanmaken tijdens uitlenen</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
+    <h3>Leden &amp; beheer</h3>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/members</code></td><td>Lid aanmaken (admin+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/members/&lt;uuid&gt;/info</code></td><td>Naam/e-mail/code bewerken</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/members/&lt;uuid&gt;/role</code></td><td>Rol wijzigen (owner)</td></tr>
+        <tr><td><span class="tag tag-del">DEL</span><code>/api/members/&lt;uuid&gt;</code></td><td>Lid verwijderen (owner)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/members/&lt;uuid&gt;/password/change</code></td><td>Eigen wachtwoord wijzigen</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/members/&lt;uuid&gt;/reservations/reset</code></td><td>Gemiste reserveringen resetten (owner)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/settings/discord-webhook</code></td><td>Bibliotheek-webhook instellen (co-owner+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/settings/book-code-system</code></td><td>Codesysteem instellen (co-owner+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/settings/email-suffix</code></td><td>Toegestane e-mailsuffix (co-owner+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/import/{books|users|genres}</code></td><td>Bulkimport (co-owner+)</td></tr>
+    </table>
+    </div></details>
+</section>
+
+<!-- ══════════════ 12. ENV ══════════════ -->
+<section class="card" id="env">
+    <h2 class="sec">12. Omgevingsvariabelen</h2>
+    <table>
+        <tr><th>Variabele</th><th>Gebruikt in</th><th>Doel</th></tr>
+        <tr><td><code>DATABASE_URL</code></td><td>sql_utils.py</td><td>PostgreSQL-connectiestring (Supavisor pooler, poort 6543)</td></tr>
+        <tr><td><code>SECRET_KEY</code></td><td>app.py</td><td>Ondertekenen van de Flask-sessiecookie</td></tr>
+        <tr><td><code>RESEND_API_KEY</code></td><td>mail.py</td><td>Versturen van alle e-mails</td></tr>
+        <tr><td><code>DISCORD_WEBHOOK_URL</code></td><td>discord.py</td><td>Globale foutalerts</td></tr>
+        <tr><td><code>BASE_URL</code></td><td>loan_notifications.py</td><td>Basis-URL in mail-links</td></tr>
+    </table>
+    <p>Lokaal staan deze in <code>.env</code> (geladen met python-dotenv); op Render in de dashboard-omgevingsvariabelen.</p>
+</section>
+
+<!-- ══════════════ 13. PERFORMANCE ══════════════ -->
+<section class="card" id="performance">
+    <h2 class="sec">13. Performance &amp; onderhoud</h2>
+    <ul class="clean">
+        <li><strong>Indexes</strong>: <code>add_indexes.py</code> maakt idempotent trigram-indexen op <code>public.demo_books</code> en per-bibliotheek indexen aan. Draaien met <code>python add_indexes.py</code> (vereist <code>DATABASE_URL</code>).</li>
+        <li><strong>Caching</strong>: de boekenpagina cached haar dataset 5 minuten in <code>localStorage</code> en toont die direct; daarna wordt stilletjes ververst.</li>
+        <li><strong>Throttles</strong>: verlopen-reserveringen draait op leesroutes max. 1&times;/60s; <code>/api/books/all</code> is eveneens gedrosseerd.</li>
+        <li><strong>Bulk-imports</strong> gebruiken &eacute;&eacute;n transactie met <code>executemany</code> en vooraf berekende tellers i.p.v. per rij een MAX-query.</li>
+        <li><strong>Dashboard</strong> telt alles in &eacute;&eacute;n query via scalar-subqueries.</li>
+    </ul>
+</section>
+
+<!-- ══════════════ 14. DEPLOY ══════════════ -->
+<section class="card" id="deploy">
+    <h2 class="sec">14. Deployment</h2>
+    <ul class="clean">
+        <li>Platform: Render web service; start via <code>gunicorn app:app</code>.</li>
+        <li>Push naar de branch die Render volgt &rarr; automatische deploy. Let op: lokale commits moeten eerst naar die branch.</li>
+        <li>Database: Supabase-project; gebruik de <em>transaction pooler</em>-connectiestring (poort 6543) zodat de applicatie goed omgaat met korte-lived verbindingen.</li>
+        <li>Na grote schemawijzigingen: <code>add_indexes.py</code> eenmalig draaien.</li>
+        <li>Healthcheck: <code>GET /ping</code>.</li>
+    </ul>
+</section>
+
+<footer class="end">
+    AperioLibrum documentatie &mdash; gegenereerd bij de codebasis; pas gerust aan als iets verandert.
+</footer>
+
+</div>
+</body>
+</html>

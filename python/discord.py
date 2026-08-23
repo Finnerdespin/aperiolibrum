@@ -2,14 +2,19 @@ import json
 import urllib.request
 import os
 import psycopg
+import logging
 from datetime import datetime, timezone
 from flask import request
 from python.sql_utils import sql_command
 
-import logging
 logger = logging.getLogger(__name__)
-
 DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL")
+LIBRARY_ERROR_DESCRIPTIONS = {
+    400: "Bad request",
+    401: "Invalid or missing login credentials",
+    403: "You do not have permission to access this page",
+    405: "This action is not allowed",
+}
 
 
 def discord_error_payload(status_code, ip, target_url, full_request, full_response):
@@ -87,13 +92,6 @@ def send_discord_error(status_code, ip, target_url, full_request, full_response,
     except Exception:
         app.logger.exception("Discord webhook send failed")
 
-
-LIBRARY_ERROR_DESCRIPTIONS = {
-    400: "Bad request",
-    401: "Invalid or missing login credentials",
-    403: "You do not have permission to access this page",
-    405: "This action is not allowed",
-}
 
 
 def discord_library_payload(status_code, target_url):

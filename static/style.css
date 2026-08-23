@@ -723,7 +723,7 @@ button#backToUsersFromCodeBtn:hover {
 
 .member-edit-panel h3 {
     margin: 0 0 4px;
-    color: var(--primary);
+    color: var(--text-main);
     font-size: 18px;
 }
 
@@ -1224,7 +1224,7 @@ button#backToUsersFromCodeBtn:hover {
 
 .import-section h3 {
     margin: 0 0 12px;
-    color: var(--primary);
+    color: var(--text-main);
 }
 
 .import-options {

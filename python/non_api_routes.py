@@ -1,5 +1,5 @@
 from datetime import date
-from flask import request, jsonify, render_template, redirect, url_for, Blueprint, session
+from flask import render_template, redirect, url_for, Blueprint, send_from_directory, current_app
 from python.sql_commands import *
 from python.sql_utils import *
 from python.utils import *
@@ -23,6 +23,11 @@ def home():
 @non_api_routes.route("/ping")
 def ping():
     return "pong"
+
+
+@non_api_routes.route("/docs/")
+def docs():
+    return send_from_directory(current_app.static_folder, "docs.html")
 
 
 @non_api_routes.route("/login/")
@@ -76,7 +81,7 @@ def book_detail(book_uuid):
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code FROM {0} WHERE uuid = %s").format(books_table(library)),
+            sql.SQL("SELECT uuid, name, state, genre, code FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if rows:
@@ -90,7 +95,7 @@ def book_detail(book_uuid):
 
     try:
         genre_rows = sql_command(
-            sql.SQL("SELECT name FROM {0} ORDER BY name").format(genres_table(library))
+            sql.SQL("SELECT name FROM {0} ORDER BY name").format(find_table("genres", library))
         )
         genres = [r[0] for r in genre_rows]
     except psycopg.Error as e:
@@ -111,8 +116,8 @@ def book_detail(book_uuid):
                        WHERE r.book_uuid = %s AND r.status = 'active'
                        ORDER BY r.reserved_at""").format(
                 full_name_sql(),
-                reservations_table(library),
-                users_table(library),
+                find_table("reservations", library),
+                find_table("db_users", library),
             ),
             (book_uuid,),
         )
@@ -129,13 +134,13 @@ def book_detail(book_uuid):
     try:
         count_rows = sql_command(
             sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active'").format(
-                reservations_table(library)
+                find_table("reservations", library)
             ),
             (user_uuid,),
         )
         my_active = count_rows[0][0] if count_rows and count_rows[0][0] else 0
         strike_rows = sql_command(
-            sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
             (user_uuid,),
         )
         missed = strike_rows[0][0] if strike_rows and strike_rows[0][0] else 0
@@ -162,7 +167,7 @@ def book_detail(book_uuid):
 def genres_menu():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -173,8 +178,8 @@ def genres_menu():
                        LEFT JOIN {1} b ON b.genre = g.name
                        GROUP BY g.name, g.code
                        ORDER BY g.name""").format(
-                genres_table(library),
-                books_table(library),
+                find_table("genres", library),
+                find_table("books", library),
             )
         )
         genres = [{"name": r[0], "code": r[1], "book_count": r[2]} for r in rows]
@@ -189,7 +194,7 @@ def genres_menu():
 def users_menu():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -201,7 +206,7 @@ def users_menu():
                               code, missed_reservations, first_name, middle_name, last_name, email
                        FROM {1} ORDER BY last_name, first_name""").format(
                 full_name_sql(),
-                users_table(library),
+                find_table("db_users", library),
             )
         )
         members = [
@@ -231,7 +236,7 @@ def users_menu():
 def member_menu(user_uuid):
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged() and session.get("user") != user_uuid:
+    if not is_allowed_to("admin") and session.get("user") != user_uuid:
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -243,7 +248,7 @@ def member_menu(user_uuid):
         mrows = sql_command(
             sql.SQL("SELECT uuid, {0}, role, code FROM {1} WHERE uuid = %s").format(
                 full_name_sql(),
-                users_table(library),
+                find_table("db_users", library),
             ),
             (user_uuid,),
         )
@@ -262,8 +267,8 @@ def member_menu(user_uuid):
                            JOIN {1} b ON b.uuid = l.book_uuid
                            WHERE l.user_uuid = %s
                            ORDER BY l.loaned_at DESC""").format(
-                    loans_table(library),
-                    books_table(library),
+                    find_table("loans", library),
+                    find_table("books", library),
                 ),
                 (user_uuid,),
             )
@@ -309,7 +314,7 @@ def member_menu(user_uuid):
 def dashboard_menu():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -325,10 +330,10 @@ def dashboard_menu():
                            (SELECT COUNT(*)::int FROM {1}),
                            (SELECT COUNT(*)::int FROM {2}),
                            (SELECT COUNT(*)::int FROM {3} WHERE returned_at IS NULL AND due_date < CURRENT_DATE)""").format(
-                books_table(library),
-                users_table(library),
-                genres_table(library),
-                loans_table(library),
+                find_table("books", library),
+                find_table("db_users", library),
+                find_table("genres", library),
+                find_table("loans", library),
             )
         )
         stats["total_books"], stats["loaned_books"], stats["members"], stats["genres"], stats["overdue"] = rows[0]
@@ -342,9 +347,9 @@ def dashboard_menu():
                        ORDER BY l.loaned_at DESC
                        LIMIT 10""").format(
                 full_name_sql(),
-                loans_table(library),
-                books_table(library),
-                users_table(library),
+                find_table("loans", library),
+                find_table("books", library),
+                find_table("db_users", library),
             )
         )
         recent_loans = [
@@ -360,7 +365,7 @@ def dashboard_menu():
 
         genre_rows = sql_command(
             sql.SQL("SELECT genre, COUNT(*)::int FROM {0} GROUP BY genre ORDER BY 2 DESC, 1").format(
-                books_table(library)
+                find_table("books", library)
             )
         )
         genre_counts = [{"label": r[0] or "Geen genre", "count": r[1]} for r in genre_rows]
@@ -369,7 +374,7 @@ def dashboard_menu():
             sql.SQL("""SELECT to_char(date_trunc('month', loaned_at), 'YYYY-MM'), COUNT(*)::int
                        FROM {0}
                        WHERE loaned_at >= date_trunc('month', now()) - interval '11 months'
-                       GROUP BY 1 ORDER BY 1""").format(loans_table(library))
+                       GROUP BY 1 ORDER BY 1""").format(find_table("loans", library))
         )
         loans_per_month = [{"month": r[0], "count": r[1]} for r in month_rows]
     except psycopg.Error as e:
@@ -410,9 +415,9 @@ def loans_menu():
                        WHERE l.returned_at IS NULL
                        ORDER BY l.loaned_at DESC""").format(
                 full_name_sql(),
-                loans_table(library),
-                books_table(library),
-                users_table(library),
+                find_table("loans", library),
+                find_table("books", library),
+                find_table("db_users", library),
             )
         )
         loans = [
@@ -435,8 +440,8 @@ def loans_menu():
                        WHERE r.status = 'active'
                        ORDER BY r.reserved_at""").format(
                 full_name_sql(),
-                reservations_table(library),
-                users_table(library),
+                find_table("reservations", library),
+                find_table("db_users", library),
             )
         )
         for ruuid, rname in rrows:
@@ -471,9 +476,9 @@ def _loan_form_data(library):
                        WHERE b.state IN ('available', 'reserved')
                        ORDER BY b.name""").format(
                 full_name_sql(),
-                books_table(library),
-                users_table(library),
-                reservations_table(library),
+                find_table("books", library),
+                find_table("db_users", library),
+                find_table("reservations", library),
             )
         )
         available_books = [
@@ -484,7 +489,7 @@ def _loan_form_data(library):
         user_rows = sql_command(
             sql.SQL("SELECT uuid, {0} FROM {1} ORDER BY last_name, first_name").format(
                 full_name_sql(),
-                users_table(library),
+                find_table("db_users", library),
             )
         )
         users = [{"uuid": str(r[0]), "name": r[1]} for r in user_rows]
@@ -497,9 +502,9 @@ def _loan_form_data(library):
                        WHERE l.returned_at IS NULL
                        ORDER BY b.name""").format(
                 full_name_sql(),
-                loans_table(library),
-                books_table(library),
-                users_table(library),
+                find_table("loans", library),
+                find_table("books", library),
+                find_table("db_users", library),
             )
         )
         open_loans = [
@@ -519,7 +524,7 @@ def _loan_form_data(library):
 def loans_lend():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -536,7 +541,7 @@ def loans_lend():
 def loans_return():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -552,7 +557,7 @@ def loans_return():
 def loans_extend():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -582,8 +587,8 @@ def reservations_menu():
                        JOIN {1} b ON b.uuid = r.book_uuid
                        WHERE r.user_uuid = %s
                        ORDER BY r.reserved_at DESC""").format(
-                reservations_table(library),
-                books_table(library),
+                find_table("reservations", library),
+                find_table("books", library),
             ),
             (user_uuid,),
         )
@@ -601,7 +606,7 @@ def reservations_menu():
         ]
 
         strike_rows = sql_command(
-            sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
             (user_uuid,),
         )
         missed = strike_rows[0][0] if strike_rows and strike_rows[0][0] else 0
@@ -629,7 +634,7 @@ def logout():
 def owner_settings_menu():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -660,7 +665,7 @@ def owner_settings_menu():
 def history_menu():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -674,9 +679,9 @@ def history_menu():
                        ORDER BY l.loaned_at DESC
                        LIMIT 200""").format(
                 full_name_sql(),
-                loans_table(library),
-                books_table(library),
-                users_table(library),
+                find_table("loans", library),
+                find_table("books", library),
+                find_table("db_users", library),
             )
         )
         history = [
@@ -701,7 +706,7 @@ def history_menu():
 def export_books():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -730,7 +735,7 @@ def export_books():
         rows = sql_command(
             sql.SQL("SELECT {0} FROM {1}{2} ORDER BY name").format(
                 sql.SQL(col_select),
-                books_table(library),
+                find_table("books", library),
                 sql.SQL(where),
             ),
             tuple(params) if params else None,
@@ -745,7 +750,7 @@ def export_books():
 def export_books_json():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -774,7 +779,7 @@ def export_books_json():
         rows = sql_command(
             sql.SQL("SELECT {0} FROM {1}{2} ORDER BY name").format(
                 sql.SQL(col_select),
-                books_table(library),
+                find_table("books", library),
                 sql.SQL(where),
             ),
             tuple(params) if params else None,
@@ -790,7 +795,7 @@ def export_books_json():
 def export_members():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -815,7 +820,7 @@ def export_members():
         rows = sql_command(
             sql.SQL("SELECT {0} FROM {1}{2} ORDER BY last_name, first_name").format(
                 sql.SQL(col_select),
-                users_table(library),
+                find_table("db_users", library),
                 sql.SQL(where),
             ),
             tuple(params) if params else None,
@@ -830,7 +835,7 @@ def export_members():
 def export_members_json():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -855,7 +860,7 @@ def export_members_json():
         rows = sql_command(
             sql.SQL("SELECT {0} FROM {1}{2} ORDER BY last_name, first_name").format(
                 sql.SQL(col_select),
-                users_table(library),
+                find_table("db_users", library),
                 sql.SQL(where),
             ),
             tuple(params) if params else None,
@@ -871,14 +876,14 @@ def export_members_json():
 def export_genres():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
     try:
         rows = sql_command(
             sql.SQL("SELECT name, code FROM {0} ORDER BY name").format(
-                genres_table(library)
+                find_table("genres", library)
             )
         )
     except psycopg.Error as e:
@@ -891,14 +896,14 @@ def export_genres():
 def export_genres_json():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
     try:
         rows = sql_command(
             sql.SQL("SELECT name, code FROM {0} ORDER BY name").format(
-                genres_table(library)
+                find_table("genres", library)
             )
         )
     except psycopg.Error as e:
@@ -912,7 +917,7 @@ def export_genres_json():
 def export_loans():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_privileged():
+    if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -955,9 +960,9 @@ def export_loans():
                        {4}
                        ORDER BY l.loaned_at DESC""").format(
                 sql.SQL(col_select),
-                loans_table(library),
-                books_table(library),
-                users_table(library),
+                find_table("loans", library),
+                find_table("books", library),
+                find_table("db_users", library),
                 sql.SQL(where),
             ),
             tuple(params) if params else None,

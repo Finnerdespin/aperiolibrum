@@ -1,14 +1,32 @@
+from flask.wrappers import Response
+from datetime import datetime, timezone, timedelta
+from flask import session, request
+from psycopg import sql
+from random import *
+from python.mail import send_email
+from python.sql_utils import sql_execute, sql_command, find_table
+import logging
 import io
 import csv
 import json as _json
 import psycopg
-from flask.wrappers import Response
-from flask import session
-from psycopg import sql
-from python.sql_utils import sql_execute
+import re
 
-import logging
 logger = logging.getLogger(__name__)
+
+# LOGIN VARS
+LOGIN_CODE_LENGTH = 6
+LOGIN_CODE_EXPIRY_MINUTES = 10
+
+# MAIL VARS
+FIRST_LOGIN_CODE_TEMPLATE_ID = "first-login-code"
+FIRST_LOGIN_CODE_SENDER_EMAIL = "register@aperiolibrum.com"
+FIRST_LOGIN_CODE_SENDER_NAME = "AperioLibrum | Eerste login"
+SUPPORT_EMAIL = "mailto:contact@aperiolibrum.com"
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+# ROLE VARS
+roles = {"owner": 4, "co-owner": 3, "admin": 2, "user": 1}
 
 
 def csv_response(filename, header, rows):
@@ -35,32 +53,14 @@ def full_name_sql():
 
 
 def logged_in():
+    """Checkt of er is ingelogd"""
     return bool(session.get("library") and session.get("user"))
 
 
-def is_privileged():
-    return session.get("user_role") in ("owner", "co-owner", "admin")
 
-
-def is_owner_level():
-    """Owner of co-owner: mag wachtwoorden en rechten wijzigen."""
-    return session.get("user_role") in ("owner", "co-owner")
-
-def can_manage_books():
-    """Eigenaar, co-eigenaar en beheerder: boeken en leningen beheren."""
-    return session.get("user_role") in ("owner", "co-owner", "admin")
-
-def can_manage_genres():
-    """Eigenaar, co-eigenaar en beheerder: genres beheren."""
-    return session.get("user_role") in ("owner", "co-owner", "admin")
-
-def can_manage_members():
-    """Eigenaar, co-eigenaar en beheerder: leden beheren."""
-    return session.get("user_role") in ("owner", "co-owner", "admin")
-
-def can_export():
-    """Eigenaar, co-eigenaar en beheerder: data exporteren."""
-    return session.get("user_role") in ("owner", "co-owner", "admin")
+def is_allowed_to(needed_permission):
+    """Checkt of de rol hetzelfde of meer kan dan de gevraagde rol"""
+    return roles[str(session.get("user_role"))] >= roles[needed_permission]
 
 
 def _save_session_user(library, user_name, token):
@@ -73,3 +73,99 @@ def _save_session_user(library, user_name, token):
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
+
+
+def is_valid_email(value):
+    """Checkt of de email geldig is"""
+    return bool(value) and EMAIL_PATTERN.match(value) is not None
+
+
+def normalize_email(value):
+    """Geeft een lowercase gestripte email terug"""
+    email = (value or "").strip().lower()
+    return email or None
+
+
+def load_email_suffix(library):
+    """Geeft de ingestelde e-mailsuffix van een bibliotheek terug, of None als er geen is."""
+    rows = sql_command("SELECT email_suffix FROM all_dbs WHERE name_db = %s", (library,))
+    if not rows or not rows[0][0]:
+        return None
+    suffix = str(rows[0][0]).strip().lower().lstrip("@")
+    return suffix or None
+
+
+def email_allowed(email, suffix):
+    """Controleert of het e-mailadres eindigt op de suffix (hoofdletterongevoelig)."""
+    if not suffix:
+        return True
+    return (email or "").strip().lower().endswith(suffix)
+
+
+def email_conflict(library, email, exclude_uuid=None):
+    """Geeft True terug als er al een account bestaat met dit e-mailadres."""
+    query = "SELECT 1 FROM {0} WHERE LOWER(TRIM(email)) = %s"
+    params = [email]
+    if exclude_uuid:
+        query += " AND uuid != %s"
+        params.append(exclude_uuid)
+    rows = sql_command(sql.SQL(query + " LIMIT 1").format(find_table("db_users", library)), tuple(params))
+    return bool(rows)
+
+
+def client_ip():
+    """Geeft het publieke client-IP terug: eerste hop uit X-Forwarded-For, anders remote_addr."""
+    xff = request.headers.get("X-Forwarded-For", "")
+    if xff:
+        return xff.split(",")[0].strip()
+    return (request.remote_addr or "").strip()
+
+
+def ip_network_prefix(value):
+    """Geeft een grof netwerkprefix terug zodat kleine IP-wissels (DHCP, mobiele wissel) geen probleem zijn."""
+    ip = (value or "").split(",")[0].strip().split("%")[0]
+    if ":" in ip:
+        return ":".join(ip.split(":")[:4])
+    parts = ip.split(".")
+    return ".".join(parts[:3]) if len(parts) == 4 else ip
+
+
+def send_login_code(library, user_uuid, full_name, recipient_email):
+    """Genereert een logincode, slaat die op en verstuurt hem per e-mail."""
+    ip = client_ip()
+    code = str(randint(10 ** (LOGIN_CODE_LENGTH - 1), 10**LOGIN_CODE_LENGTH - 1))
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=LOGIN_CODE_EXPIRY_MINUTES)
+
+    sql_execute(
+        sql.SQL("UPDATE {0} SET login_code = %s, login_code_ip = %s, login_code_expires_at = %s WHERE uuid = %s").format(
+            find_table("db_users", library)
+        ),
+        (code, ip, expires_at, user_uuid),
+    )
+
+    send_email(
+        FIRST_LOGIN_CODE_TEMPLATE_ID,
+        FIRST_LOGIN_CODE_SENDER_NAME,
+        FIRST_LOGIN_CODE_SENDER_EMAIL,
+        recipient_email,
+        first_name=full_name,
+        verification_code=int(code),
+        library_name=str(library),
+        support_email=SUPPORT_EMAIL,
+    )
+
+
+def suffix_rejected_message(suffix):
+    """Geeft het bericht terug voor het suffix, indien geweigerd"""
+    if suffix:
+        return f"Dit e-mailadres is niet toegestaan voor deze bibliotheek. Gebruik een adres dat eindigt op {suffix}."
+    return "Dit e-mailadres is niet toegestaan voor deze bibliotheek."
+
+
+def base_url():
+    """Geeft de BASE_URL terug"""
+    root_url = request.url_root.rstrip("/")
+    forwarded_proto = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip()
+    if forwarded_proto == "https" and root_url.startswith("http://"):
+        root_url = "https://" + root_url[len("http://"):]
+    return root_url

@@ -1,6 +1,5 @@
 from python.sql_utils import *
 from python.loan_notifications import notify_available_reservations
-
 import threading
 import time
 
@@ -21,15 +20,15 @@ def update_reserved_books(library):
                         WHERE b.state = 'reserved'
                         AND NOT EXISTS (SELECT 1 FROM {1} r
                                         WHERE r.book_uuid = b.uuid AND r.status = 'active')""").format(
-                books_table(library),
-                reservations_table(library),
+                find_table("books", library),
+                find_table("reservations", library),
             ))
             cur.execute(sql.SQL("""UPDATE {0} b SET state = 'reserved'
                         WHERE b.state = 'available'
                         AND EXISTS (SELECT 1 FROM {1} r
                                     WHERE r.book_uuid = b.uuid AND r.status = 'active')""").format(
-                books_table(library),
-                reservations_table(library),
+                find_table("books", library),
+                find_table("reservations", library),
             ))
             cur.execute(sql.SQL("""UPDATE {1} r SET expires_at = now() + make_interval(days => %s)
                         WHERE r.expires_at IS NULL
@@ -43,8 +42,8 @@ def update_reserved_books(library):
                             JOIN {0} b ON b.uuid = s.book_uuid
                             WHERE b.state = 'reserved'
                         ) RETURNING r.book_uuid, r.user_uuid""").format(
-                books_table(library),
-                reservations_table(library),
+                find_table("books", library),
+                find_table("reservations", library),
             ), (RESERVATION_HOLD_DAYS,))
             promoted = cur.fetchall()
         conn.commit()
@@ -80,8 +79,8 @@ def expire_reservations(library, throttle_seconds=None):
                     UPDATE {1} u
                     SET missed_reservations = missed_reservations + 1
                     WHERE u.uuid IN (SELECT DISTINCT user_uuid FROM expired)""").format(
-                reservations_table(library),
-                users_table(library),
+                find_table("reservations", library),
+                find_table("db_users", library),
             ))
         conn.commit()
 

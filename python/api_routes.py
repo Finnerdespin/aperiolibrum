@@ -1,36 +1,40 @@
 from datetime import datetime, timezone, timedelta
-import bcrypt
 from flask import Blueprint, jsonify, request
 from uuid import uuid4
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.utils import *
 from python.utils import _save_session_user
+from python.mail import send_email
 from python.sql_utils import *
 from python.non_api_routes import csrf
-import re
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+import re
+import bcrypt
 import random
 import hmac
 import secrets
-
-from python.mail import send_email
-
 import logging
-logger = logging.getLogger(__name__)
+
 
 api_routes = Blueprint("api_routes", __name__)
-LIBRARY_SESSION_MAX_AGE_DAYS = 30
+logger = logging.getLogger(__name__)
 limiter = Limiter(key_func=get_remote_address, default_limits=["120 per minute"], storage_uri="memory://")
+
+# LOGIN VARS
 FAILED_LOGIN_MAX = 10
 FAILED_LOGIN_LOCK_MINUTES = 5
 LOGIN_CODE_LENGTH = 6
 LOGIN_CODE_EXPIRY_MINUTES = 10
+
+# RESERVATION VARS
 RESERVATION_MAX_MISSED = 5
 RESERVATION_MAX_ACTIVE = 5
 RESERVATION_HOLD_DAYS = 7
+LIBRARY_SESSION_MAX_AGE_DAYS = 30
 
+# MAIL VARS
 WELCOME_MAIL_TEMPLATE_ID = "welcome-mail"
 WELCOME_MAIL_SENDER_EMAIL = "finn.rijnhout@aperiolibrum.com"
 WELCOME_MAIL_SENDER_NAME = "Finn Rijnhout"
@@ -41,100 +45,8 @@ FIRST_LOGIN_CODE_TEMPLATE_ID = "first-login-code"
 FIRST_LOGIN_CODE_SENDER_EMAIL = "register@aperiolibrum.com"
 FIRST_LOGIN_CODE_SENDER_NAME = "AperioLibrum | Eerste login"
 SUPPORT_EMAIL = "mailto:contact@aperiolibrum.com"
-
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-
-def _is_valid_email(value):
-    return bool(value) and EMAIL_PATTERN.match(value) is not None
-
-
-def _normalize_email(value):
-    email = (value or "").strip().lower()
-    return email or None
-
-
-def _load_email_suffix(library):
-    """Geeft de ingestelde e-mailsuffix van een bibliotheek terug, of None als er geen is."""
-    rows = sql_command("SELECT email_suffix FROM all_dbs WHERE name_db = %s", (library,))
-    if not rows or not rows[0][0]:
-        return None
-    suffix = str(rows[0][0]).strip().lower().lstrip("@")
-    return suffix or None
-
-
-def _email_allowed(email, suffix):
-    """Controleert of het e-mailadres eindigt op de suffix (hoofdletterongevoelig)."""
-    if not suffix:
-        return True
-    return (email or "").strip().lower().endswith(suffix)
-
-
-def _email_conflict(library, email, exclude_uuid=None):
-    """Geeft True terug als er al een account bestaat met dit e-mailadres."""
-    query = "SELECT 1 FROM {0} WHERE LOWER(TRIM(email)) = %s"
-    params = [email]
-    if exclude_uuid:
-        query += " AND uuid != %s"
-        params.append(exclude_uuid)
-    rows = sql_command(sql.SQL(query + " LIMIT 1").format(users_table(library)), tuple(params))
-    return bool(rows)
-
-
-def _client_ip():
-    """Geeft het publieke client-IP terug: eerste hop uit X-Forwarded-For, anders remote_addr."""
-    xff = request.headers.get("X-Forwarded-For", "")
-    if xff:
-        return xff.split(",")[0].strip()
-    return (request.remote_addr or "").strip()
-
-
-def _ip_network_prefix(value):
-    """Geeft een grof netwerkprefix terug zodat kleine IP-wissels (DHCP, mobiele wissel) geen probleem zijn."""
-    ip = (value or "").split(",")[0].strip().split("%")[0]
-    if ":" in ip:
-        return ":".join(ip.split(":")[:4])
-    parts = ip.split(".")
-    return ".".join(parts[:3]) if len(parts) == 4 else ip
-
-
-def _send_login_code(library, user_uuid, full_name, recipient_email):
-    """Genereert een logincode, slaat die op en verstuurt hem per e-mail."""
-    ip = _client_ip()
-    code = str(random.randint(10 ** (LOGIN_CODE_LENGTH - 1), 10**LOGIN_CODE_LENGTH - 1))
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=LOGIN_CODE_EXPIRY_MINUTES)
-
-    sql_execute(
-        sql.SQL("UPDATE {0} SET login_code = %s, login_code_ip = %s, login_code_expires_at = %s WHERE uuid = %s").format(
-            users_table(library)
-        ),
-        (code, ip, expires_at, user_uuid),
-    )
-
-    send_email(
-        FIRST_LOGIN_CODE_TEMPLATE_ID,
-        FIRST_LOGIN_CODE_SENDER_NAME,
-        FIRST_LOGIN_CODE_SENDER_EMAIL,
-        recipient_email,
-        first_name=full_name,
-        verification_code=int(code),
-        library_name=str(library),
-        support_email=SUPPORT_EMAIL,
-    )
-
-
-def _suffix_rejected_message(suffix):
-    if suffix:
-        return f"Dit e-mailadres is niet toegestaan voor deze bibliotheek. Gebruik een adres dat eindigt op @{suffix}."
-    return "Dit e-mailadres is niet toegestaan voor deze bibliotheek."
-
-
-def _base_url():
-    root_url = request.url_root.rstrip("/")
-    forwarded_proto = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip()
-    if forwarded_proto == "https" and root_url.startswith("http://"):
-        root_url = "https://" + root_url[len("http://"):]
-    return root_url
 
 
 @api_routes.route("/robots.txt")
@@ -176,7 +88,7 @@ def list_libraries():
 @api_routes.route("/api/settings/discord-webhook", methods=["POST"])
 def save_discord_webhook():
     library = session.get("library")
-    if not library or not is_owner_level():
+    if not library or not is_allowed_to("co-owner"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -200,7 +112,7 @@ def save_discord_webhook():
 @api_routes.route("/api/settings/book-code-system", methods=["POST"])
 def save_book_code_system():
     library = session.get("library")
-    if not library or not is_owner_level():
+    if not library or not is_allowed_to("co-owner"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -225,7 +137,7 @@ def save_book_code_system():
 @api_routes.route("/api/settings/email-suffix", methods=["POST"])
 def save_email_suffix():
     library = session.get("library")
-    if not library or not is_owner_level():
+    if not library or not is_allowed_to("co-owner"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -317,7 +229,7 @@ def login_session():
 def login_form_handler_2():
     data = request.get_json(silent=True) or {}
     library = (data.get("library") or "").strip()
-    email = _normalize_email(data.get("email"))
+    email = normalize_email(data.get("email"))
     password = data.get("password") or ""
 
     if not library or not email:
@@ -327,7 +239,7 @@ def login_form_handler_2():
         rows = sql_command(
             sql.SQL("SELECT uuid, {0}, role, hashed_password, failed_login_attempts, locked_until FROM {1} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
                 full_name_sql(),
-                users_table(library),
+                find_table("db_users", library),
             ),
             (email,),
         )
@@ -368,7 +280,7 @@ def login_form_handler_2():
         try:
             sql_execute(
                 sql.SQL("UPDATE {0} SET failed_login_attempts = %s, locked_until = %s WHERE uuid = %s").format(
-                    users_table(library)
+                    find_table("db_users", library)
                 ),
                 (new_attempts, new_locked, user_uuid),
             )
@@ -382,7 +294,7 @@ def login_form_handler_2():
     try:
         sql_execute(
             sql.SQL("UPDATE {0} SET failed_login_attempts = 0, locked_until = NULL WHERE uuid = %s").format(
-                users_table(library)
+                find_table("db_users", library)
             ),
             (user_uuid,),
         )
@@ -406,38 +318,38 @@ def register_start():
     token = (data.get("token") or "").strip()
     first_name = (data.get("first_name") or "").strip()
     last_name = (data.get("last_name") or "").strip()
-    email = _normalize_email(data.get("email"))
+    email = normalize_email(data.get("email"))
 
     if not library or not first_name or not last_name or not email:
         return jsonify({"status": "fail", "message": "Vul je voornaam, achternaam en e-mailadres in."}), 400
     if len(first_name) > 60 or len(last_name) > 60:
         return jsonify({"status": "fail", "message": "De ingevulde naam is te lang."}), 400
-    if not _is_valid_email(email):
+    if not is_valid_email(email):
         return jsonify({"status": "fail", "message": "Ongeldig e-mailadres."}), 400
 
     try:
-        suffix = _load_email_suffix(library)
-        if not _email_allowed(email, suffix):
-            return jsonify({"status": "fail", "message": _suffix_rejected_message(suffix)}), 403
+        suffix = load_email_suffix(library)
+        if not email_allowed(email, suffix):
+            return jsonify({"status": "fail", "message": suffix_rejected_message(suffix)}), 403
 
         rows = sql_command(
-            sql.SQL("SELECT uuid FROM {0} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(users_table(library)),
+            sql.SQL("SELECT uuid FROM {0} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(find_table("db_users", library)),
             (email,),
         )
         if rows:
             return jsonify({"status": "fail", "message": "Er bestaat al een account met dit e-mailadres. Log in met je wachtwoord."}), 409
 
         prefix = initials_code(first_name, last_name)
-        code = f"{prefix}{next_code(users_table(library), prefix)}"
+        code = f"{prefix}{next_code(find_table("db_users", library), prefix)}"
         sql_execute(
             sql.SQL("INSERT INTO {0} (first_name, last_name, role, use_password, hashed_password, code, email) VALUES (%s, %s, 'user', FALSE, 'NULL', %s, %s)").format(
-                users_table(library)
+                find_table("db_users", library)
             ),
             (first_name, last_name, code, email),
         )
         rows = sql_command(
             sql.SQL("SELECT uuid, {0} FROM {1} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
-                full_name_sql(), users_table(library),
+                full_name_sql(), find_table("db_users", library),
             ),
             (email,),
         )
@@ -448,7 +360,7 @@ def register_start():
         if token:
             _save_session_user(library, full_name, token)
 
-        _send_login_code(library, user_uuid, full_name, email)
+        send_login_code(library, user_uuid, full_name, email)
     except psycopg.errors.UniqueViolation:
         return jsonify({"status": "fail", "message": "Er bestaat al een account met dit e-mailadres. Log in met je wachtwoord."}), 409
     except psycopg.Error as e:
@@ -475,7 +387,7 @@ def login_first_code():
     try:
         rows = sql_command(
             sql.SQL("SELECT first_login_done, {0}, email FROM {1} WHERE uuid = %s").format(
-                full_name_sql(), users_table(library)
+                full_name_sql(), find_table("db_users", library)
             ),
             (user_uuid,),
         )
@@ -495,7 +407,7 @@ def login_first_code():
         return jsonify({"status": "fail", "message": "Er is geen e-mailadres bekend voor dit account. Vraag de beheerder om dit toe te voegen."}), 400
 
     try:
-        _send_login_code(library, user_uuid, full_name, recipient_email)
+        send_login_code(library, user_uuid, full_name, recipient_email)
     except psycopg.Error as e:
         logger.exception("Database error")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
@@ -518,12 +430,12 @@ def login_check_code():
     if not library or not user_uuid or not code:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
-    ip = _client_ip()
+    ip = client_ip()
 
     try:
         rows = sql_command(
             sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at, role, hashed_password FROM {0} WHERE uuid = %s").format(
-                users_table(library)
+                find_table("db_users", library)
             ),
             (user_uuid,),
         )
@@ -545,7 +457,7 @@ def login_check_code():
     if now > expires_at:
         return jsonify({"status": "fail", "message": "Code verlopen"}), 401
 
-    if _ip_network_prefix(stored_ip) != _ip_network_prefix(ip):
+    if ip_network_prefix(stored_ip) != ip_network_prefix(ip):
         return jsonify({"status": "fail", "message": "Code is aangevraagd vanaf een ander netwerk. Vraag een nieuwe code."}), 401
 
     if not hmac.compare_digest(str(stored_code), str(code)):
@@ -554,7 +466,7 @@ def login_check_code():
     try:
         sql_execute(
             sql.SQL("UPDATE {0} SET login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL WHERE uuid = %s").format(
-                users_table(library)
+                find_table("db_users", library)
             ),
             (user_uuid,),
         )
@@ -564,7 +476,7 @@ def login_check_code():
 
     try:
         name_rows = sql_command(
-            sql.SQL("SELECT {0} FROM {1} WHERE uuid = %s").format(full_name_sql(), users_table(library)),
+            sql.SQL("SELECT {0} FROM {1} WHERE uuid = %s").format(full_name_sql(), find_table("db_users", library)),
             (user_uuid,),
         )
         full_name = name_rows[0][0] if name_rows else ""
@@ -597,7 +509,7 @@ def login_set_password():
     try:
         sql_execute(
             sql.SQL("UPDATE {0} SET hashed_password = %s, use_password = TRUE, first_login_done = TRUE WHERE uuid = %s").format(
-                users_table(library)
+                find_table("db_users", library)
             ),
             (hashed, user_uuid),
         )
@@ -607,7 +519,7 @@ def login_set_password():
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT first_name, email FROM {0} WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("SELECT first_name, email FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
             (user_uuid,),
         )
         if rows and rows[0][1]:
@@ -618,7 +530,7 @@ def login_set_password():
                 rows[0][1],
                 first_name=rows[0][0] or "",
                 library_name=library,
-                login_url=f"{_base_url()}/login/",
+                login_url=f"{base_url()}/login/",
                 support_mail=SUPPORT_EMAIL,
             )
     except Exception:
@@ -630,7 +542,7 @@ def login_set_password():
 @api_routes.route("/api/members", methods=["POST"])
 def create_member():
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -642,28 +554,28 @@ def create_member():
 
     if not first_name or not last_name:
         return jsonify({"status": "fail", "message": "Voor- en achternaam zijn verplicht"}), 400
-    if email and not _is_valid_email(email):
+    if email and not is_valid_email(email):
         return jsonify({"status": "fail", "message": "Ongeldig e-mailadres"}), 400
-    email = _normalize_email(email)
+    email = normalize_email(email)
     if new_role not in ("user", "admin", "co-owner", "owner"):
         return jsonify({"status": "fail", "message": "Ongeldige rol"}), 400
-    if new_role != "user" and not is_owner_level():
+    if new_role != "user" and not is_allowed_to("co-owner"):
         return jsonify({"status": "fail", "message": "Alleen de eigenaar of co-eigenaar kan deze rol toekennen"}), 403
 
     try:
-        suffix = _load_email_suffix(library)
+        suffix = load_email_suffix(library)
         if email:
-            if not _email_allowed(email, suffix):
-                return jsonify({"status": "fail", "message": _suffix_rejected_message(suffix)}), 400
-            if _email_conflict(library, email):
+            if not email_allowed(email, suffix):
+                return jsonify({"status": "fail", "message": suffix_rejected_message(suffix)}), 400
+            if email_conflict(library, email):
                 return jsonify({"status": "fail", "message": "Er bestaat al een account met dit e-mailadres."}), 409
 
         prefix = initials_code(first_name, last_name)
-        code = f"{prefix}{next_code(users_table(library), prefix)}"
+        code = f"{prefix}{next_code(find_table("db_users", library), prefix)}"
 
         sql_execute(
             sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email) VALUES (%s, %s, %s, %s, FALSE, 'NULL', %s, %s)").format(
-                users_table(library)
+                find_table("db_users", library)
             ),
             (first_name, middle_name, last_name, new_role, code, email),
         )
@@ -696,7 +608,7 @@ def change_member_password(user_uuid):
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT hashed_password FROM {0} WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("SELECT hashed_password FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
             (user_uuid,),
         )
     except psycopg.Error as e:
@@ -722,7 +634,7 @@ def change_member_password(user_uuid):
     new_hashed = bcrypt.hashpw(new_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
     try:
         sql_execute(
-            sql.SQL("UPDATE {0} SET hashed_password = %s WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("UPDATE {0} SET hashed_password = %s WHERE uuid = %s").format(find_table("db_users", library)),
             (new_hashed, user_uuid),
         )
     except psycopg.Error as e:
@@ -736,7 +648,7 @@ def change_member_password(user_uuid):
 def update_member_info(user_uuid):
     """Wijzigt naam en/of code van een lid. Toegestaan voor owner, co-owner en admin."""
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -748,20 +660,20 @@ def update_member_info(user_uuid):
 
     if not first_name or not last_name:
         return jsonify({"status": "fail", "message": "Voor- en achternaam zijn verplicht"}), 400
-    if email and not _is_valid_email(email):
+    if email and not is_valid_email(email):
         return jsonify({"status": "fail", "message": "Ongeldig e-mailadres"}), 400
-    email = _normalize_email(email)
+    email = normalize_email(email)
 
     try:
-        suffix = _load_email_suffix(library)
+        suffix = load_email_suffix(library)
         if email:
-            if not _email_allowed(email, suffix):
-                return jsonify({"status": "fail", "message": _suffix_rejected_message(suffix)}), 400
-            if _email_conflict(library, email, exclude_uuid=user_uuid):
+            if not email_allowed(email, suffix):
+                return jsonify({"status": "fail", "message": suffix_rejected_message(suffix)}), 400
+            if email_conflict(library, email, exclude_uuid=user_uuid):
                 return jsonify({"status": "fail", "message": "Er bestaat al een account met dit e-mailadres."}), 409
 
         rows = sql_command(
-            sql.SQL("SELECT code FROM {0} WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("SELECT code FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
             (user_uuid,),
         )
         if not rows:
@@ -770,7 +682,7 @@ def update_member_info(user_uuid):
             code = rows[0][0]
         sql_execute(
             sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, code = %s, email = %s WHERE uuid = %s").format(
-                users_table(library)
+                find_table("db_users", library)
             ),
             (first_name, middle_name, last_name, code, email, user_uuid),
         )
@@ -787,7 +699,7 @@ def update_member_info(user_uuid):
 def update_member_role(user_uuid):
     """Wijzigt de rol van een lid."""
     library = session.get("library")
-    if not library or not is_owner_level():
+    if not library or not is_allowed_to("co-owner"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -797,7 +709,7 @@ def update_member_role(user_uuid):
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT role FROM {0} WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("SELECT role FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
             (user_uuid,),
         )
         if not rows:
@@ -810,7 +722,7 @@ def update_member_role(user_uuid):
             return jsonify({"status": "fail", "message": "Alleen de eigenaar kan de rol van een eigenaar wijzigen"}), 403
 
         sql_execute(
-            sql.SQL("UPDATE {0} SET role = %s WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("UPDATE {0} SET role = %s WHERE uuid = %s").format(find_table("db_users", library)),
             (new_role, user_uuid),
         )
     except psycopg.Error as e:
@@ -829,7 +741,7 @@ def reset_member_reservations(user_uuid):
 
     try:
         sql_execute(
-            sql.SQL("UPDATE {0} SET missed_reservations = 0 WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("UPDATE {0} SET missed_reservations = 0 WHERE uuid = %s").format(find_table("db_users", library)),
             (user_uuid,),
         )
     except psycopg.Error as e:
@@ -851,7 +763,7 @@ def delete_member(user_uuid):
     try:
         active = sql_command(
             sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND returned_at IS NULL").format(
-                loans_table(library)
+                find_table("loans", library)
             ),
             (user_uuid,),
         )
@@ -859,11 +771,11 @@ def delete_member(user_uuid):
             return jsonify({"status": "fail", "message": "Deze gebruiker heeft nog openstaande uitleningen"}), 400
 
         queries = [
-            (sql.SQL("DELETE FROM {0} WHERE user_uuid = %s").format(loans_table(library)), (user_uuid,)),
-            (sql.SQL("DELETE FROM {0} WHERE uuid = %s").format(users_table(library)), (user_uuid,)),
+            (sql.SQL("DELETE FROM {0} WHERE user_uuid = %s").format(find_table("loans", library)), (user_uuid,)),
+            (sql.SQL("DELETE FROM {0} WHERE uuid = %s").format(find_table("db_users", library)), (user_uuid,)),
         ]
         try:
-            queries.insert(1, (sql.SQL("DELETE FROM {0} WHERE user_uuid = %s").format(reservations_table(library)), (user_uuid,)))
+            queries.insert(1, (sql.SQL("DELETE FROM {0} WHERE user_uuid = %s").format(find_table("reservations", library)), (user_uuid,)))
         except psycopg.Error as e:
             logger.exception("Database error")
             pass
@@ -887,7 +799,7 @@ def reserve_book(book_uuid):
         expire_reservations(library)
 
         strike_rows = sql_command(
-            sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(users_table(library)),
+            sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
             (user_uuid,),
         )
         missed = strike_rows[0][0] if strike_rows and strike_rows[0][0] else 0
@@ -896,7 +808,7 @@ def reserve_book(book_uuid):
 
         count_rows = sql_command(
             sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active'").format(
-                reservations_table(library)
+                find_table("reservations", library)
             ),
             (user_uuid,),
         )
@@ -905,7 +817,7 @@ def reserve_book(book_uuid):
             return jsonify({"status": "fail", "message": f"Maximaal {RESERVATION_MAX_ACTIVE} actieve reserveringen"}), 400
 
         rows = sql_command(
-            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(books_table(library)),
+            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if not rows:
@@ -915,7 +827,7 @@ def reserve_book(book_uuid):
         existing = sql_command(
             sql.SQL("""SELECT id FROM {0}
                        WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format(
-                reservations_table(library)
+                find_table("reservations", library)
             ),
             (book_uuid, user_uuid),
         )
@@ -924,14 +836,14 @@ def reserve_book(book_uuid):
 
         if state == "available":
             queries = [
-                (sql.SQL("UPDATE {0} SET state = 'reserved' WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+                (sql.SQL("UPDATE {0} SET state = 'reserved' WHERE uuid = %s").format(find_table("books", library)), (book_uuid,)),
                 (sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
-                            VALUES (%s, %s, 'active', now() + make_interval(days => %s))""").format(reservations_table(library)), (book_uuid, user_uuid, RESERVATION_HOLD_DAYS)),
+                            VALUES (%s, %s, 'active', now() + make_interval(days => %s))""").format(find_table("reservations", library)), (book_uuid, user_uuid, RESERVATION_HOLD_DAYS)),
             ]
         else:
             queries = [
                 (sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
-                            VALUES (%s, %s, 'active', NULL)""").format(reservations_table(library)), (book_uuid, user_uuid)),
+                            VALUES (%s, %s, 'active', NULL)""").format(find_table("reservations", library)), (book_uuid, user_uuid)),
             ]
         sql_transaction(queries)
     except psycopg.Error as e:
@@ -957,7 +869,7 @@ def cancel_reservation(book_uuid):
         sql_execute(
             sql.SQL("""UPDATE {0} SET status = 'cancelled'
                        WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format(
-                reservations_table(library)
+                find_table("reservations", library)
             ),
             (book_uuid, user_uuid),
         )
@@ -991,7 +903,7 @@ def quick_add_user():
     try:
         existing = sql_command(
             sql.SQL("SELECT uuid FROM {0} WHERE LOWER(TRIM({1})) = %s LIMIT 1").format(
-                users_table(library),
+                find_table("db_users", library),
                 full_name_sql(),
             ),
             (full_name.lower(),),
@@ -1000,11 +912,11 @@ def quick_add_user():
             return jsonify({"status": "fail", "message": "Deze gebruiker bestaat al."}), 409
 
         prefix = initials_code(first_name, last_name)
-        code = f"{prefix}{next_code(users_table(library), prefix)}"
+        code = f"{prefix}{next_code(find_table("db_users", library), prefix)}"
         rows = sql_command(
             sql.SQL("""INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email)
                        VALUES (%s, %s, %s, 'user', FALSE, 'NULL', %s, NULL) RETURNING uuid""").format(
-                users_table(library)
+                find_table("db_users", library)
             ),
             (first_name, middle_name, last_name, code),
         )
@@ -1040,7 +952,7 @@ def create_loan():
         expire_reservations(library)
 
         rows = sql_command(
-            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(books_table(library)),
+            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if not rows:
@@ -1050,15 +962,15 @@ def create_loan():
             return jsonify({"status": "fail", "message": "Dit boek is al uitgeleend"}), 400
 
         queries = [
-            (sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date) VALUES (%s, %s, %s)").format(loans_table(library)), (book_uuid, user_uuid, due_date)),
-            (sql.SQL("UPDATE {0} SET state = 'loaned' WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+            (sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date) VALUES (%s, %s, %s)").format(find_table("loans", library)), (book_uuid, user_uuid, due_date)),
+            (sql.SQL("UPDATE {0} SET state = 'loaned' WHERE uuid = %s").format(find_table("books", library)), (book_uuid,)),
         ]
 
         if state == "reserved":
             reserver = sql_command(
                 sql.SQL("""SELECT user_uuid FROM {0}
                            WHERE book_uuid = %s AND status = 'active'
-                           ORDER BY reserved_at LIMIT 1""").format(reservations_table(library)),
+                           ORDER BY reserved_at LIMIT 1""").format(find_table("reservations", library)),
                 (book_uuid,),
             )
             if not reserver:
@@ -1067,13 +979,13 @@ def create_loan():
                 return jsonify({"status": "fail", "message": "Dit boek is gereserveerd voor iemand anders"}), 403
             queries.append(
                 (sql.SQL("""UPDATE {0} SET status = 'fulfilled' WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format( # NOQA
-                    reservations_table(library) # NOQA
+                    find_table("reservations", library) # NOQA
                 ), (book_uuid, user_uuid)) # NOQA
             )
         else:
             queries.append(
                 (sql.SQL("""DELETE FROM {0} WHERE book_uuid = %s AND user_uuid = %s""").format(  # NOQA
-                    reservations_table(library) # NOQA
+                    find_table("reservations", library) # NOQA
                 ), (book_uuid, user_uuid)) # NOQA
             )
         sql_transaction(queries)
@@ -1094,8 +1006,8 @@ def return_loan(book_uuid):
     try:
         sql_transaction(
             [
-                (sql.SQL("UPDATE {0} SET returned_at = now() WHERE book_uuid = %s AND returned_at IS NULL").format(loans_table(library)), (book_uuid,)),
-                (sql.SQL("UPDATE {0} SET state = 'available' WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+                (sql.SQL("UPDATE {0} SET returned_at = now() WHERE book_uuid = %s AND returned_at IS NULL").format(find_table("loans", library)), (book_uuid,)),
+                (sql.SQL("UPDATE {0} SET state = 'available' WHERE uuid = %s").format(find_table("books", library)), (book_uuid,)),
             ]
         )
         update_reserved_books(library)
@@ -1120,7 +1032,7 @@ def extend_loan(book_uuid):
 
     try:
         sql_execute(
-            sql.SQL("UPDATE {0} SET due_date = %s, overdue_notified_at = NULL WHERE book_uuid = %s AND returned_at IS NULL").format(loans_table(library)),
+            sql.SQL("UPDATE {0} SET due_date = %s, overdue_notified_at = NULL WHERE book_uuid = %s AND returned_at IS NULL").format(find_table("loans", library)),
             (due_date, book_uuid),
         )
     except psycopg.Error as e:
@@ -1133,7 +1045,7 @@ def extend_loan(book_uuid):
 @api_routes.route("/api/genres", methods=["POST"])
 def create_genre():
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -1144,7 +1056,7 @@ def create_genre():
 
     try:
         sql_execute(
-            sql.SQL("INSERT INTO {0} (name, number_of_books, code) VALUES (%s, 0, %s)").format(genres_table(library)),
+            sql.SQL("INSERT INTO {0} (name, number_of_books, code) VALUES (%s, 0, %s)").format(find_table("genres", library)),
             (name, code),
         )
     except psycopg.errors.UniqueViolation:
@@ -1159,7 +1071,7 @@ def create_genre():
 @api_routes.route("/api/genres/rename", methods=["POST"])
 def rename_genre():
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -1171,13 +1083,13 @@ def rename_genre():
 
     try:
         queries = [
-            (sql.SQL("UPDATE {0} SET name = %s, code = %s WHERE name = %s").format(genres_table(library)), (new_name, new_code, old_name)),
-            (sql.SQL("UPDATE {0} SET genre = %s WHERE genre = %s").format(books_table(library)), (new_name, old_name)),
+            (sql.SQL("UPDATE {0} SET name = %s, code = %s WHERE name = %s").format(find_table("genres", library)), (new_name, new_code, old_name)),
+            (sql.SQL("UPDATE {0} SET genre = %s WHERE genre = %s").format(find_table("books", library)), (new_name, old_name)),
         ]
         if new_code:
             queries.append(
                 (sql.SQL("UPDATE {0} SET code = {1} || SUBSTRING(code FROM '[0-9]+$') WHERE genre = %s AND code ~ '[0-9]+$'").format( # NOQA
-                    books_table(library), # NOQA
+                    find_table("books", library), # NOQA
                     sql.Literal(new_code), # NOQA
                 ), (new_name,)) # NOQA
             )
@@ -1194,7 +1106,7 @@ def rename_genre():
 @api_routes.route("/api/genres/delete", methods=["POST"])
 def delete_genre():
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -1205,8 +1117,8 @@ def delete_genre():
     try:
         sql_transaction(
             [
-                (sql.SQL("DELETE FROM {0} WHERE name = %s").format(genres_table(library)), (name,)),
-                (sql.SQL("UPDATE {0} SET genre = NULL WHERE genre = %s").format(books_table(library)), (name,)),
+                (sql.SQL("DELETE FROM {0} WHERE name = %s").format(find_table("genres", library)), (name,)),
+                (sql.SQL("UPDATE {0} SET genre = NULL WHERE genre = %s").format(find_table("books", library)), (name,)),
             ]
         )
     except psycopg.Error as e:
@@ -1225,7 +1137,7 @@ def api_books_all():
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code FROM {} ORDER BY name").format(books_table(library))
+            sql.SQL("SELECT uuid, name, state, genre, code FROM {} ORDER BY name").format(find_table("books", library))
         )
         books = [{"uuid": str(r[0]), "name": r[1], "state": r[2], "genre": r[3], "code": r[4]} for r in rows]
     except psycopg.Error as e:
@@ -1234,7 +1146,7 @@ def api_books_all():
 
     try:
         genre_rows = sql_command(
-            sql.SQL("SELECT name FROM {0} ORDER BY name").format(genres_table(library))
+            sql.SQL("SELECT name FROM {0} ORDER BY name").format(find_table("genres", library))
         )
         genres = [r[0] for r in genre_rows]
     except psycopg.Error as e:
@@ -1259,8 +1171,8 @@ def api_books_all():
                            WHERE r.status = 'active'
                            ORDER BY r.reserved_at""").format(
                     full_name_sql(),
-                    reservations_table(library),
-                    users_table(library),
+                    find_table("reservations", library),
+                    find_table("db_users", library),
                 )
             )
             for ruuid, ru, rname in rrows:
@@ -1272,13 +1184,13 @@ def api_books_all():
         try:
             count_rows = sql_command(
                 sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active'").format(
-                    reservations_table(library)
+                    find_table("reservations", library)
                 ),
                 (user_uuid,),
             )
             my_active = count_rows[0][0] if count_rows and count_rows[0][0] else 0
             strike_rows = sql_command(
-                sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(users_table(library)),
+                sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
                 (user_uuid,),
             )
             missed = strike_rows[0][0] if strike_rows and strike_rows[0][0] else 0
@@ -1307,7 +1219,7 @@ def api_books_all():
 def forgot_password():
     data = request.get_json(silent=True) or {}
     library = (data.get("library") or "").strip()
-    email = _normalize_email(data.get("email"))
+    email = normalize_email(data.get("email"))
 
     if not library or not email:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
@@ -1315,7 +1227,7 @@ def forgot_password():
     try:
         rows = sql_command(
             sql.SQL("SELECT uuid, first_name FROM {0} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
-                users_table(library),
+                find_table("db_users", library),
             ),
             (email,),
         )
@@ -1346,7 +1258,7 @@ def forgot_password():
         logger.warning("Wachtwoordherstel aangevraagd voor gebruiker zonder e-mailadres (bibliotheek: %s)", library)
         return jsonify({"status": "success", "message": generic_message}), 200
 
-    reset_url = f"{_base_url()}/reset-password/{token}"
+    reset_url = f"{base_url()}/reset-password/{token}"
 
     try:
         send_email(
@@ -1403,7 +1315,7 @@ def reset_password():
     try:
         sql_execute(
             sql.SQL("UPDATE {0} SET hashed_password = %s, use_password = TRUE WHERE uuid = %s").format(
-                users_table(library)
+                find_table("db_users", library)
             ),
             (hashed, str(user_uuid)),
         )
@@ -1421,7 +1333,7 @@ def reset_password():
 @api_routes.route("/api/books", methods=["POST"])
 def create_book():
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -1447,21 +1359,21 @@ def create_book():
     elif code_system == "custom_prefix" and custom_prefix:
         prefix = normalize_code(custom_prefix)
         if prefix:
-            code = f"{prefix}{next_code(books_table(library), prefix)}"
+            code = f"{prefix}{next_code(find_table("books", library), prefix)}"
     elif genre:
         if code_system == "initials":
             prefix = initials_code(name.split()[0] if name else "", name.split()[-1] if name and len(name.split()) > 1 else name.split()[0] if name else "")
-            code = f"{prefix}{next_code(books_table(library), prefix)}"
+            code = f"{prefix}{next_code(find_table("books", library), prefix)}"
         else:
             prefix = genre_code_prefix(library, genre)
             if prefix:
-                code = f"{prefix}{next_code(books_table(library), prefix)}"
+                code = f"{prefix}{next_code(find_table("books", library), prefix)}"
 
     try:
         sql_transaction(
             [
-                (sql.SQL("INSERT INTO {0} (name, genre, state, code) VALUES (%s, %s, 'available', %s)").format(books_table(library)), (name, genre, code)),
-                (sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(genres_table(library)), (genre,)),
+                (sql.SQL("INSERT INTO {0} (name, genre, state, code) VALUES (%s, %s, 'available', %s)").format(find_table("books", library)), (name, genre, code)),
+                (sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(find_table("genres", library)), (genre,)),
             ]
         )
     except psycopg.Error as e:
@@ -1474,7 +1386,7 @@ def create_book():
 @api_routes.route("/api/books/<book_uuid>", methods=["POST"])
 def edit_book(book_uuid):
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -1486,7 +1398,7 @@ def edit_book(book_uuid):
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT genre FROM {0} WHERE uuid = %s").format(books_table(library)),
+            sql.SQL("SELECT genre FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if not rows:
@@ -1506,9 +1418,9 @@ def edit_book(book_uuid):
         queries = []
         if old_genre != new_genre:
             if old_genre:
-                queries.append((sql.SQL("UPDATE {0} SET number_of_books = number_of_books - 1 WHERE name = %s").format(genres_table(library)), (old_genre,)))
+                queries.append((sql.SQL("UPDATE {0} SET number_of_books = number_of_books - 1 WHERE name = %s").format(find_table("genres", library)), (old_genre,)))
             if new_genre:
-                queries.append((sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(genres_table(library)), (new_genre,)))
+                queries.append((sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(find_table("genres", library)), (new_genre,)))
 
             code = code_override
             if not code:
@@ -1517,26 +1429,26 @@ def edit_book(book_uuid):
                 elif code_system == "custom_prefix" and custom_prefix:
                     prefix = normalize_code(custom_prefix)
                     if prefix:
-                        code = f"{prefix}{next_code(books_table(library), prefix)}"
+                        code = f"{prefix}{next_code(find_table("books", library), prefix)}"
                 elif new_genre:
                     if code_system == "initials":
                         prefix = initials_code(new_name.split()[0] if new_name else "", new_name.split()[-1] if new_name and len(new_name.split()) > 1 else new_name.split()[0] if new_name else "")
-                        code = f"{prefix}{next_code(books_table(library), prefix)}"
+                        code = f"{prefix}{next_code(find_table("books", library), prefix)}"
                     else:
                         prefix = genre_code_prefix(library, new_genre)
                         if prefix:
-                            code = f"{prefix}{next_code(books_table(library), prefix)}"
+                            code = f"{prefix}{next_code(find_table("books", library), prefix)}"
 
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s WHERE uuid = %s").format(books_table(library)), (new_name, new_genre, code, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_genre, code, book_uuid))
             )
         elif code_override is not None:
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, code = %s WHERE uuid = %s").format(books_table(library)), (new_name, code_override, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, code = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, code_override, book_uuid))
             )
         else:
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s WHERE uuid = %s").format(books_table(library)), (new_name, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, book_uuid))
             )
 
         sql_transaction(queries)
@@ -1550,12 +1462,12 @@ def edit_book(book_uuid):
 @api_routes.route("/api/books/<book_uuid>", methods=["DELETE"])
 def delete_book(book_uuid):
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT genre FROM {0} WHERE uuid = %s").format(books_table(library)),
+            sql.SQL("SELECT genre FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if not rows:
@@ -1563,11 +1475,11 @@ def delete_book(book_uuid):
         genre = rows[0][0]
 
         queries = [
-            (sql.SQL("DELETE FROM {0} WHERE uuid = %s").format(books_table(library)), (book_uuid,)),
+            (sql.SQL("DELETE FROM {0} WHERE uuid = %s").format(find_table("books", library)), (book_uuid,)),
         ]
         if genre:
             queries.append(
-                (sql.SQL("UPDATE {0} SET number_of_books = number_of_books - 1 WHERE name = %s").format(genres_table(library)), (genre,))
+                (sql.SQL("UPDATE {0} SET number_of_books = number_of_books - 1 WHERE name = %s").format(find_table("genres", library)), (genre,))
             )
         sql_transaction(queries)
     except psycopg.Error as e:
@@ -1581,7 +1493,7 @@ def delete_book(book_uuid):
 @api_routes.route("/api/import/books", methods=["POST"])
 def import_books():
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -1597,12 +1509,12 @@ def import_books():
 
     try:
         existing_rows = sql_command(
-            sql.SQL("SELECT name, uuid FROM {0}").format(books_table(library))
+            sql.SQL("SELECT name, uuid FROM {0}").format(find_table("books", library))
         )
         existing_map = {r[0].lower(): r[1] for r in existing_rows}
 
         genre_rows = sql_command(
-            sql.SQL("SELECT name, code FROM {0}").format(genres_table(library))
+            sql.SQL("SELECT name, code FROM {0}").format(find_table("genres", library))
         )
         genre_codes = {r[0]: r[1] for r in genre_rows}
 
@@ -1627,7 +1539,7 @@ def import_books():
 
         prefixes = {normalize_code(genre) for _n, genre in new_items if genre}
         prefixes.discard(None)
-        counters = next_code_counters(books_table(library), prefixes)
+        counters = next_code_counters(find_table("books", library), prefixes)
 
         inserts = []
         genre_increments = {}
@@ -1643,16 +1555,16 @@ def import_books():
         steps = []
         if replace_updates:
             steps.append(
-                (sql.SQL("UPDATE {0} SET genre = %s WHERE uuid = %s").format(books_table(library)), replace_updates)
+                (sql.SQL("UPDATE {0} SET genre = %s WHERE uuid = %s").format(find_table("books", library)), replace_updates)
             )
         if inserts:
             steps.append(
-                (sql.SQL("INSERT INTO {0} (name, genre, state, code) VALUES (%s, %s, 'available', %s)").format(books_table(library)), inserts)
+                (sql.SQL("INSERT INTO {0} (name, genre, state, code) VALUES (%s, %s, 'available', %s)").format(find_table("books", library)), inserts)
             )
         if genre_increments:
             steps.append(
                 (
-                    sql.SQL("UPDATE {0} SET number_of_books = number_of_books + %s WHERE name = %s").format(genres_table(library)),
+                    sql.SQL("UPDATE {0} SET number_of_books = number_of_books + %s WHERE name = %s").format(find_table("genres", library)),
                     [(count, name) for name, count in genre_increments.items()],
                 )
             )
@@ -1679,7 +1591,7 @@ def import_books():
 @api_routes.route("/api/import/users", methods=["POST"])
 def import_users():
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -1695,12 +1607,12 @@ def import_users():
 
     try:
         existing_rows = sql_command(
-            sql.SQL("SELECT {0}, uuid FROM {1}").format(full_name_sql(), users_table(library))
+            sql.SQL("SELECT {0}, uuid FROM {1}").format(full_name_sql(), find_table("db_users", library))
         )
         existing_map = {r[0].lower(): r[1] for r in existing_rows}
 
         email_rows = sql_command(
-            sql.SQL("SELECT LOWER(TRIM(email)), uuid FROM {0} WHERE email IS NOT NULL AND TRIM(email) <> ''").format(users_table(library))
+            sql.SQL("SELECT LOWER(TRIM(email)), uuid FROM {0} WHERE email IS NOT NULL AND TRIM(email) <> ''").format(find_table("db_users", library))
         )
         email_owner = {r[0]: r[1] for r in email_rows}
         seen_emails = set()
@@ -1712,12 +1624,12 @@ def import_users():
             middle_name = (item.get("middle_name") or "").strip() or None
             last_name = (item.get("last_name") or "").strip()
             role = (item.get("role") or "user").strip()
-            email = _normalize_email(item.get("email"))
+            email = normalize_email(item.get("email"))
 
             if not first_name or not last_name:
                 continue
 
-            if email and not _is_valid_email(email):
+            if email and not is_valid_email(email):
                 conflicts.append(f"{first_name} {last_name}")
                 continue
 
@@ -1751,7 +1663,7 @@ def import_users():
             existing_map[full] = None
 
         prefixes = {initials_code(first, last) for first, _m, last, _r, _e in new_items}
-        counters = next_code_counters(users_table(library), prefixes)
+        counters = next_code_counters(find_table("db_users", library), prefixes)
 
         inserts = [
             (first, middle, last, role, bump_code_counter(counters, initials_code(first, last)), email)
@@ -1762,14 +1674,14 @@ def import_users():
         if replace_updates:
             steps.append(
                 (
-                    sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, role = %s, email = COALESCE(%s, email) WHERE uuid = %s").format(users_table(library)),
+                    sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, role = %s, email = COALESCE(%s, email) WHERE uuid = %s").format(find_table("db_users", library)),
                     replace_updates,
                 )
             )
         if inserts:
             steps.append(
                 (
-                    sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email) VALUES (%s, %s, %s, %s, FALSE, 'NULL', %s, %s)").format(users_table(library)),
+                    sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email) VALUES (%s, %s, %s, %s, FALSE, 'NULL', %s, %s)").format(find_table("db_users", library)),
                     inserts,
                 )
             )
@@ -1798,7 +1710,7 @@ def import_users():
 @api_routes.route("/api/import/genres", methods=["POST"])
 def import_genres():
     library = session.get("library")
-    if not library or not is_privileged():
+    if not library or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -1814,7 +1726,7 @@ def import_genres():
 
     try:
         existing_rows = sql_command(
-            sql.SQL("SELECT name FROM {0}").format(genres_table(library))
+            sql.SQL("SELECT name FROM {0}").format(find_table("genres", library))
         )
         existing_names = {r[0].lower() for r in existing_rows}
 
@@ -1840,11 +1752,11 @@ def import_genres():
         steps = []
         if replace_updates:
             steps.append(
-                (sql.SQL("UPDATE {0} SET code = %s WHERE LOWER(name) = %s").format(genres_table(library)), replace_updates)
+                (sql.SQL("UPDATE {0} SET code = %s WHERE LOWER(name) = %s").format(find_table("genres", library)), replace_updates)
             )
         if inserts:
             steps.append(
-                (sql.SQL("INSERT INTO {0} (name, number_of_books, code) VALUES (%s, 0, %s)").format(genres_table(library)), inserts)
+                (sql.SQL("INSERT INTO {0} (name, number_of_books, code) VALUES (%s, 0, %s)").format(find_table("genres", library)), inserts)
             )
         if steps:
             sql_transaction_bulk(steps)

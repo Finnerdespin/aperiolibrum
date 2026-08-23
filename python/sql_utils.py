@@ -30,6 +30,7 @@ pool = ConnectionPool(
 
 POOL_WAIT_TIMEOUT = 10
 DB_MAX_ATTEMPTS = 3
+_CODE_SUFFIX_RE = re.compile(r"(\d+)$")
 
 
 def _with_retry(operation):
@@ -108,29 +109,8 @@ def sql_transaction_bulk(steps):
     _with_retry(run)
 
 
-def users_table(library):
-    """Geeft een veilig gequote identifier voor db_users.<library>."""
-    return sql.Identifier("db_users", library)
-
-
-def books_table(library):
-    """Geeft een veilig gequote identifier voor books.<library>."""
-    return sql.Identifier("books", library)
-
-
-def loans_table(library):
-    """Geeft een veilig gequote identifier voor loans.<library>."""
-    return sql.Identifier("loans", library)
-
-
-def genres_table(library):
-    """Geeft een veilig gequote identifier voor genres.<library>."""
-    return sql.Identifier("genres", library)
-
-
-def reservations_table(library):
-    """Geeft een veilig gequote identifier voor reservations.<library>."""
-    return sql.Identifier("reservations", library)
+def find_table(table_type, library):
+    return sql.Identifier(table_type, library)
 
 
 def first_alpha(s):
@@ -155,9 +135,6 @@ def next_code(table_ident, prefix):
         (prefix + "%",),
     )
     return (rows[0][0] if rows and rows[0][0] else 0) + 1
-
-
-_CODE_SUFFIX_RE = re.compile(r"(\d+)$")
 
 
 def next_code_counters(table_ident, prefixes):
@@ -202,7 +179,7 @@ def genre_code_prefix(library, genre_name):
         return None
     try:
         rows = sql_command(
-            sql.SQL("SELECT code FROM {0} WHERE name = %s").format(genres_table(library)),
+            sql.SQL("SELECT code FROM {0} WHERE name = %s").format(find_table("genres", library)),
             (genre_name,),
         )
     except psycopg.Error as e:
