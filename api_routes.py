@@ -952,6 +952,58 @@ def cancel_reservation(book_uuid):
     return jsonify({"status": "success", "message": "Reservering geannuleerd"}), 200
 
 
+@api_routes.route("/api/users/quick-add", methods=["POST"])
+def quick_add_user():
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("owner", "co-owner", "admin"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    parts = (data.get("name") or "").split()
+    if len(parts) < 2:
+        return jsonify({"status": "fail", "message": "Gebruik een voornaam en achternaam."}), 400
+
+    first_name, last_name = parts[0], parts[-1]
+    middle_name = " ".join(parts[1:-1]) or None
+    if len(first_name) > 60 or len(last_name) > 60:
+        return jsonify({"status": "fail", "message": "De ingevulde naam is te lang."}), 400
+
+    full_name = f"{first_name} {middle_name or ''} {last_name}".strip()
+
+    try:
+        existing = sql_command(
+            sql.SQL("SELECT uuid FROM {0} WHERE LOWER(TRIM({1})) = %s LIMIT 1").format(
+                users_table(library),
+                full_name_sql(),
+            ),
+            (full_name.lower(),),
+        )
+        if existing:
+            return jsonify({"status": "fail", "message": "Deze gebruiker bestaat al."}), 409
+
+        prefix = initials_code(first_name, last_name)
+        code = f"{prefix}{next_code(users_table(library), prefix)}"
+        rows = sql_command(
+            sql.SQL("""INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email)
+                       VALUES (%s, %s, %s, 'user', FALSE, 'NULL', %s, NULL) RETURNING uuid""").format(
+                users_table(library)
+            ),
+            (first_name, middle_name, last_name, code),
+        )
+        user_uuid = str(rows[0][0])
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({
+        "status": "success",
+        "uuid": user_uuid,
+        "name": full_name,
+        "message": "Gebruiker toegevoegd",
+    }), 201
+
+
 @api_routes.route("/api/loans", methods=["POST"])
 def create_loan():
     library = session.get("library")
