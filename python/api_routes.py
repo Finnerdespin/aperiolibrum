@@ -81,9 +81,26 @@ def _email_conflict(library, email, exclude_uuid=None):
     return bool(rows)
 
 
+def _client_ip():
+    """Geeft het publieke client-IP terug: eerste hop uit X-Forwarded-For, anders remote_addr."""
+    xff = request.headers.get("X-Forwarded-For", "")
+    if xff:
+        return xff.split(",")[0].strip()
+    return (request.remote_addr or "").strip()
+
+
+def _ip_network_prefix(value):
+    """Geeft een grof netwerkprefix terug zodat kleine IP-wissels (DHCP, mobiele wissel) geen probleem zijn."""
+    ip = (value or "").split(",")[0].strip().split("%")[0]
+    if ":" in ip:
+        return ":".join(ip.split(":")[:4])
+    parts = ip.split(".")
+    return ".".join(parts[:3]) if len(parts) == 4 else ip
+
+
 def _send_login_code(library, user_uuid, full_name, recipient_email):
     """Genereert een logincode, slaat die op en verstuurt hem per e-mail."""
-    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+    ip = _client_ip()
     code = str(random.randint(10 ** (LOGIN_CODE_LENGTH - 1), 10**LOGIN_CODE_LENGTH - 1))
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=LOGIN_CODE_EXPIRY_MINUTES)
 
@@ -501,7 +518,7 @@ def login_check_code():
     if not library or not user_uuid or not code:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
-    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
+    ip = _client_ip()
 
     try:
         rows = sql_command(
@@ -528,8 +545,8 @@ def login_check_code():
     if now > expires_at:
         return jsonify({"status": "fail", "message": "Code verlopen"}), 401
 
-    if stored_ip != ip:
-        return jsonify({"status": "fail", "message": "Ongeldig"}), 401
+    if _ip_network_prefix(stored_ip) != _ip_network_prefix(ip):
+        return jsonify({"status": "fail", "message": "Code is aangevraagd vanaf een ander netwerk. Vraag een nieuwe code."}), 401
 
     if not hmac.compare_digest(str(stored_code), str(code)):
         return jsonify({"status": "fail", "message": "Ongeldige code"}), 401
