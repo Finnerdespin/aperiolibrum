@@ -2,7 +2,7 @@ from datetime import datetime, timezone, timedelta
 import bcrypt
 from flask import Blueprint, jsonify, request
 from uuid import uuid4
-from sql_commands import update_reserved_books, expire_reservations
+from sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from loan_notifications import notify_available_reservations, notify_loaned_reservation
 from utils import *
 from utils import _save_session_user
@@ -249,13 +249,11 @@ def login_form_handler_1():
 
     token = str(uuid4())
     try:
-        sql_execute(
-            "INSERT INTO library_sessions (token, name_db) VALUES (%s, %s)",
-            (token, name_db),
-        )
-        sql_execute(
-            "DELETE FROM library_sessions WHERE created_at < now() - make_interval(days => %s)",
-            (LIBRARY_SESSION_MAX_AGE_DAYS,),
+        sql_transaction(
+            [
+                ("INSERT INTO library_sessions (token, name_db) VALUES (%s, %s)", (token, name_db)),
+                ("DELETE FROM library_sessions WHERE created_at < now() - make_interval(days => %s)", (LIBRARY_SESSION_MAX_AGE_DAYS,)),
+            ]
         )
     except psycopg.Error as e:
         logger.exception("Database error")
@@ -275,11 +273,13 @@ def login_session():
         return jsonify({"status": "fail", "message": "Geen sessie opgegeven"}), 400
 
     try:
-        sql_execute(
-            "DELETE FROM library_sessions WHERE created_at < now() - make_interval(days => %s)",
-            (LIBRARY_SESSION_MAX_AGE_DAYS,),
+        results = sql_transaction(
+            [
+                ("DELETE FROM library_sessions WHERE created_at < now() - make_interval(days => %s)", (LIBRARY_SESSION_MAX_AGE_DAYS,)),
+                ("SELECT name_db, user_name FROM library_sessions WHERE token = %s", (token,)),
+            ]
         )
-        rows = sql_command("SELECT name_db, user_name FROM library_sessions WHERE token = %s", (token,))
+        rows = results[1]
     except psycopg.Error as e:
         logger.exception("Database error")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
@@ -1228,7 +1228,7 @@ def api_books_all():
     my_active = 0
     missed = 0
     try:
-        expire_reservations(library)
+        expire_reservations(library, throttle_seconds=EXPIRE_THROTTLE_SECONDS)
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
@@ -1584,6 +1584,13 @@ def import_books():
         )
         existing_map = {r[0].lower(): r[1] for r in existing_rows}
 
+        genre_rows = sql_command(
+            sql.SQL("SELECT name, code FROM {0}").format(genres_table(library))
+        )
+        genre_codes = {r[0]: r[1] for r in genre_rows}
+
+        replace_updates = []
+        new_items = []
         for item in items:
             name = (item.get("name") or "").strip()
             genre = (item.get("genre") or "").strip() or None
@@ -1592,33 +1599,49 @@ def import_books():
 
             if name.lower() in existing_map:
                 if mode == "replace":
-                    book_uuid = existing_map[name.lower()]
-                    sql_execute(
-                        sql.SQL("UPDATE {0} SET genre = %s WHERE uuid = %s").format(books_table(library)),
-                        (genre, book_uuid),
-                    )
+                    replace_updates.append((genre, existing_map[name.lower()]))
                     updated += 1
                 else:
                     conflicts.append(name)
                 continue
 
+            new_items.append((name, genre))
+            existing_map[name.lower()] = None
+
+        prefixes = {normalize_code(genre) for _n, genre in new_items if genre}
+        prefixes.discard(None)
+        counters = next_code_counters(books_table(library), prefixes)
+
+        inserts = []
+        genre_increments = {}
+        for name, genre in new_items:
             code = None
             if genre:
-                prefix = genre_code_prefix(library, genre)
+                prefix = genre_codes.get(genre) or normalize_code(genre)
                 if prefix:
-                    code = f"{prefix}{next_code(books_table(library), prefix)}"
+                    code = bump_code_counter(counters, prefix)
+                    genre_increments[genre] = genre_increments.get(genre, 0) + 1
+            inserts.append((name, genre, code))
 
-            sql_execute(
-                sql.SQL("INSERT INTO {0} (name, genre, state, code) VALUES (%s, %s, 'available', %s)").format(books_table(library)),
-                (name, genre, code),
+        steps = []
+        if replace_updates:
+            steps.append(
+                (sql.SQL("UPDATE {0} SET genre = %s WHERE uuid = %s").format(books_table(library)), replace_updates)
             )
-            if genre:
-                sql_execute(
-                    sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(genres_table(library)),
-                    (genre,),
+        if inserts:
+            steps.append(
+                (sql.SQL("INSERT INTO {0} (name, genre, state, code) VALUES (%s, %s, 'available', %s)").format(books_table(library)), inserts)
+            )
+        if genre_increments:
+            steps.append(
+                (
+                    sql.SQL("UPDATE {0} SET number_of_books = number_of_books + %s WHERE name = %s").format(genres_table(library)),
+                    [(count, name) for name, count in genre_increments.items()],
                 )
-            added += 1
-            existing_map[name.lower()] = None
+            )
+        if steps:
+            sql_transaction_bulk(steps)
+        added = len(inserts)
     except psycopg.Error as e:
         logger.exception("Database error")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
@@ -1659,13 +1682,14 @@ def import_users():
         )
         existing_map = {r[0].lower(): r[1] for r in existing_rows}
 
-        suffix = _load_email_suffix(library)
         email_rows = sql_command(
             sql.SQL("SELECT LOWER(TRIM(email)), uuid FROM {0} WHERE email IS NOT NULL AND TRIM(email) <> ''").format(users_table(library))
         )
         email_owner = {r[0]: r[1] for r in email_rows}
         seen_emails = set()
 
+        replace_updates = []
+        new_items = []
         for item in items:
             first_name = (item.get("first_name") or "").strip()
             middle_name = (item.get("middle_name") or "").strip() or None
@@ -1700,25 +1724,41 @@ def import_users():
 
             if full in existing_map:
                 if mode == "replace":
-                    user_uuid = existing_map[full]
-                    sql_execute(
-                        sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, role = %s, email = COALESCE(%s, email) WHERE uuid = %s").format(users_table(library)),
-                        (first_name, middle_name, last_name, role, email, user_uuid),
-                    )
+                    replace_updates.append((first_name, middle_name, last_name, role, email, existing_map[full]))
                     updated += 1
                 else:
                     conflicts.append(f"{first_name} {last_name}")
                 continue
 
-            prefix = initials_code(first_name, last_name)
-            code = f"{prefix}{next_code(users_table(library), prefix)}"
-
-            sql_execute(
-                sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email) VALUES (%s, %s, %s, %s, FALSE, 'NULL', %s, %s)").format(users_table(library)),
-                (first_name, middle_name, last_name, role, code, email),
-            )
-            added += 1
+            new_items.append((first_name, middle_name, last_name, role, email))
             existing_map[full] = None
+
+        prefixes = {initials_code(first, last) for first, _m, last, _r, _e in new_items}
+        counters = next_code_counters(users_table(library), prefixes)
+
+        inserts = [
+            (first, middle, last, role, bump_code_counter(counters, initials_code(first, last)), email)
+            for first, middle, last, role, email in new_items
+        ]
+
+        steps = []
+        if replace_updates:
+            steps.append(
+                (
+                    sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, role = %s, email = COALESCE(%s, email) WHERE uuid = %s").format(users_table(library)),
+                    replace_updates,
+                )
+            )
+        if inserts:
+            steps.append(
+                (
+                    sql.SQL("INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email) VALUES (%s, %s, %s, %s, FALSE, 'NULL', %s, %s)").format(users_table(library)),
+                    inserts,
+                )
+            )
+        if steps:
+            sql_transaction_bulk(steps)
+        added = len(inserts)
     except psycopg.errors.UniqueViolation:
         return jsonify({"status": "fail", "message": "Dubbel e-mailadres gevonden tijdens het importeren."}), 409
     except psycopg.Error as e:
@@ -1757,10 +1797,12 @@ def import_genres():
 
     try:
         existing_rows = sql_command(
-            sql.SQL("SELECT name, name FROM {0}").format(genres_table(library))
+            sql.SQL("SELECT name FROM {0}").format(genres_table(library))
         )
         existing_names = {r[0].lower() for r in existing_rows}
 
+        replace_updates = []
+        inserts = []
         for item in items:
             name = (item.get("name") or "").strip()
             code = normalize_code(item.get("code"))
@@ -1769,21 +1811,27 @@ def import_genres():
 
             if name.lower() in existing_names:
                 if mode == "replace":
-                    sql_execute(
-                        sql.SQL("UPDATE {0} SET code = %s WHERE LOWER(name) = %s").format(genres_table(library)),
-                        (code, name.lower()),
-                    )
+                    replace_updates.append((code, name.lower()))
                     updated += 1
                 else:
                     conflicts.append(name)
                 continue
 
-            sql_execute(
-                sql.SQL("INSERT INTO {0} (name, number_of_books, code) VALUES (%s, 0, %s)").format(genres_table(library)),
-                (name, code),
-            )
-            added += 1
+            inserts.append((name, code))
             existing_names.add(name.lower())
+
+        steps = []
+        if replace_updates:
+            steps.append(
+                (sql.SQL("UPDATE {0} SET code = %s WHERE LOWER(name) = %s").format(genres_table(library)), replace_updates)
+            )
+        if inserts:
+            steps.append(
+                (sql.SQL("INSERT INTO {0} (name, number_of_books, code) VALUES (%s, 0, %s)").format(genres_table(library)), inserts)
+            )
+        if steps:
+            sql_transaction_bulk(steps)
+        added = len(inserts)
     except psycopg.Error as e:
         logger.exception("Database error")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
