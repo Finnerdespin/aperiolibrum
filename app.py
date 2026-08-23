@@ -7,6 +7,10 @@ app = Flask(__name__)
 def home():
     return render_template("landing.html")
 
+@app.route("/ping")
+def ping():
+    return "pong"
+
 
 if __name__ == "__main__":
     app.run(debug=True)
