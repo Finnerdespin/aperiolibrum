@@ -143,12 +143,27 @@ def _fetch_reservation_recipient(library, book_uuid, user_uuid):
 
 def notify_available_reservations(promoted, library):
     """Verstuurt reservation-available-book mails voor gepromoveerde reserveringen."""
-    for book_uuid, user_uuid in promoted:
+    if not promoted:
+        return
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT t.book_uuid, u.first_name, u.email, b.name, b.code
+                       FROM unnest(%s::uuid[], %s::uuid[]) WITH ORDINALITY AS t(book_uuid, user_uuid, ord)
+                       JOIN {0} u ON u.uuid = t.user_uuid
+                       JOIN {1} b ON b.uuid = t.book_uuid
+                       WHERE u.email IS NOT NULL
+                       ORDER BY t.ord""").format(
+                users_table(library),
+                books_table(library),
+            ),
+            ([str(p[0]) for p in promoted], [str(p[1]) for p in promoted]),
+        )
+    except psycopg.Error:
+        logger.exception("Kon ontvangers van reservation-available-book niet ophalen (bibliotheek: %s)", library)
+        return
+
+    for book_uuid, first_name, email, book_name, book_code in rows:
         try:
-            recipient = _fetch_reservation_recipient(library, book_uuid, user_uuid)
-            if not recipient:
-                continue
-            first_name, email, book_name, book_code = recipient
             send_email(
                 RESERVATION_AVAILABLE_TEMPLATE_ID,
                 RESERVATION_SENDER_NAME,

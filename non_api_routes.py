@@ -98,7 +98,7 @@ def book_detail(book_uuid):
         genres = []
 
     try:
-        expire_reservations(library)
+        expire_reservations(library, throttle_seconds=EXPIRE_THROTTLE_SECONDS)
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
@@ -195,7 +195,11 @@ def users_menu():
     library = session["library"]
     try:
         mrows = sql_command(
-            sql.SQL("SELECT uuid, {0}, role, use_password, hashed_password, code, missed_reservations, first_name, middle_name, last_name, email FROM {1} ORDER BY last_name, first_name").format(
+            sql.SQL("""SELECT uuid, {0}, role,
+                              use_password::boolean,
+                              (hashed_password IS NOT NULL AND btrim(hashed_password) NOT IN ('', 'NULL')),
+                              code, missed_reservations, first_name, middle_name, last_name, email
+                       FROM {1} ORDER BY last_name, first_name""").format(
                 full_name_sql(),
                 users_table(library),
             )
@@ -206,7 +210,7 @@ def users_menu():
                 "name": r[1],
                 "role": r[2],
                 "use_password": bool(r[3]),
-                "has_password": r[4] is not None and r[4].strip() not in ("", "NULL"),
+                "has_password": bool(r[4]),
                 "code": r[5],
                 "missed": r[6] if r[6] else 0,
                 "first_name": r[7],
@@ -315,27 +319,19 @@ def dashboard_menu():
     loans_per_month = []
     try:
         rows = sql_command(
-            sql.SQL("SELECT COUNT(*)::int FROM {0}").format(books_table(library))
-        )
-        stats["total_books"] = rows[0][0]
-        rows = sql_command(
-            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE state = 'loaned'").format(books_table(library))
-        )
-        stats["loaned_books"] = rows[0][0]
-        rows = sql_command(
-            sql.SQL("SELECT COUNT(*)::int FROM {0}").format(users_table(library))
-        )
-        stats["members"] = rows[0][0]
-        rows = sql_command(
-            sql.SQL("SELECT COUNT(*)::int FROM {0}").format(genres_table(library))
-        )
-        stats["genres"] = rows[0][0]
-        rows = sql_command(
-            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE returned_at IS NULL AND due_date < CURRENT_DATE").format(
-                loans_table(library)
+            sql.SQL("""SELECT
+                           (SELECT COUNT(*)::int FROM {0}),
+                           (SELECT COUNT(*)::int FROM {0} WHERE state = 'loaned'),
+                           (SELECT COUNT(*)::int FROM {1}),
+                           (SELECT COUNT(*)::int FROM {2}),
+                           (SELECT COUNT(*)::int FROM {3} WHERE returned_at IS NULL AND due_date < CURRENT_DATE)""").format(
+                books_table(library),
+                users_table(library),
+                genres_table(library),
+                loans_table(library),
             )
         )
-        stats["overdue"] = rows[0][0]
+        stats["total_books"], stats["loaned_books"], stats["members"], stats["genres"], stats["overdue"] = rows[0]
 
         loan_rows = sql_command(
             sql.SQL("""SELECT b.name, {0}, l.due_date, l.loaned_at
@@ -400,7 +396,7 @@ def loans_menu():
     reservations_by_book = {}
 
     try:
-        expire_reservations(library)
+        expire_reservations(library, throttle_seconds=EXPIRE_THROTTLE_SECONDS)
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
@@ -578,7 +574,7 @@ def reservations_menu():
     reservations = []
     missed = 0
     try:
-        expire_reservations(library)
+        expire_reservations(library, throttle_seconds=EXPIRE_THROTTLE_SECONDS)
 
         rows = sql_command(
             sql.SQL("""SELECT b.name, b.code, b.state, r.status, r.expires_at, r.reserved_at, r.book_uuid

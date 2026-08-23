@@ -13,10 +13,9 @@ if DATABASE_URL is None: exit()
 pool = ConnectionPool(
     DATABASE_URL,
     min_size=2,
-    max_size=10,
+    max_size=20,
     max_idle=60,
     max_lifetime=600,
-    check=ConnectionPool.check_connection,
     kwargs={
         "keepalives": 1,
         "keepalives_idle": 30,
@@ -69,12 +68,38 @@ def sql_execute(sql_query, params=()):
 
 
 def sql_transaction(queries):
-    """Voert meerdere SQL queries uit in één transactie."""
+    """Voert meerdere SQL queries uit in één transactie.
+
+    Geeft een lijst terug met per query de opgehaalde rijen (leeg als de query
+    geen resultaten produceert).
+    """
     def run():
+        results = []
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
             with conn.cursor() as cur:
                 for query, params in queries:
                     cur.execute(query, params)
+                    results.append(cur.fetchall() if cur.description else [])
+            conn.commit()
+        return results
+    return _with_retry(run)
+
+
+def sql_transaction_bulk(steps):
+    """Voert meerdere stappen in één transactie uit.
+
+    Elke stap is (query, params). Is params een lijst van parameter-tuples,
+    dan wordt de stap als bulk via executemany verwerkt.
+    """
+    def run():
+        with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+            with conn.cursor() as cur:
+                for query, rows in steps:
+                    if isinstance(rows, list):
+                        if rows:
+                            cur.executemany(query, rows)
+                    else:
+                        cur.execute(query, rows)
             conn.commit()
     _with_retry(run)
 
@@ -126,6 +151,39 @@ def next_code(table_ident, prefix):
         (prefix + "%",),
     )
     return (rows[0][0] if rows and rows[0][0] else 0) + 1
+
+
+_CODE_SUFFIX_RE = re.compile(r"(\d+)$")
+
+
+def next_code_counters(table_ident, prefixes):
+    """Geeft per voorvoegsel het eerstvolgende volgnummer terug (één query i.p.v. per code)."""
+    prefixes = list(dict.fromkeys(p for p in prefixes if p))
+    counters = {p: 0 for p in prefixes}
+    if not prefixes:
+        return counters
+    rows = sql_command(
+        sql.SQL("SELECT code FROM {0} WHERE code IS NOT NULL").format(table_ident)
+    )
+    upper = {p: p.upper() for p in prefixes}
+    for (code,) in rows:
+        if not code:
+            continue
+        m = _CODE_SUFFIX_RE.search(code)
+        if not m:
+            continue
+        num = int(m.group(1))
+        head = code[:m.start()].upper()
+        for p, pu in upper.items():
+            if head.startswith(pu) and num > counters[p]:
+                counters[p] = num
+    return counters
+
+
+def bump_code_counter(counters, prefix):
+    """Verhoogt de teller voor het voorvoegsel en geeft de nieuwe code terug."""
+    counters[prefix] = counters.get(prefix, 0) + 1
+    return f"{prefix}{counters[prefix]}"
 
 
 def normalize_code(value):
