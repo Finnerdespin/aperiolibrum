@@ -39,7 +39,7 @@ function renderTable(books) {
         html += `<td>${b.name}</td>`;
         html += `<td>${b.genre || '-'}</td>`;
         html += `<td><span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || b.state}</span></td>`;
-        if (ROLE in {'owner':1,'co-owner':1,'admin':1}) {
+        if (ROLE in {'super_owner':1,'owner':1,'co-owner':1,'admin':1}) {
             html += '<td class="cell-actions">';
             html += `<button class="edit-book-btn primary" data-uuid="${b.uuid}">Bewerken</button> `;
             html += `<button class="delete-book-btn danger" data-uuid="${b.uuid}">X</button>`;

@@ -1,7 +1,8 @@
 const PAGE = document.currentScript;
 const ROLE = PAGE.dataset.role;
 const ALL_ROLES = ['user', 'admin', 'co-owner', 'owner'];
-const ROLE_LABELS = {user: 'Lener', admin: 'Beheerder', 'co-owner': 'Co-eigenaar', owner: 'Eigenaar'};
+const ROLE_LABELS = {user: 'Lener', admin: 'Beheerder', 'co-owner': 'Co-eigenaar', owner: 'Eigenaar', super_owner: 'Super-eigenaar'};
+const IS_TOP_ROLE = ROLE === 'owner' || ROLE === 'super_owner';
 
 const MEMBERS_DATA = JSON.parse(document.getElementById('users-data').textContent).map(m => ({
     uuid: m.uuid,
@@ -15,7 +16,7 @@ const MEMBERS_DATA = JSON.parse(document.getElementById('users-data').textConten
 }));
 
 function getAllowedRoles() {
-    if (ROLE === 'owner') return ALL_ROLES;
+    if (IS_TOP_ROLE) return ALL_ROLES;
     if (ROLE === 'co-owner') return ['user', 'admin', 'co-owner'];
     return ['user'];
 }
@@ -42,11 +43,11 @@ function renderTable(members) {
         html += `<td>${m.code || '-'}</td>`;
         html += `<td><a href="/members/${m.uuid}/">${fullName(m)}</a></td>`;
         html += `<td>${ROLE_LABELS[m.role] || m.role}</td>`;
-        if (ROLE === 'owner') html += `<td>${m.missed}</td>`;
-        if (ROLE in {'owner':1,'co-owner':1,'admin':1}) {
+        if (IS_TOP_ROLE) html += `<td>${m.missed}</td>`;
+        if (ROLE in {'owner':1, 'super_owner':1, 'co-owner':1, 'admin':1}) {
             html += '<td class="cell-actions">';
             html += `<button class="edit-member-btn primary" data-uuid="${m.uuid}">Bewerken</button> `;
-            if (ROLE === 'owner') {
+            if (IS_TOP_ROLE) {
                 html += `<button class="delete-member-btn danger" data-uuid="${m.uuid}">X</button>`;
             }
             html += '</td>';
@@ -66,7 +67,7 @@ function renderTable(members) {
         btn.addEventListener('click', () => openEditModal(btn.dataset.uuid));
     });
 
-    if (ROLE === 'owner') {
+    if (IS_TOP_ROLE) {
         tbody.querySelectorAll('.delete-member-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
                 if (!confirm('Dit lid definitief verwijderen?')) return;

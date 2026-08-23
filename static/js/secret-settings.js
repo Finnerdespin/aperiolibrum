@@ -1,0 +1,119 @@
+const PAGE = document.currentScript;
+const MODE = PAGE ? PAGE.dataset.mode : null;
+
+if (MODE === "panel") {
+    const libSelect = document.getElementById("vLibrary");
+    const memberSelect = document.getElementById("vMember");
+    const genBtn = document.getElementById("genBtn");
+    const genStatus = document.getElementById("genStatus");
+    const genResult = document.getElementById("genResult");
+    const genUrl = document.getElementById("genUrl");
+
+    fetch("/api/libraries", { credentials: "same-origin" })
+        .then(r => (r.ok ? r.json() : Promise.reject()))
+        .then(d => {
+            libSelect.innerHTML = '<option value="">Kies een bibliotheek...</option>';
+            (d.libraries || []).forEach(name => {
+                const opt = document.createElement("option");
+                opt.value = name;
+                opt.textContent = name;
+                libSelect.appendChild(opt);
+            });
+        })
+        .catch(() => {
+            genStatus.textContent = "Kon bibliotheken niet laden.";
+        });
+
+    libSelect.addEventListener("change", async () => {
+        memberSelect.innerHTML = '<option value="">Laden...</option>';
+        memberSelect.disabled = true;
+        genBtn.disabled = true;
+        if (!libSelect.value) {
+            memberSelect.innerHTML = '<option value="">Kies eerst een bibliotheek</option>';
+            return;
+        }
+        try {
+            const resp = await fetch(`/api/secret/members?library=${encodeURIComponent(libSelect.value)}`, {
+                credentials: "same-origin"
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.message || "Ophalen mislukt");
+            memberSelect.innerHTML = '<option value="">Kies een persoon...</option>';
+            (data.members || []).forEach(m => {
+                const opt = document.createElement("option");
+                opt.value = m.uuid;
+                opt.textContent = m.has_password ? m.name : `${m.name} (geen wachtwoord)`;
+                opt.disabled = !m.has_password;
+                memberSelect.appendChild(opt);
+            });
+            memberSelect.disabled = false;
+        } catch (err) {
+            showToast(err.message || "Er ging iets mis.", "fail");
+            memberSelect.innerHTML = '<option value="">-</option>';
+        }
+    });
+
+    memberSelect.addEventListener("change", () => {
+        genBtn.disabled = !memberSelect.value;
+    });
+
+    genBtn.addEventListener("click", async () => {
+        genStatus.textContent = "";
+        try {
+            const resp = await fetch("/api/secret/generate-link", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "same-origin",
+                body: JSON.stringify({ library: libSelect.value, user_uuid: memberSelect.value })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.message || "Genereren mislukt");
+            genUrl.value = data.url;
+            genResult.classList.remove("invisible");
+        } catch (err) {
+            showToast(err.message || "Er ging iets mis.", "fail");
+        }
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", () => {
+        navigator.clipboard.writeText(genUrl.value)
+            .then(() => showToast("Link gekopieerd!", "success"))
+            .catch(() => {
+                genUrl.select();
+                document.execCommand("copy");
+                showToast("Link gekopieerd!", "success");
+            });
+    });
+}
+
+if (MODE === "verify") {
+    const form = document.getElementById("verifyForm");
+    form.addEventListener("submit", async e => {
+        e.preventDefault();
+        const token = document.getElementById("verifyToken").value;
+        const email = document.getElementById("email_input").value.trim();
+        const password = document.getElementById("password_user").value;
+
+        if (!email || !password) {
+            showToast("Vul alle velden in.", "fail");
+            return;
+        }
+
+        try {
+            const resp = await fetch("/api/secret/verify-login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "same-origin",
+                body: JSON.stringify({ token, email, password })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                showToast(data.message || "Inloggen mislukt. Check de inloggegevens.", "fail");
+                return;
+            }
+            location.href = "/home/";
+        } catch (err) {
+            showToast("Er ging iets mis. Probeer het opnieuw.", "fail");
+        }
+    });
+}

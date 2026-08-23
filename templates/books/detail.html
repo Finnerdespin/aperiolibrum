@@ -31,7 +31,7 @@
         {% elif reserve_allowed %}
             <button class="reserve-btn primary" data-uuid="{{ book.uuid }}">Reserveren</button>
         {% endif %}
-        {% if role in ('owner', 'co-owner', 'admin') %}
+        {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
             <button class="book-edit-btn primary"
                     data-uuid="{{ book.uuid }}"
                     data-name="{{ book.name }}"
@@ -69,7 +69,7 @@
         <p class="status-message empty-state">Geen actieve reserveringen voor dit boek.</p>
     {% endif %}
 
-    {% if role in ('owner', 'co-owner', 'admin') %}
+    {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
         <div id="editBookModal" class="modal-overlay hidden">
             <div class="member-edit-panel">
                 <h3>Boek bewerken</h3>

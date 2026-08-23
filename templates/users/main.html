@@ -3,7 +3,7 @@
 {% block title %}Leden{% endblock %}
 
 {% block content %}
-    {% if role in ('owner', 'co-owner', 'admin') %}
+    {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
         <div class="file-actions">
             <button id="newMemberBtn" class="primary">+ Nieuw lid</button>
             <button id="exportBtn" class="primary">Exporteren</button>
@@ -52,8 +52,8 @@
                     <th>Code</th>
                     <th>Naam</th>
                     <th>Rol</th>
-                    {% if role == 'owner' %}<th>Gemist</th>{% endif %}
-                    {% if role in ('owner', 'co-owner', 'admin') %}<th>Acties</th>{% endif %}
+                    {% if role in ('super_owner', 'owner') %}<th>Gemist</th>{% endif %}
+                    {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}<th>Acties</th>{% endif %}
                 </tr>
             </thead>
             <tbody id="membersBody">
@@ -61,7 +61,7 @@
         </table>
     </div>
 
-    {% if role in ('owner', 'co-owner', 'admin') %}
+    {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
         <div id="newMemberModal" class="modal-overlay hidden">
             <div class="member-edit-panel">
                 <h3>Nieuw lid toevoegen</h3>
