@@ -2,6 +2,7 @@ from psycopg import sql
 from psycopg_pool import ConnectionPool
 import os
 import re
+import time
 import psycopg
 
 import logging
@@ -25,30 +26,55 @@ pool = ConnectionPool(
 )
 
 POOL_WAIT_TIMEOUT = 10
+DB_MAX_ATTEMPTS = 3
+
+
+def _with_retry(operation):
+    """Voert een database-operatie uit en herprobeert tijdelijke verbindingsfouten."""
+    for attempt in range(1, DB_MAX_ATTEMPTS + 1):
+        try:
+            return operation()
+        except psycopg.OperationalError:
+            if attempt == DB_MAX_ATTEMPTS:
+                raise
+            logger.warning(
+                "Verbindingsfout (poging %d/%d), opnieuw proberen",
+                attempt,
+                DB_MAX_ATTEMPTS,
+                exc_info=True,
+            )
+            time.sleep(0.5 * attempt)
+
 
 def sql_command(sql_query, params=()):
     """Voert een SQL query veilig uit met parameters."""
-    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql_query, params)
-            return cur.fetchall()
+    def run():
+        with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql_query, params)
+                return cur.fetchall()
+    return _with_retry(run)
 
 
 def sql_execute(sql_query, params=()):
     """Voert een SQL query uit die de database wijzigt (INSERT/UPDATE/DELETE)."""
-    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql_query, params)
-            conn.commit()
+    def run():
+        with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+            with conn.cursor() as cur:
+                cur.execute(sql_query, params)
+                conn.commit()
+    _with_retry(run)
 
 
 def sql_transaction(queries):
     """Voert meerdere SQL queries uit in één transactie."""
-    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
-        with conn.cursor() as cur:
-            for query, params in queries:
-                cur.execute(query, params)
-        conn.commit()
+    def run():
+        with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+            with conn.cursor() as cur:
+                for query, params in queries:
+                    cur.execute(query, params)
+            conn.commit()
+    _with_retry(run)
 
 
 def users_table(library):
