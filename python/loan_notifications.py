@@ -2,12 +2,10 @@ import os
 import threading
 import time
 import logging
-from datetime import datetime, timedelta
-
 import psycopg
+from datetime import datetime, timedelta
 from psycopg import sql
-
-from python.sql_utils import sql_command, sql_execute, users_table, books_table, loans_table
+from python.sql_utils import sql_command, sql_execute, find_table
 from python.mail import send_email
 
 logger = logging.getLogger(__name__)
@@ -30,11 +28,13 @@ NOTIFY_HOUR = 8
 
 
 def _book_label(name, code):
+    "Geeft BOOK (CODE) terug als er een code is, anders BOOK"
     return f"{name} ({code})" if code else name
 
 
 def _reminder_days_sql():
-    return sql.SQL(", ".join(str(d) for d in LOAN_REMINDER_DAYS))
+    """Geeft de reminder dagen terug als een SQL"""
+    return sql.SQL(", ".join(str(d) for d in LOAN_REMINDER_DAYS)) # NOQA
 
 
 def notify_due_loans(library):
@@ -49,9 +49,9 @@ def notify_due_loans(library):
                        WHERE l.returned_at IS NULL
                          AND u.email IS NOT NULL
                          AND (l.due_date::date - CURRENT_DATE) IN ({3})""").format(
-                loans_table(library),
-                users_table(library),
-                books_table(library),
+                find_table("loans", library),
+                find_table("db_users", library),
+                find_table("books", library),
                 _reminder_days_sql(),
             )
         )
@@ -92,9 +92,9 @@ def notify_overdue_loans(library):
                          AND l.due_date < CURRENT_DATE
                          AND l.overdue_notified_at IS NULL
                          AND u.email IS NOT NULL""").format(
-                loans_table(library),
-                users_table(library),
-                books_table(library),
+                find_table("loans", library),
+                find_table("db_users", library),
+                find_table("books", library),
             )
         )
     except psycopg.Error:
@@ -120,7 +120,7 @@ def notify_overdue_loans(library):
         try:
             sql_execute(
                 sql.SQL("UPDATE {0} SET overdue_notified_at = now() WHERE book_uuid = %s AND returned_at IS NULL AND overdue_notified_at IS NULL").format(
-                    loans_table(library)
+                    find_table("loans", library)
                 ),
                 (book_uuid,),
             )
@@ -129,12 +129,13 @@ def notify_overdue_loans(library):
 
 
 def _fetch_reservation_recipient(library, book_uuid, user_uuid):
+    """Haalt reservaties op"""
     rows = sql_command(
         sql.SQL("""SELECT u.first_name, u.email, b.name, b.code
                    FROM {0} u
                    JOIN {1} b ON b.uuid = %s
                    WHERE u.uuid = %s AND u.email IS NOT NULL""").format(
-            users_table(library), books_table(library)
+            find_table("db_users", library), find_table("books", library)
         ),
         (book_uuid, user_uuid),
     )
@@ -153,8 +154,8 @@ def notify_available_reservations(promoted, library):
                        JOIN {1} b ON b.uuid = t.book_uuid
                        WHERE u.email IS NOT NULL
                        ORDER BY t.ord""").format(
-                users_table(library),
-                books_table(library),
+                find_table("db_users", library),
+                find_table("books", library),
             ),
             ([str(p[0]) for p in promoted], [str(p[1]) for p in promoted]),
         )
