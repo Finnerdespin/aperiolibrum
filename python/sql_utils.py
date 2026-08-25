@@ -10,10 +10,18 @@ logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 if DATABASE_URL is None: exit()
+
+POOL_WAIT_TIMEOUT = 10
+DB_MAX_ATTEMPTS = 3
+
+# Warme pool: bij transaction pooling (Supavisor, poort 6543) kosten inactieve
+# verbindingen serverzijde niets, en per query een nieuwe TCP/TLS-handshake
+# (NullConnectionPool) zou elke pagina merkbaar trager maken.
 pool = ConnectionPool(
     DATABASE_URL,
-    min_size=4,
-    max_size=20,
+    min_size=2,
+    max_size=10,
+    timeout=POOL_WAIT_TIMEOUT,
     max_idle=60,
     max_lifetime=600,
     reconnect_timeout=60,
@@ -28,18 +36,26 @@ pool = ConnectionPool(
     },
 )
 
-POOL_WAIT_TIMEOUT = 10
-DB_MAX_ATTEMPTS = 3
 _CODE_SUFFIX_RE = re.compile(r"(\d+)$")
 
 
 def _with_retry(operation):
     """Voert een database-operatie uit en herprobeert tijdelijke verbindingsfouten."""
+    pool_timeouts = 0
     for attempt in range(1, DB_MAX_ATTEMPTS + 1):
         try:
             return operation()
         except PoolTimeout:
-            raise
+            # Faalt al vóór er iets uitgevoerd is, dus opnieuw is veilig;
+            # maar hooguit één keer (anders hangt een request 3× de timeout).
+            if pool_timeouts:
+                raise
+            pool_timeouts = 1
+            logger.warning(
+                "Pooltime-out (poging %d/%d), opnieuw proberen",
+                attempt,
+                DB_MAX_ATTEMPTS,
+            )
         except psycopg.OperationalError:
             if attempt == DB_MAX_ATTEMPTS:
                 raise
