@@ -244,7 +244,8 @@ static/
 <pre><code># python/sql_utils.py
 ConnectionPool(
     DATABASE_URL,                 # Supavisor transaction pooler, poort 6543
-    min_size=4, max_size=20,
+    min_size=2, max_size=10,      # ruim boven de ~5 threads van 1 worker × 4
+    timeout=10,                   # fail-fast bij het verkrijgen van een verbinding
     max_idle=60, max_lifetime=600,
     reconnect_timeout=60,
     check=ConnectionPool.check_connection,   # dode verbindingen worden weggegooid
@@ -263,7 +264,7 @@ ConnectionPool(
         <tr><td><code>sql_transaction(queries)</code></td><td>Meerdere queries in &eacute;&eacute;n transactie; geeft per query de rijen terug</td></tr>
         <tr><td><code>sql_transaction_bulk(steps)</code></td><td>Zelfde, met <code>executemany</code> voor lijsten van parameter-tuples (imports)</td></tr>
     </table>
-    <p>Alle vier lopen via <code>_with_retry()</code>: tijdelijke <code>OperationalError</code>s worden maximaal 3 keer opnieuw geprobeerd (met korte backoff). Een <code>PoolTimeout</code> wordt niet opnieuw geprobeerd maar direct doorgegeven.</p>
+    <p>Alle vier lopen via <code>_with_retry()</code>: tijdelijke <code>OperationalError</code>s worden maximaal 3 keer opnieuw geprobeerd (met korte backoff). Een <code>PoolTimeout</code>&mdash;faalt v&oacute;&oacute;r er iets uitgevoerd is&mdash;wordt &eacute;&eacute;n keer opnieuw geprobeerd en daarna doorgegeven.</p>
 </section>
 
 <!-- ══════════════ 6. AUTH ══════════════ -->

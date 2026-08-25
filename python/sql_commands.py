@@ -14,7 +14,7 @@ _next_expire_check = 0.0
 def update_reserved_books(library):
     """Houdt de reserveringswachtrij in sync met de boekstatussen (set-based, één transactie)."""
     promoted = []
-    with pool.connection() as conn:
+    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
         with conn.cursor() as cur:
             cur.execute(sql.SQL("""UPDATE {0} b SET state = 'available'
                         WHERE b.state = 'reserved'
@@ -67,7 +67,7 @@ def expire_reservations(library, throttle_seconds=None):
                 return
             _next_expire_check = time.monotonic() + throttle_seconds
 
-    with pool.connection() as conn:
+    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
         with conn.cursor() as cur:
             cur.execute(sql.SQL("""WITH expired AS (
                         UPDATE {0} r SET status = 'expired'
