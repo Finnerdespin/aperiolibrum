@@ -40,41 +40,41 @@ _CODE_SUFFIX_RE = re.compile(r"(\d+)$")
 
 
 def _with_retry(operation):
-    """Voert een database-operatie uit en herprobeert tijdelijke verbindingsfouten."""
-    pool_timeouts = 0
-    for attempt in range(1, DB_MAX_ATTEMPTS + 1):
+    """Voert een database-operatie uit en probeert het opnieuw bij specifieke netwerkfouten."""
+    max_retries = 3
+    for attempt in range(max_retries):
         try:
             return operation()
-        except PoolTimeout:
-            # Faalt al vóór er iets uitgevoerd is, dus opnieuw is veilig;
-            # maar hooguit één keer (anders hangt een request 3× de timeout).
-            if pool_timeouts:
-                raise
-            pool_timeouts = 1
-            logger.warning(
-                "Pooltime-out (poging %d/%d), opnieuw proberen",
-                attempt,
-                DB_MAX_ATTEMPTS,
-            )
-        except psycopg.OperationalError:
-            if attempt == DB_MAX_ATTEMPTS:
-                raise
-            logger.warning(
-                "Verbindingsfout (poging %d/%d), opnieuw proberen",
-                attempt,
-                DB_MAX_ATTEMPTS,
-                exc_info=True,
-            )
-            time.sleep(0.5 * attempt)
+        except (psycopg.OperationalError, psycopg.InterfaceError) as e:
+            # Alleen retryen bij verbroken netwerkverbindingen, NIET bij gewone SQL-fouten
+            if attempt == max_retries - 1:
+                raise e
+            time.sleep(0.5 * (attempt + 1))  # Korte exponentiële backoff
+        except Exception as e:
+            # Bij syntaxfouten, missende tabellen, etc. DIRECT stoppen en de fout opgooien.
+            # Dit voorkomt dat we de pool onnodig blijven bestoken met queries die sowieso falen.
+            raise e
 
 
-def sql_command(sql_query, params=()):
-    """Voert een SQL query veilig uit met parameters."""
+def sql_command(query, params=None):
+    """Voert een single-shot SQL-commando uit en geeft de verbinding GEGARANDEERD direct vrij."""
+
     def run():
+        # De context manager haalt de connectie op.
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+            # CRUCIAL: Zet autocommit aan voor single-shot queries.
+            # Dit voorkomt 'IDLE in transaction' blokkades in de PostgreSQL database.
+            conn.autocommit = True
+
             with conn.cursor() as cur:
-                cur.execute(sql_query, params)
-                return cur.fetchall()
+                cur.execute(query, params)
+
+                # Als het een SELECT is (of RETURNING), haal de resultaten op
+                if cur.description is not None:
+                    return cur.fetchall()
+
+                # Bij autocommit=True is een handmatige conn.commit() niet nodig en veilig.
+
     return _with_retry(run)
 
 
