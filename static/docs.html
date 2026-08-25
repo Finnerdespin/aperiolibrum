@@ -488,6 +488,7 @@ ConnectionPool(
         <li>Push naar de branch die Render volgt &rarr; automatische deploy. Let op: lokale commits moeten eerst naar die branch.</li>
         <li>Database: Supabase-project; gebruik de <em>transaction pooler</em>-connectiestring (poort 6543) zodat de applicatie goed omgaat met korte-lived verbindingen.</li>
         <li>Na grote schemawijzigingen: <code>add_indexes.py</code> eenmalig draaien.</li>
+        <li>Rooktests: <code>python test/smoke_test.py</code> (lokaal via test-client) of <code>python test/smoke_test.py --remote</code> (tegen <code>BASE_URL</code>, dus de live site). Controleert de hoofdroutes + loginstap 1 en ruimt het aangemaakte sessietoken zelf op.</li>
         <li>Healthcheck: <code>GET /ping</code>.</li>
     </ul>
 </section>
