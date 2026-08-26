@@ -37,6 +37,8 @@ _CODE_SUFFIX_RE = re.compile(r"(\d+)$")
 
 def _with_retry(operation):
     """Voert een database-operatie uit en probeert het opnieuw bij specifieke netwerkfouten."""
+    stats = pool.get_stats()
+    logger.info(f"Pool stats: in_use={stats.get('connections_in_use')}, free={stats.get('connections_available')}")
     max_retries = 3
     for attempt in range(max_retries):
         try:
@@ -54,6 +56,8 @@ def _with_retry(operation):
 
 def sql_command(query, params=None):
     """Voert een single-shot SQL-commando uit en geeft de verbinding GEGARANDEERD direct vrij."""
+    stats = pool.get_stats()
+    logger.info(f"Pool stats: in_use={stats.get('connections_in_use')}, free={stats.get('connections_available')}")
 
     def run():
         # De context manager haalt de connectie op.
