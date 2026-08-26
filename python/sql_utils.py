@@ -4,35 +4,31 @@ import os
 import re
 import time
 import psycopg
-
 import logging
+
 logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.getenv("DATABASE_URL")
-if DATABASE_URL is None: exit()
+if DATABASE_URL is None:
+    exit()
 
-POOL_WAIT_TIMEOUT = 10
-DB_MAX_ATTEMPTS = 3
+POOL_WAIT_TIMEOUT = 15.0  # Verhoogd voor piekmomenten
 
-# Warme pool: bij transaction pooling (Supavisor, poort 6543) kosten inactieve
-# verbindingen serverzijde niets, en per query een nieuwe TCP/TLS-handshake
-# (NullConnectionPool) zou elke pagina merkbaar trager maken.
 pool = ConnectionPool(
     DATABASE_URL,
     min_size=2,
-    max_size=10,
+    max_size=15,  # Verhoogd van 10 naar 15 zodat 8 threads nooit klemkomen
     timeout=POOL_WAIT_TIMEOUT,
-    max_idle=60,
-    max_lifetime=600,
-    reconnect_timeout=60,
+    max_idle=30,      # Sluit inactieve verbindingen sneller
+    max_lifetime=300,  # Ververs verbindingen elke 5 min om Render timeouts voor te zijn
     check=ConnectionPool.check_connection,
     kwargs={
         "keepalives": 1,
-        "keepalives_idle": 30,
-        "keepalives_interval": 10,
+        "keepalives_idle": 15,       # Sneller keepalive signalen sturen
+        "keepalives_interval": 5,
         "keepalives_count": 3,
         "connect_timeout": 5,
-        "prepare_threshold": None,
+        "prepare_threshold": 0,      # CRUCIAAL voor Supabase Transaction Pooler (poort 6543)
     },
 )
 
@@ -153,15 +149,24 @@ def next_code(table_ident, prefix):
     return (rows[0][0] if rows and rows[0][0] else 0) + 1
 
 
+
 def next_code_counters(table_ident, prefixes):
-    """Geeft per voorvoegsel het eerstvolgende volgnummer terug (één query i.p.v. per code)."""
     prefixes = list(dict.fromkeys(p for p in prefixes if p))
     counters = {p: 0 for p in prefixes}
     if not prefixes:
         return counters
-    rows = sql_command(
-        sql.SQL("SELECT code FROM {0} WHERE code IS NOT NULL").format(table_ident)
-    )
+
+    # Query de MAX waarden rechtstreeks in SQL voor alle prefixes tegelijk
+    conditions = [sql.SQL("code ILIKE {}").format(sql.Literal(p + "%")) for p in prefixes]
+    where_clause = sql.SQL(" OR ").join(conditions)
+
+    query = sql.SQL("""
+                    SELECT COALESCE(MAX(SUBSTRING(code FROM '[0-9]+$')::int), 0)
+                    FROM {0}
+                    WHERE {1}
+                    """).format(table_ident, where_clause)
+
+    rows = sql_command(query)
     upper = {p: p.upper() for p in prefixes}
     for (code,) in rows:
         if not code:
