@@ -1,5 +1,5 @@
 from psycopg import sql
-from psycopg_pool import ConnectionPool, PoolTimeout
+from psycopg_pool import NullConnectionPool, PoolTimeout
 import os
 import re
 import time
@@ -14,21 +14,12 @@ if DATABASE_URL is None:
 
 POOL_WAIT_TIMEOUT = 15.0  # Verhoogd voor piekmomenten
 
-pool = ConnectionPool(
+pool = NullConnectionPool(
     DATABASE_URL,
-    min_size=2,
-    max_size=15,  # Verhoogd van 10 naar 15 zodat 8 threads nooit klemkomen
     timeout=POOL_WAIT_TIMEOUT,
-    max_idle=30,      # Sluit inactieve verbindingen sneller
-    max_lifetime=300,  # Ververs verbindingen elke 5 min om Render timeouts voor te zijn
-    check=ConnectionPool.check_connection,
     kwargs={
-        "keepalives": 1,
-        "keepalives_idle": 15,       # Sneller keepalive signalen sturen
-        "keepalives_interval": 5,
-        "keepalives_count": 3,
         "connect_timeout": 5,
-        "prepare_threshold": 0,      # CRUCIAAL voor Supabase Transaction Pooler (poort 6543)
+        "prepare_threshold": 0,  # CRUCIAAL voor PgBouncer
     },
 )
 
