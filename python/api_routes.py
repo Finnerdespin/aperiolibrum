@@ -1137,7 +1137,7 @@ def quick_add_user():
 def create_loan():
     library = session.get("library")
     role = session.get("user_role")
-    if not library or role not in ("owner", "co-owner", "admin"):
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
