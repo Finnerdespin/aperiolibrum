@@ -74,6 +74,8 @@ def send_discord_error(status_code, ip, target_url, full_request, full_response,
     """Stuurt een foutmelding naar de Discord webhook."""
     if not DISCORD_WEBHOOK_URL:
         return
+    if status_code == 404 and (target_url.startswith("aperiolibrum.com/api")):
+        return
     try:
         body = discord_error_payload(
             status_code, ip, target_url, full_request, full_response
