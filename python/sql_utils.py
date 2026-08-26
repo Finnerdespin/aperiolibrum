@@ -16,8 +16,8 @@ POOL_WAIT_TIMEOUT = 10.0
 
 pool = ConnectionPool(
     DATABASE_URL,
-    min_size=2,
-    max_size=10,
+    min_size=1,
+    max_size=4,
     timeout=10.0,
     max_idle=30,
     max_lifetime=300,
