@@ -1,5 +1,5 @@
 from psycopg import sql
-from psycopg_pool import NullConnectionPool, PoolTimeout
+from psycopg_pool import ConnectionPool, PoolTimeout
 import os
 import re
 import time
@@ -12,14 +12,21 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if DATABASE_URL is None:
     exit()
 
-POOL_WAIT_TIMEOUT = 15.0  # Verhoogd voor piekmomenten
+POOL_WAIT_TIMEOUT = 10.0
 
-pool = NullConnectionPool(
+pool = ConnectionPool(
     DATABASE_URL,
-    timeout=POOL_WAIT_TIMEOUT,
+    min_size=2,
+    max_size=10,
+    timeout=10.0,
+    max_idle=30,
+    max_lifetime=300,
     kwargs={
         "connect_timeout": 5,
-        "prepare_threshold": 0,  # CRUCIAAL voor PgBouncer
+        "keepalives": 1,
+        "keepalives_idle": 15,
+        "keepalives_interval": 5,
+        "keepalives_count": 3,
     },
 )
 
