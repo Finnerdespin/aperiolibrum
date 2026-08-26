@@ -87,20 +87,20 @@ def sql_execute(sql_query, params=()):
 
 
 def sql_transaction(queries):
-    """Voert meerdere SQL queries uit in één transactie.
-
-    Geeft een lijst terug met per query de opgehaalde rijen (leeg als de query
-    geen resultaten produceert).
-    """
+    """Voert meerdere SQL queries uit in één transactie met gegarandeerde rollback bij fouten."""
     def run():
         results = []
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
-            with conn.cursor() as cur:
-                for query, params in queries:
-                    cur.execute(query, params)
-                    results.append(cur.fetchall() if cur.description else [])
-            conn.commit()
-        return results
+            try:
+                with conn.cursor() as cur:
+                    for query, params in queries:
+                        cur.execute(query, params)
+                        results.append(cur.fetchall() if cur.description else [])
+                conn.commit()
+                return results
+            except Exception as e:
+                conn.rollback()  # Sluit de transactie direct af bij een fout!
+                raise e
     return _with_retry(run)
 
 
