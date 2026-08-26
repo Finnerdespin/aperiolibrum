@@ -35,44 +35,31 @@ _CODE_SUFFIX_RE = re.compile(r"(\d+)$")
 
 
 def _with_retry(operation):
-    """Voert een database-operatie uit en probeert het opnieuw bij specifieke netwerkfouten."""
-    stats = pool.get_stats()
-    logger.info(f"Pool stats: in_use={stats.get('connections_in_use')}, free={stats.get('connections_available')}")
+    """Voert een operatie uit en retry't netwerkfouten zónder de pool uit te putten."""
     max_retries = 3
     for attempt in range(max_retries):
         try:
             return operation()
         except (psycopg.OperationalError, psycopg.InterfaceError) as e:
-            # Alleen retryen bij verbroken netwerkverbindingen, NIET bij gewone SQL-fouten
+            logger.warning(f"Database netwerkfout (poging {attempt + 1}/{max_retries}): {e}")
             if attempt == max_retries - 1:
                 raise e
-            time.sleep(0.5 * (attempt + 1))  # Korte exponentiële backoff
+            time.sleep(0.5 * (attempt + 1))
         except Exception as e:
-            # Bij syntaxfouten, missende tabellen, etc. DIRECT stoppen en de fout opgooien.
-            # Dit voorkomt dat we de pool onnodig blijven bestoken met queries die sowieso falen.
+            # SQL/Python syntaxfouten direct opgooien
             raise e
 
 
 def sql_command(query, params=None):
     """Voert een single-shot SQL-commando uit en geeft de verbinding GEGARANDEERD direct vrij."""
-    stats = pool.get_stats()
-    logger.info(f"Pool stats: in_use={stats.get('connections_in_use')}, free={stats.get('connections_available')}")
-
     def run():
-        # De context manager haalt de connectie op.
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
-            # CRUCIAL: Zet autocommit aan voor single-shot queries.
-            # Dit voorkomt 'IDLE in transaction' blokkades in de PostgreSQL database.
             conn.autocommit = True
-
             with conn.cursor() as cur:
                 cur.execute(query, params)
-
-                # Als het een SELECT is (of RETURNING), haal de resultaten op
                 if cur.description is not None:
                     return cur.fetchall()
-
-                # Bij autocommit=True is een handmatige conn.commit() niet nodig en veilig.
+                return []
 
     return _with_retry(run)
 
@@ -158,6 +145,18 @@ def next_code_counters(table_ident, prefixes):
     counters = {p: 0 for p in prefixes}
     if not prefixes:
         return counters
+
+    for p in prefixes:
+        rows = sql_command(
+            sql.SQL("SELECT COALESCE(MAX(SUBSTRING(code FROM '[0-9]+$')::int), 0) FROM {0} WHERE code ILIKE %s").format(
+                table_ident
+            ),
+            (p + "%",),
+        )
+        if rows and rows[0][0]:
+            counters[p] = rows[0][0]
+
+    return counters
 
     # Query de MAX waarden rechtstreeks in SQL voor alle prefixes tegelijk
     conditions = [sql.SQL("code ILIKE {}").format(sql.Literal(p + "%")) for p in prefixes]
