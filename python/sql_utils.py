@@ -52,6 +52,9 @@ def _with_retry(operation):
 
 def sql_command(query, params=None):
     """Voert een single-shot SQL-commando uit en geeft de verbinding GEGARANDEERD direct vrij."""
+    if hasattr(pool, "get_stats"):
+        stats = pool.get_stats()
+        logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
     def run():
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
             conn.autocommit = True
@@ -66,6 +69,9 @@ def sql_command(query, params=None):
 
 def sql_execute(sql_query, params=()):
     """Voert een SQL query uit die de database wijzigt (INSERT/UPDATE/DELETE)."""
+    if hasattr(pool, "get_stats"):
+        stats = pool.get_stats()
+        logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
     def run():
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
             with conn.cursor() as cur:
@@ -76,6 +82,9 @@ def sql_execute(sql_query, params=()):
 
 def sql_transaction(queries):
     """Voert meerdere SQL queries uit in één transactie met gegarandeerde rollback bij fouten."""
+    if hasattr(pool, "get_stats"):
+        stats = pool.get_stats()
+        logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
     def run():
         results = []
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
@@ -102,6 +111,9 @@ def sql_transaction_bulk(steps):
     Elke stap is (query, params). Is params een lijst van parameter-tuples,
     dan wordt de stap als bulk via executemany verwerkt.
     """
+    if hasattr(pool, "get_stats"):
+        stats = pool.get_stats()
+        logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
     def run():
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
             with conn.cursor() as cur:
@@ -160,31 +172,6 @@ def next_code_counters(table_ident, prefixes):
         if rows and rows[0][0]:
             counters[p] = rows[0][0]
 
-    return counters
-
-    # Query de MAX waarden rechtstreeks in SQL voor alle prefixes tegelijk
-    conditions = [sql.SQL("code ILIKE {}").format(sql.Literal(p + "%")) for p in prefixes]
-    where_clause = sql.SQL(" OR ").join(conditions)
-
-    query = sql.SQL("""
-                    SELECT COALESCE(MAX(SUBSTRING(code FROM '[0-9]+$')::int), 0)
-                    FROM {0}
-                    WHERE {1}
-                    """).format(table_ident, where_clause)
-
-    rows = sql_command(query)
-    upper = {p: p.upper() for p in prefixes}
-    for (code,) in rows:
-        if not code:
-            continue
-        m = _CODE_SUFFIX_RE.search(code)
-        if not m:
-            continue
-        num = int(m.group(1))
-        head = code[:m.start()].upper()
-        for p, pu in upper.items():
-            if head.startswith(pu) and num > counters[p]:
-                counters[p] = num
     return counters
 
 
