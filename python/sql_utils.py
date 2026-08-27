@@ -29,6 +29,7 @@ pool = ConnectionPool(
         "keepalives_idle": 10,
         "keepalives_interval": 5,
         "keepalives_count": 3,
+        "autocommit": True,
     },
 )
 
