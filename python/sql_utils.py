@@ -23,6 +23,7 @@ pool = ConnectionPool(
     max_idle=300,            # Ongebruikte verbindingen na 5 minuten sluiten
     max_lifetime=180,        # Elke 3 minuten verversen tegen netwerk-drops
     check=ConnectionPool.check_connection,
+    reset=lambda conn: conn.rollback(),
     kwargs={
         "connect_timeout": 3,
         "keepalives": 1,
