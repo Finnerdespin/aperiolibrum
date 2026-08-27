@@ -1,27 +1,28 @@
-from psycopg import sql
-from psycopg_pool import ConnectionPool, PoolTimeout
 import os
 import re
 import time
-import psycopg
 import logging
+import psycopg
+from psycopg import sql
+from psycopg_pool import ConnectionPool, PoolTimeout
 
 logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 if DATABASE_URL is None:
-    exit()
+    raise ValueError("DATABASE_URL omgevingsvariabele is niet ingesteld!")
 
 POOL_WAIT_TIMEOUT = 10.0
 
+# Connection pool initialisatie
 pool = ConnectionPool(
     DATABASE_URL,
-    min_size=1,
-    max_size=20,             # Exact 1 connectie voor 1 thread
-    timeout=5.0,            # Korte timeout: direct een error i.p.v. 10 sec hangen
-    max_idle=15,
-    max_lifetime=180,       # Elke 3 minuten verversen om netwerk-drops te voorkomen
-    check=ConnectionPool.check_connection, # Controleert of de verbinding nog leeft
+    min_size=2,              # Minimaal 2 actieve verbindingen paraat
+    max_size=20,             # Maximaal 20 verbindingen voor pieken
+    timeout=POOL_WAIT_TIMEOUT, # Consistent 10 seconden wachttijd
+    max_idle=300,            # Ongebruikte verbindingen na 5 minuten sluiten
+    max_lifetime=180,        # Elke 3 minuten verversen tegen netwerk-drops
+    check=ConnectionPool.check_connection,
     kwargs={
         "connect_timeout": 3,
         "keepalives": 1,
@@ -30,8 +31,6 @@ pool = ConnectionPool(
         "keepalives_count": 3,
     },
 )
-
-_CODE_SUFFIX_RE = re.compile(r"(\d+)$")
 
 
 def _with_retry(operation):
@@ -46,15 +45,15 @@ def _with_retry(operation):
                 raise e
             time.sleep(0.5 * (attempt + 1))
         except Exception as e:
-            # SQL/Python syntaxfouten direct opgooien
             raise e
 
 
 def sql_command(query, params=None):
-    """Voert een single-shot SQL-commando uit en geeft de verbinding GEGARANDEERD direct vrij."""
+    """Voert een single-shot SQL-commando uit en geeft de verbinding gegarandeerd direct vrij."""
     if hasattr(pool, "get_stats"):
         stats = pool.get_stats()
         logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
+
     def run():
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
             conn.autocommit = True
@@ -72,60 +71,61 @@ def sql_execute(sql_query, params=()):
     if hasattr(pool, "get_stats"):
         stats = pool.get_stats()
         logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
+
     def run():
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
             with conn.cursor() as cur:
                 cur.execute(sql_query, params)
                 conn.commit()
-    _with_retry(run)
+
+    return _with_retry(run)
 
 
 def sql_transaction(queries):
-    """Voert meerdere SQL queries uit in één transactie met gegarandeerde rollback bij fouten."""
+    """Voert meerdere SQL queries uit in één transactie met automatische rollback bij fouten."""
     if hasattr(pool, "get_stats"):
         stats = pool.get_stats()
         logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
+
     def run():
         results = []
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
-            try:
+            with conn.transaction():
                 with conn.cursor() as cur:
                     for query, params in queries:
                         cur.execute(query, params)
-                        # Alleen fetchall uitvoeren als er echt een resultaatset klaarstaat
                         if cur.description is not None:
                             results.append(cur.fetchall())
                         else:
                             results.append([])
-                conn.commit()
-                return results
-            except Exception as e:
-                conn.rollback()
-                raise e
+        return results
+
     return _with_retry(run)
 
 
 def sql_transaction_bulk(steps):
-    """Voert meerdere stappen in één transactie uit.
-
-    Elke stap is (query, params). Is params een lijst van parameter-tuples,
-    dan wordt de stap als bulk via executemany verwerkt.
-    """
+    """Voert meerdere stappen in één transactie uit met executemany ondersteuning."""
     if hasattr(pool, "get_stats"):
         stats = pool.get_stats()
         logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
+
     def run():
         with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
-            with conn.cursor() as cur:
-                for query, rows in steps:
-                    if isinstance(rows, list):
-                        if rows:
-                            cur.executemany(query, rows)
-                    else:
-                        cur.execute(query, rows)
-            conn.commit()
-    _with_retry(run)
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    for query, rows in steps:
+                        if isinstance(rows, list):
+                            if rows:
+                                cur.executemany(query, rows)
+                        else:
+                            cur.execute(query, rows)
 
+    return _with_retry(run)
+
+
+# ==========================================
+# HELPER FUNCTIES
+# ==========================================
 
 def find_table(table_type, library):
     return sql.Identifier(table_type, library)
@@ -153,7 +153,6 @@ def next_code(table_ident, prefix):
         (prefix + "%",),
     )
     return (rows[0][0] if rows and rows[0][0] else 0) + 1
-
 
 
 def next_code_counters(table_ident, prefixes):
@@ -197,7 +196,7 @@ def genre_code_prefix(library, genre_name):
             (genre_name,),
         )
     except psycopg.Error as e:
-        logger.exception("Database error")
+        logger.exception("Database error bij ophalen genre_code_prefix")
         rows = []
     if rows and rows[0][0]:
         return rows[0][0]
