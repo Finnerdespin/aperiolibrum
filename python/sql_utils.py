@@ -58,6 +58,7 @@ def sql_command(query, params=None):
         stats = pool.get_stats()
         logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
 
+    print(f"Pool status: {pool.get_stats()}")
 
     with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
         with conn.cursor() as cur:
