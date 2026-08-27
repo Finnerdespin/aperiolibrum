@@ -524,39 +524,38 @@ def register_start():
         if not email_allowed(email, suffix):
             return jsonify({"status": "fail", "message": suffix_rejected_message(suffix)}), 403
 
-        rows = sql_command(
-            sql.SQL("SELECT uuid FROM {0} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(find_table("db_users", library)),
-            (email,),
-        )
-        if rows:
-            return jsonify({"status": "fail", "message": "Er bestaat al een account met dit e-mailadres. Log in met je wachtwoord."}), 409
+        user_table = find_table("db_users", library)
 
+        # 1. Genereer de unieke code
         prefix = initials_code(first_name, last_name)
-        code = f"{prefix}{next_code(find_table("db_users", library), prefix)}"
-        sql_execute(
-            sql.SQL("INSERT INTO {0} (first_name, last_name, role, use_password, hashed_password, code, email) VALUES (%s, %s, 'user', FALSE, 'NULL', %s, %s)").format(
-                find_table("db_users", library)
-            ),
-            (first_name, last_name, code, email),
+        code = f"{prefix}{next_code(user_table, prefix)}"
+
+        # 2. INSERT + RETURNING in 1 enkele query (vervangt SELECT vooraf en SELECT achteraf!)
+        query = sql.SQL("""
+            INSERT INTO {table} (first_name, last_name, role, use_password, hashed_password, code, email)
+            VALUES (%s, %s, 'user', FALSE, 'NULL', %s, %s)
+            RETURNING uuid, {name_sql};
+        """).format(
+            table=user_table,
+            name_sql=full_name_sql()
         )
-        rows = sql_command(
-            sql.SQL("SELECT uuid, {0} FROM {1} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
-                full_name_sql(), find_table("db_users", library),
-            ),
-            (email,),
-        )
+
+        rows = sql_command(query, (first_name, last_name, code, email))
         if not rows:
-            return jsonify({"status": "fail", "message": "Kon het account niet aanmaken. Probeer het later opnieuw."}), 500
+            return jsonify({"status": "fail", "message": "Kon het account niet aanmaken."}), 500
+
         user_uuid, full_name = rows[0]
 
         if token:
             _save_session_user(library, full_name, token)
 
+        # 3. Mail versturen NADAT de DB-verbinding alweer netjes is afgesloten
         send_login_code(library, user_uuid, full_name, email)
+
     except psycopg.errors.UniqueViolation:
         return jsonify({"status": "fail", "message": "Er bestaat al een account met dit e-mailadres. Log in met je wachtwoord."}), 409
     except psycopg.Error as e:
-        logger.exception("Database error")
+        logger.exception("Database error tijdens registratie")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
     except Exception:
         logger.exception("Kon verificatiecode niet versturen")
