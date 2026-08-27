@@ -179,20 +179,27 @@ def login_form_handler_1():
         return jsonify({"status": "fail", "message": "Bibliotheek niet gevonden"}), 401
 
     token = str(uuid4())
+
+    # Eén enkele query die de sessie aanmaakt én oude opschoont
+    query = """
+            WITH new_session AS (
+            INSERT \
+            INTO library_sessions (token, name_db) \
+            VALUES (%s, %s)
+                )
+            DELETE \
+            FROM library_sessions
+            WHERE created_at < now() - make_interval(days = > %s); \
+            """
+
     try:
-        sql_transaction(
-            [
-                ("INSERT INTO library_sessions (token, name_db) VALUES (%s, %s)", (token, name_db)),
-                ("DELETE FROM library_sessions WHERE created_at < now() - make_interval(days => %s)", (LIBRARY_SESSION_MAX_AGE_DAYS,)),
-            ]
-        )
+        sql_execute(query, (token, name_db, LIBRARY_SESSION_MAX_AGE_DAYS))
     except psycopg.Error as e:
         logger.exception("Database error")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
     session["library"] = name_db
     return jsonify({"status": "success", "library": name_db, "token": token}), 200
-
 
 @csrf.exempt
 @api_routes.route("/api/form-handlers/login/session", methods=["POST"])

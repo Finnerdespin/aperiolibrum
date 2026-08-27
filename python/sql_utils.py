@@ -17,7 +17,7 @@ POOL_WAIT_TIMEOUT = 10.0
 pool = ConnectionPool(
     DATABASE_URL,
     min_size=1,
-    max_size=3,             # Exact 1 connectie voor 1 thread
+    max_size=20,             # Exact 1 connectie voor 1 thread
     timeout=5.0,            # Korte timeout: direct een error i.p.v. 10 sec hangen
     max_idle=15,
     max_lifetime=180,       # Elke 3 minuten verversen om netwerk-drops te voorkomen
@@ -83,11 +83,15 @@ def sql_transaction(queries):
                 with conn.cursor() as cur:
                     for query, params in queries:
                         cur.execute(query, params)
-                        results.append(cur.fetchall() if cur.description else [])
+                        # Alleen fetchall uitvoeren als er echt een resultaatset klaarstaat
+                        if cur.description is not None:
+                            results.append(cur.fetchall())
+                        else:
+                            results.append([])
                 conn.commit()
                 return results
             except Exception as e:
-                conn.rollback()  # Sluit de transactie direct af bij een fout!
+                conn.rollback()
                 raise e
     return _with_retry(run)
 
