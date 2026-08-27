@@ -4,7 +4,8 @@ import time
 import logging
 import psycopg
 from psycopg import sql
-from psycopg_pool import ConnectionPool, PoolTimeout
+from psycopg_pool import ConnectionPool
+import threading
 
 logger = logging.getLogger(__name__)
 
@@ -12,34 +13,29 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if DATABASE_URL is None:
     raise ValueError("DATABASE_URL omgevingsvariabele is niet ingesteld!")
 
-POOL_WAIT_TIMEOUT = 10.0
+_pool = None
+_pool_lock = threading.Lock()
 
-# Connection pool initialisatie
-pool = ConnectionPool(
-    DATABASE_URL,
-    min_size=2,              # Minimaal 2 actieve verbindingen paraat
-    max_size=20,             # Maximaal 20 verbindingen voor pieken
-    timeout=POOL_WAIT_TIMEOUT, # Consistent 10 seconden wachttijd
-    max_idle=300,            # Ongebruikte verbindingen na 5 minuten sluiten
-    max_lifetime=180,        # Elke 3 minuten verversen tegen netwerk-drops
-    check=ConnectionPool.check_connection,
-    reset=lambda conn: conn.rollback(),
-    kwargs={
-        "connect_timeout": 3,
-        "keepalives": 1,
-        "keepalives_idle": 10,
-        "keepalives_interval": 5,
-        "keepalives_count": 3,
-        "autocommit": True,
-    },
-)
+def get_pool():
+    global _pool
+    if _pool is None:
+        with _pool_lock:
+            if _pool is None:
+                _pool = ConnectionPool(
+                    conninfo=str(DATABASE_URL),
+                    min_size=2,
+                    max_size=10,
+                    timeout=10.0,
+                    kwargs={"autocommit": True}
+                )
+    return _pool
 
 
 def _with_retry(operation):
     """Voert een operatie uit en returnt netwerkfouten zónder de pool uit te putten."""
     max_retries = 3
     for attempt in range(max_retries):
-        stats = pool.get_stats()
+        stats = get_pool().get_stats()
         print(f"Pool status: {stats}")
         try:
             return operation()
@@ -54,13 +50,13 @@ def _with_retry(operation):
 
 def sql_command(query, params=None):
     """Voert een single-shot SQL-commando uit en geeft de verbinding gegarandeerd direct vrij."""
-    if hasattr(pool, "get_stats"):
-        stats = pool.get_stats()
+    if hasattr(get_pool, "get_stats"):
+        stats = get_pool().get_stats()
         logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
 
-    print(f"Pool status: {pool.get_stats()}")
+    print(f"Pool status: {get_pool().get_stats()}")
 
-    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+    with get_pool().connection(timeout=10) as conn:
         with conn.cursor() as cur:
             cur.execute(query, params or ())
             if cur.description:
@@ -70,12 +66,12 @@ def sql_command(query, params=None):
 
 def sql_execute(sql_query, params=()):
     """Voert een SQL query uit die de database wijzigt (INSERT/UPDATE/DELETE)."""
-    if hasattr(pool, "get_stats"):
-        stats = pool.get_stats()
+    if hasattr(get_pool, "get_stats"):
+        stats = get_pool().get_stats()
         logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
 
     def run():
-        with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+        with get_pool().connection(timeout=10) as conn:
             with conn.cursor() as cur:
                 cur.execute(sql_query, params)
                 conn.commit()
@@ -85,13 +81,13 @@ def sql_execute(sql_query, params=()):
 
 def sql_transaction(queries):
     """Voert meerdere SQL queries uit in één transactie met automatische rollback bij fouten."""
-    if hasattr(pool, "get_stats"):
-        stats = pool.get_stats()
+    if hasattr(get_pool, "get_stats"):
+        stats = get_pool().get_stats()
         logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
 
     def run():
         results = []
-        with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+        with get_pool().connection(timeout=10) as conn:
             with conn.transaction():
                 with conn.cursor() as cur:
                     for query, params in queries:
@@ -107,12 +103,12 @@ def sql_transaction(queries):
 
 def sql_transaction_bulk(steps):
     """Voert meerdere stappen in één transactie uit met executemany ondersteuning."""
-    if hasattr(pool, "get_stats"):
-        stats = pool.get_stats()
+    if hasattr(get_pool, "get_stats"):
+        stats = get_pool().get_stats()
         logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
 
     def run():
-        with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+        with get_pool().connection(timeout=10) as conn:
             with conn.transaction():
                 with conn.cursor() as cur:
                     for query, rows in steps:
