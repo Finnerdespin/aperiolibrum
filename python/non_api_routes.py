@@ -586,9 +586,23 @@ def loans_return():
 
     library = session["library"]
     _, _, open_loans = _loan_form_data(library)
+
+    # Zet de data om naar een lijst van objecten met exact 'uuid' en 'name'
+    return_data = []
+    for l in open_loans:
+        # Werkt zowel als 'l' een dictionary is of een object/namedtuple
+        book_uuid = l.get("book_uuid") if isinstance(l, dict) else getattr(l, "book_uuid", "")
+        book_name = l.get("book_name") if isinstance(l, dict) else getattr(l, "book_name", "")
+        user_name = l.get("user_name") if isinstance(l, dict) else getattr(l, "user_name", "")
+
+        return_data.append({
+            "uuid": str(book_uuid),
+            "name": f"{book_name} - {user_name}"
+        })
+
     return render_template(
         "loans/return.html",
-        open_loans=open_loans,
+        return_data=return_data,
         active="loans_return",
     )
 

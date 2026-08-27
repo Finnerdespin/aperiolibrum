@@ -1052,7 +1052,7 @@ def cancel_reservation(book_uuid):
 def quick_add_user():
     library = session.get("library")
     role = session.get("user_role")
-    if not library or role not in ("owner", "co-owner", "admin"):
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -1169,7 +1169,7 @@ def create_loan():
 def return_loan(book_uuid):
     library = session.get("library")
     role = session.get("user_role")
-    if not library or role not in ("owner", "co-owner", "admin"):
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     try:
@@ -1191,7 +1191,7 @@ def return_loan(book_uuid):
 def extend_loan(book_uuid):
     library = session.get("library")
     role = session.get("user_role")
-    if not library or role not in ("owner", "co-owner", "admin"):
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}

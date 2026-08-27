@@ -19,7 +19,9 @@
 {% endblock %}
 
 {% block scripts %}
-    <script type="application/json" id="return-data">[{% for l in open_loans %}{"uuid": {{ l.book_uuid | tojson }}, "name": {{ (l.book_name ~ ' - ' ~ l.user_name) | tojson }}{{ "," if not loop.last }}{% endfor %}]</script>
+    <script type="application/json" id="return-data">
+        {{ return_data | tojson }}
+    </script>
     <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pages/return.js') }}"></script>
 {% endblock %}
