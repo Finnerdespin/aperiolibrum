@@ -58,16 +58,13 @@ def sql_command(query, params=None):
         stats = pool.get_stats()
         logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
 
-    def run():
-        with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
-            conn.autocommit = True
-            with conn.cursor() as cur:
-                cur.execute(query, params)
-                if cur.description is not None:
-                    return cur.fetchall()
-                return []
 
-    return _with_retry(run)
+    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+        with conn.cursor() as cur:
+            cur.execute(query, params or ())
+            if cur.description:
+                return cur.fetchall()
+            return []
 
 
 def sql_execute(sql_query, params=()):
