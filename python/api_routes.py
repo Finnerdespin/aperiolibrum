@@ -182,14 +182,11 @@ def login_form_handler_1():
 
     # Eén enkele query die de sessie aanmaakt én oude opschoont
     query = """
-            WITH new_session AS (
-            INSERT \
-            INTO library_sessions (token, name_db) \
-            VALUES (%s, %s)
+                WITH new_session AS (
+                INSERT INTO library_sessions (token, name_db) VALUES (%s, %s)
                 )
-            DELETE \
-            FROM library_sessions
-            WHERE created_at < now() - make_interval(days = > %s); \
+                DELETE FROM library_sessions 
+                WHERE created_at < now() - (%s * INTERVAL '1 day');
             """
 
     try:
