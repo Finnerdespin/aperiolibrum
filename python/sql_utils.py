@@ -17,7 +17,7 @@ POOL_WAIT_TIMEOUT = 10.0
 pool = ConnectionPool(
     DATABASE_URL,
     min_size=1,
-    max_size=3,             # Exact 1 connectie voor 1 thread
+    max_size=1,             # Exact 1 connectie voor 1 thread
     timeout=5.0,            # Korte timeout: direct een error i.p.v. 10 sec hangen
     max_idle=15,
     max_lifetime=180,       # Elke 3 minuten verversen om netwerk-drops te voorkomen
