@@ -18,7 +18,7 @@ def update_reserved_books(library, conn=None):
     """
     if conn is None:
         # Als er geen actieve verbinding is meegegeven, openen we er zelf één
-        with pool.connection(timeout=POOL_WAIT_TIMEOUT) as local_conn:
+        with get_pool().connection(timeout=10.00) as local_conn:
             return _execute_update_reserved_books(local_conn, library)
     else:
         # Hergebruik de bestaande verbinding van de overkoepelende functie
@@ -97,7 +97,7 @@ def expire_reservations(library, throttle_seconds=None):
     promoted_reservations = []
 
     # Open exact één verbinding voor de gehele database-operatie van deze thread
-    with pool.connection(timeout=POOL_WAIT_TIMEOUT) as conn:
+    with get_pool().connection(timeout=10.00) as conn:
         with conn.cursor() as cur:
             # Verloop actieve reserveringen en verhoog de teller voor gemiste reserveringen
             cur.execute(sql.SQL("""WITH expired AS (
