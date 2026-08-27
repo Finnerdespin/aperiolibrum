@@ -34,10 +34,11 @@ pool = ConnectionPool(
 
 
 def _with_retry(operation):
-    """Voert een operatie uit en retry't netwerkfouten zónder de pool uit te putten."""
+    """Voert een operatie uit en returnt netwerkfouten zónder de pool uit te putten."""
     max_retries = 3
     for attempt in range(max_retries):
-        print(f"Pool status - Bezet: {pool.get_stats()['contacts_active']} / Max: {pool.max_size}")
+        stats = pool.get_stats()
+        print(f"Pool status: {stats}")
         try:
             return operation()
         except (psycopg.OperationalError, psycopg.InterfaceError) as e:
