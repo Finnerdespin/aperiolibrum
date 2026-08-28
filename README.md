@@ -113,7 +113,7 @@ python app.py
 Voor productie wordt gunicorn gebruikt:
 
 ```bash
-gunicorn app:app --workers 1 --threads 4
+gunicorn app:app --workers 2 --threads 8
 ```
 
 **Let op:** commit nooit `.env` of andere secrets naar Git.
