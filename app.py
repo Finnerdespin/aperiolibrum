@@ -12,6 +12,7 @@ from python.utils import *
 from python.non_api_routes import non_api_routes, csrf
 from python.api_routes import limiter, api_routes
 from python.loan_notifications import start_scheduler
+from python.daily_emails import start_daily_email_scheduler
 
 
 # Variablen
@@ -106,6 +107,7 @@ def notify_discord_on_error(response):
 
 if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
     start_scheduler()
+    start_daily_email_scheduler()
 
 
 if __name__ == "__main__":
