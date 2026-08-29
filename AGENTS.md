@@ -1,12 +1,13 @@
 # AGENTS.md
 
 ## What this is
-Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py` → gunicorn `app:app --workers 1 --threads 4`. Deployed on Render from the **development** branch. No lint/typecheck/test config exists.
+Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py` → gunicorn `app:app --workers 2 --threads 8`. Deployed on Render from the **development** branch. No lint/typecheck/test config exists.
 
 ## Never do
 - **Never commit or push to `main`** — it's a broken stub. Work happens on `development`.
 - Never build SQL table names by string interpolation. Multi-tenancy = per-library schemas (`db_users."Groenhout Kasteel"`, `books.…`, `genres.…`, `loans.…`). Always use `find_table("<schema>", library)` (psycopg `sql.SQL` composition).
 - Never commit `.env` (DATABASE_URL, SECRET_KEY, DISCORD_WEBHOOK_URL, RESEND_API_KEY, BASE_URL).
+- **Never work on a issue without the Opencode label**
 
 ## Database (python/sql_utils.py)
 - `sql_command(query, params)` does **fetchall** — SELECT only; INSERT through it raises ProgrammingError. Use `sql_execute()` for writes.
