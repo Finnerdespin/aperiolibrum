@@ -5,7 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AperioLibrum - Binnenkort beschikbaar</title>
     <link rel="icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('aperioTheme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}">
 </head>
 <body>
 
@@ -87,6 +99,7 @@
     </footer>
 
     <script src="../static/js/landing-countdown.js"></script>
+    <script src="../static/js/theme.js"></script>
 
 </body>
 </html>
