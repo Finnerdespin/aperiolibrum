@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AperioLibrum - Fout {{ code }}</title>
     <link rel="icon" href="/static/images/favicon.ico">
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('aperioTheme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
     <link rel="stylesheet" href="/static/style.css">
     <link rel="stylesheet" href="/static/home.css">
 </head>
@@ -13,9 +24,9 @@
     <nav class="navbar">
         <div class="logo">AperioLibrum</div>
         {% if session.get('user') %}
-            <a href="/home/" class="btn-cta" style="background: #666; box-shadow: none;">Naar dashboard</a>
+            <a href="/home/" class="btn-cta" style="background: var(--accent); box-shadow: none;">Naar dashboard</a>
         {% else %}
-            <a href="/" class="btn-cta" style="background: #666; box-shadow: none;">Naar de startpagina</a>
+            <a href="/" class="btn-cta" style="background: var(--accent); box-shadow: none;">Naar de startpagina</a>
         {% endif %}
     </nav>
 
@@ -23,7 +34,7 @@
         <main class="hero-card" style="text-align: center;">
             <h1 style="font-size: 64px; margin: 0; line-height: 1;">{{ code }}</h1>
             <h2 style="margin: 8px 0 12px;">{{ name }}</h2>
-            <p style="color: #666; font-size: 15px; max-width: 420px; margin: 0 auto 20px;">{{ description }}</p>
+            <p style="color: var(--text-muted); font-size: 15px; max-width: 420px; margin: 0 auto 20px;">{{ description }}</p>
 
             <img src="https://http.cat/{{ code }}.jpg"
                  alt="Kat voor foutcode {{ code }}"
@@ -40,5 +51,7 @@
         </main>
     </div>
 
+    <script src="/static/js/common.js"></script>
+    <script src="/static/js/theme.js"></script>
 </body>
 </html>

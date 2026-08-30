@@ -5,6 +5,17 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>AperioLibrum - Registreren</title>
         <link rel="icon" href="../../static/images/favicon.ico">
+        <script>
+            (function() {
+                try {
+                    var t = localStorage.getItem('aperioTheme');
+                    if (t !== 'light' && t !== 'dark') {
+                        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                    }
+                    document.documentElement.setAttribute('data-theme', t);
+                } catch (e) {}
+            })();
+        </script>
         <link rel="stylesheet" href="../../static/style.css">
         <link rel="stylesheet" href="../../static/home.css">
     </head>
@@ -17,7 +28,7 @@
         <div class="hero-container">
             <main class="hero-card">
                 <h2>Registreren</h2>
-                <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Maak je account aan. Je ontvangt een eenmalige code per e-mail en stelt daarna je wachtwoord in. Heb je al een account? <a href="/login/" style="color: var(--primary); font-weight: 600;">Inloggen</a></p>
+                <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">Maak je account aan. Je ontvangt een eenmalige code per e-mail en stelt daarna je wachtwoord in. Heb je al een account? <a href="/login/" style="color: var(--primary); font-weight: 600;">Inloggen</a></p>
 
                 <form id="step1" class="visible">
                     <label for="name_db">Bibliotheek- of schoolnaam:</label><br>
@@ -75,4 +86,5 @@
     <script src="../../static/js/common.js"></script>
     <script src="../../static/js/password-strength.js"></script>
     <script src="../../static/js/auth/register.js"></script>
+    <script src="../../static/js/theme.js"></script>
 </html>

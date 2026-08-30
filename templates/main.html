@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AperioLibrum - De bib, maar dan simpel</title>
     <link rel="icon" href="../static/images/favicon.ico">
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('aperioTheme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
     <link rel="stylesheet" href="../static/style.css">
     <link rel="stylesheet" href="../static/home.css">
 </head>
@@ -111,6 +122,7 @@
     </footer>
 
     <script src="../static/js/landing.js"></script>
+    <script src="../static/js/theme.js"></script>
 
 </body>
 </html>
