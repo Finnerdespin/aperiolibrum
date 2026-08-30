@@ -5,7 +5,7 @@
 {% block content %}
     {% if role in ('super_owner', 'owner', 'co-owner') %}
     <h3>Discord Notifications</h3>
-    <p style="font-size: 14px; color: #666;">Stel een Discord webhook URL in om foutmeldingen te ontvangen (401, 403 errors).</p>
+    <p style="font-size: 14px; color: var(--text-muted);">Stel een Discord webhook URL in om foutmeldingen te ontvangen (401, 403 errors).</p>
 
     <label for="discordWebhook">Webhook URL:</label>
     <input type="text" id="discordWebhook" placeholder="https://discord.com/api/webhooks/..." value="{{ discord_webhook }}" style="width: 100%; max-width: 500px;">
@@ -20,7 +20,7 @@
     <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
 
     <h3>Boek-codesysteem</h3>
-    <p style="font-size: 14px; color: #666;">Kies hoe boekcodes automatisch worden gegenereerd.</p>
+    <p style="font-size: 14px; color: var(--text-muted);">Kies hoe boekcodes automatisch worden gegenereerd.</p>
 
     <div class="filter-bar" style="margin-top: 8px;">
         <select id="bookCodeSystem" style="max-width: 300px;">
@@ -40,7 +40,7 @@
     <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
 
     <h3>E-mailsuffix</h3>
-    <p style="font-size: 14px; color: #666;">Alleen e-mailadressen die eindigen op deze suffix mogen inloggen of een account aanmaken. Bijv. <strong>so.antwerpen.be</strong> staat ook adressen toe zoals naam@eduso.antwerpen.be. Laat leeg voor geen beperking.</p>
+    <p style="font-size: 14px; color: var(--text-muted);">Alleen e-mailadressen die eindigen op deze suffix mogen inloggen of een account aanmaken. Bijv. <strong>so.antwerpen.be</strong> staat ook adressen toe zoals naam@eduso.antwerpen.be. Laat leeg voor geen beperking.</p>
 
     <div class="filter-bar" style="margin-top: 8px;">
         <input type="text" id="emailSuffix" placeholder="bijv. so.antwerpen.be" value="{{ email_suffix }}" style="max-width: 300px;">
@@ -52,7 +52,7 @@
     {% endif %}
 
     <h3>Gegevens importeren</h3>
-    <p style="font-size: 14px; color: #666;">Importeer boeken, leden of genres via een CSV- of JSON-bestand. Je kunt het bestand downloaden dat je via "Exporteren" op de betreffende pagina hebt gedownload.</p>
+    <p style="font-size: 14px; color: var(--text-muted);">Importeer boeken, leden of genres via een CSV- of JSON-bestand. Je kunt het bestand downloaden dat je via "Exporteren" op de betreffende pagina hebt gedownload.</p>
 
     <div class="loan-tabs" style="margin-top: 16px;">
         <button class="loan-tab active" data-tab="import-books">Boeken</button>

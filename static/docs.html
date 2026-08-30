@@ -365,6 +365,13 @@ ConnectionPool(
         <li><code>base.js</code> &mdash; sessie-timeout, input-sanitizing, CSRF-fetch-patch en globale <code>handleRefresh()</code>.</li>
         <li><code>js/pages/*.js</code> &mdash; paginalogica; wordt na de inhoud geladen, dus DOM is klaar.</li>
     </ul>
+    <h3>Thema (licht/donker)</h3>
+    <ul class="clean">
+        <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/style.css</code> en <code>static/home.css</code>.</li>
+        <li>Een klein inline-script in elke <code>&lt;head&gt;</code> zet <code>data-theme</code> op <code>&lt;html&gt;</code> v&oacute;&oacute;r de eerste paint (uit <code>localStorage['aperioTheme']</code>, anders <code>prefers-color-scheme</code>), zodat er geen witte flits is.</li>
+        <li><code>js/theme.js</code> injecteert een zwevende thema-knop rechtsonder (<code>#aperioThemeToggle</code>), die op <em>elke</em> pagina zichtbaar is (ook publieke pagina's zoals login &amp; landing). Klikken toggelt het thema en schrijft de keuze naar <code>localStorage['aperioTheme']</code> + het <code>&lt;meta name="theme-color"&gt;</code>.</li>
+        <li>Nieuwe kleuren op UI-elementen altijd via een CSS-variabele defini&euml;ren in <strong>beide</strong> blokken, nooit een hardgecodeerde hex in een template of stylesheet gebruiken.</li>
+    </ul>
     <h3>Data van server naar JavaScript</h3>
     <ul class="clean">
         <li><strong>Data-attributen</strong> op de <code>&lt;script src&gt;</code>-tag voor simpele waarden, bv. <code>data-library="{{ library }}"</code>, gelezen via <code>document.currentScript.dataset</code>.</li>
