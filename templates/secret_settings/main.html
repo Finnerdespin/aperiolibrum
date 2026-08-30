@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AperioLibrum - Geheime instellingen</title>
     <link rel="icon" href="../../static/images/favicon.ico">
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('aperioTheme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
     <link rel="stylesheet" href="../../static/style.css">
     <link rel="stylesheet" href="../../static/home.css">
 </head>
@@ -14,9 +25,9 @@
         <nav class="navbar">
             <div class="logo">AperioLibrum | Geheime instellingen</div>
             {% if role == 'super_owner' and session.get('user') %}
-                <a href="/home/" class="btn-cta" style="background: #666; box-shadow: none;">Naar dashboard</a>
+                <a href="/home/" class="btn-cta" style="background: var(--accent); box-shadow: none;">Naar dashboard</a>
             {% else %}
-                <a href="/" class="btn-cta" style="background: #666; box-shadow: none;">Terug</a>
+                <a href="/" class="btn-cta" style="background: var(--accent); box-shadow: none;">Terug</a>
             {% endif %}
         </nav>
 
@@ -24,11 +35,11 @@
             {% if role == 'super_owner' and session.get('user') %}
                 <main class="hero-card">
                     <h2>Geheime instellingen</h2>
-                    <p style="color: #666; font-size: 14px;">Alleen zichtbaar voor de super-eigenaar.</p>
+                    <p style="color: var(--text-muted); font-size: 14px;">Alleen zichtbaar voor de super-eigenaar.</p>
 
-                    <div style="border: 1px solid #e3e0d8; border-radius: 10px; padding: 16px 18px; margin-top: 18px;">
+                    <div style="border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-top: 18px;">
                         <h3 style="margin: 0 0 6px;">Loginverificatie</h3>
-                        <p style="margin: 0 0 12px; color: #666; font-size: 14px;">
+                        <p style="margin: 0 0 12px; color: var(--text-muted); font-size: 14px;">
                             Kies een persoon uit een willekeurige bibliotheek en genereer een unieke link.
                             Die persoon logt via die link in met het eigen account; lukt dat, dan ontvang jij
                             direct een e-mail als bevestiging.
@@ -54,13 +65,13 @@
             {% elif session.get('user') %}
                 <main class="hero-card">
                     <h2>Geen toegang</h2>
-                    <p style="color: #666; font-size: 14px;">Deze pagina is alleen beschikbaar voor de super-eigenaar.</p>
+                    <p style="color: var(--text-muted); font-size: 14px;">Deze pagina is alleen beschikbaar voor de super-eigenaar.</p>
                     <p><a href="/home/" style="color: var(--primary); font-weight: 600;">Terug naar het dashboard</a></p>
                 </main>
             {% else %}
                 <main class="hero-card">
                     <h2>Geen toegang</h2>
-                    <p style="color: #666; font-size: 14px;">Deze pagina is alleen beschikbaar voor de super-eigenaar.</p>
+                    <p style="color: var(--text-muted); font-size: 14px;">Deze pagina is alleen beschikbaar voor de super-eigenaar.</p>
                     <p><a href="/login/" style="color: var(--primary); font-weight: 600;">Normaal inloggen</a></p>
                 </main>
             {% endif %}
@@ -69,14 +80,14 @@
     {% else %}
         <nav class="navbar">
             <div class="logo">AperioLibrum | Loginverificatie</div>
-            <a href="/" class="btn-cta" style="background: #666; box-shadow: none;">Terug</a>
+            <a href="/" class="btn-cta" style="background: var(--accent); box-shadow: none;">Terug</a>
         </nav>
 
         <div class="hero-container">
             {% if status == 'valid' %}
                 <main class="hero-card">
                     <h2>Hallo{% if name %} {{ name }}{% endif %}!</h2>
-                    <p style="color: #666; font-size: 14px; margin-bottom: 20px;">
+                    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">
                         Log in met je eigen account om te verifi&euml;ren.{% if library %} (Bibliotheek: {{ library }}){% endif %}
                     </p>
 
@@ -93,17 +104,17 @@
             {% elif status == 'used' %}
                 <main class="hero-card">
                     <h2>Link al gebruikt</h2>
-                    <p style="color: #666; font-size: 14px;">Deze verificatielink is al een keer gebruikt. Vraag een nieuwe link aan.</p>
+                    <p style="color: var(--text-muted); font-size: 14px;">Deze verificatielink is al een keer gebruikt. Vraag een nieuwe link aan.</p>
                 </main>
             {% elif status == 'expired' %}
                 <main class="hero-card">
                     <h2>Link verlopen</h2>
-                    <p style="color: #666; font-size: 14px;">Deze verificatielink is verlopen. Vraag een nieuwe link aan.</p>
+                    <p style="color: var(--text-muted); font-size: 14px;">Deze verificatielink is verlopen. Vraag een nieuwe link aan.</p>
                 </main>
             {% else %}
                 <main class="hero-card">
                     <h2>Ongeldige link</h2>
-                    <p style="color: #666; font-size: 14px;">Deze verificatielink bestaat niet (meer). Controleer de link of vraag een nieuwe aan.</p>
+                    <p style="color: var(--text-muted); font-size: 14px;">Deze verificatielink bestaat niet (meer). Controleer de link of vraag een nieuwe aan.</p>
                 </main>
             {% endif %}
         </div>
@@ -114,4 +125,5 @@
 <div class="toast-container" id="toastContainer"></div>
 <script src="../../static/js/common.js"></script>
 <script src="../../static/js/secret-settings.js" data-mode="{{ mode }}"></script>
+<script src="../../static/js/theme.js"></script>
 </html>
