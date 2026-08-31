@@ -1,13 +1,13 @@
 /* ── AperioLibrum – Internal Styles ── */
 :root {
     color-scheme: light;
-    --bg-side: #c0ddcf;
+    --bg-side: #89bfa3;
     --bg-side-hover: #c0ddcf;
     --bg-main: #f5f5f5;
     --text-main: #222;
     --text-muted: #555;
     --line: rgba(0, 0, 0, 0.1);
-    --primary: #c0ddcf;
+    --primary: #89bfa3;
     --primary-light: #c0ddcf;
     --success: #2ecc71;
     --hover-row: #f0f4ff;
@@ -88,7 +88,7 @@
     --input-bg: #1a2a24;
     --input-border: rgba(255, 255, 255, 0.18);
     --sidebar-text: #e8efe9;
-    --brand-bg: #e8efe9;
+    --brand-bg: #222;
     --refresh-bg: #1a2a24;
     --refresh-border: rgba(255, 255, 255, 0.18);
     --refresh-hover: #253833;
@@ -261,12 +261,20 @@ body {
     transition: border-color 0.3s ease;
 }
 
-/* ── Zwevende thema-knop (rechtsonder, overal zichtbaar) ── */
-.theme-float-toggle {
+/* ── Zwevend snelmenu (rechtsonder, overal zichtbaar) ── */
+.float-actions {
     position: fixed;
     bottom: 22px;
     right: 22px;
     z-index: 9998;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.float-trigger,
+.float-action {
     width: 52px;
     height: 52px;
     margin: 0;
@@ -280,43 +288,88 @@ body {
     justify-content: center;
     cursor: pointer;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
-    transition: background-color 0.3s ease, color 0.3s ease, transform 0.15s, box-shadow 0.15s;
+    transition: background-color 0.3s ease, color 0.3s ease, box-shadow 0.15s, opacity 0.2s ease, transform 0.25s ease;
 }
 
-.theme-float-toggle:hover {
-    transform: translateY(-2px);
+.float-action {
+    position: relative;
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+    pointer-events: none;
+}
+
+.float-actions.open .float-action {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+
+.float-trigger:hover,
+.float-action:hover {
     box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+    transform: translateY(-1px);
 }
 
-.theme-float-toggle .theme-float-icon {
+.float-trigger:active,
+.float-action:active {
+    transform: scale(0.95);
+}
+
+.float-trigger-icon {
     width: 24px;
     height: 24px;
+    transition: transform 0.3s ease;
+}
+
+.float-actions.open .float-trigger-icon {
+    transform: rotate(90deg);
+}
+
+/* Icoon (maan/zon) in de thema-actie */
+.float-action .icon-moon,
+.float-action .icon-sun {
+    width: 22px;
+    height: 22px;
     position: absolute;
     transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
-.theme-float-toggle .icon-moon {
-    opacity: 1;
-    transform: rotate(0deg) scale(1);
+.float-action .icon-moon { opacity: 1; transform: rotate(0deg) scale(1); }
+.float-action .icon-sun  { opacity: 0; transform: rotate(-90deg) scale(0.6); }
+
+.float-action.is-dark .icon-moon { opacity: 0; transform: rotate(90deg) scale(0.6); }
+.float-action.is-dark .icon-sun  { opacity: 1; transform: rotate(0deg) scale(1); }
+
+.float-action .icon-bug {
+    width: 22px;
+    height: 22px;
 }
 
-.theme-float-toggle .icon-sun {
+/* Label naast de actieknoppen */
+.float-action-label {
+    position: absolute;
+    right: 62px;
+    white-space: nowrap;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+    background: var(--card-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 12px;
+    box-shadow: var(--shadow-md);
     opacity: 0;
-    transform: rotate(-90deg) scale(0.6);
+    pointer-events: none;
+    transform: translateX(8px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.theme-float-toggle.is-dark .icon-moon {
-    opacity: 0;
-    transform: rotate(90deg) scale(0.6);
-}
-
-.theme-float-toggle.is-dark .icon-sun {
+.float-action:hover .float-action-label,
+.float-action:focus .float-action-label {
     opacity: 1;
-    transform: rotate(0deg) scale(1);
-}
-
-.theme-float-toggle:active {
-    transform: scale(0.95);
+    transform: translateX(0);
+    pointer-events: auto;
 }
 
 /* ── Visibility helpers ── */
@@ -852,6 +905,12 @@ button#backToUsersFromCodeBtn:hover {
     box-shadow: 0 6px 20px rgba(8, 64, 102, 0.1);
 }
 
+[data-theme="dark"] .widget-value {
+    font-size: 34px;
+    font-weight: 800;
+    color: var(--primary-light);
+}
+
 .widget-value {
     font-size: 34px;
     font-weight: 800;
@@ -1026,7 +1085,7 @@ button#backToUsersFromCodeBtn:hover {
     justify-content: center;
     align-items: center;
     padding: 40px;
-    background: var(--primary);
+    background: radial-gradient(600px 300px at 15% 20%, rgba(45, 90, 77, 0.35), transparent), radial-gradient(700px 350px at 85% 10%, rgba(45, 90, 77, 0.3), transparent), linear-gradient(180deg, var(--bg-main) 0%, var(--surface) 100%);;
     min-height: calc(100vh - 65px);
 }
 
@@ -1055,8 +1114,8 @@ button#backToUsersFromCodeBtn:hover {
 }
 
 .hero-card input[type="text"],
-.hero-card input[type="password"]
-.hero-card input[type="email"]{
+.hero-card input[type="password"],
+.hero-card input[type="email"] {
     width: 100%;
     padding: 12px 14px;
     font-size: 16px;
@@ -1064,6 +1123,7 @@ button#backToUsersFromCodeBtn:hover {
     border-radius: 10px;
     margin-top: 4px;
     margin-bottom: 8px;
+    background: var(--input-bg);
 }
 
 .hero-card input[type="text"]:focus,
