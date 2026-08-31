@@ -1,23 +1,18 @@
-import re
-import html
 import hmac
 import bcrypt
 import secrets
-import logging
-import threading
 from uuid import uuid4
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from datetime import datetime, timezone, timedelta
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, jsonify
 
-import psycopg
-from psycopg import sql
+import github
+import dotenv
 
 from python.sql_utils import *
 from python.utils import *
 from python.utils import _save_session_user
-from python.mail import send_email, send_plain_email
+from python.mail import send_email
 from python.non_api_routes import csrf
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
@@ -25,6 +20,7 @@ from python.loan_notifications import notify_available_reservations, notify_loan
 api_routes = Blueprint("api_routes", __name__)
 logger = logging.getLogger(__name__)
 limiter = Limiter(key_func=get_remote_address, default_limits=["120 per minute"], storage_uri="memory://")
+dotenv.load_dotenv()
 
 # LOGIN VARS
 FAILED_LOGIN_MAX = 10
@@ -52,6 +48,11 @@ SUPPORT_EMAIL = "mailto:contact@aperiolibrum.com"
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 VERIFY_LINK_EXPIRY_DAYS = 7
 
+
+# GITHUB VARS
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
+g = github.Github(GITHUB_TOKEN)
+REPO_NAME = "Finnerdespin/aperiolibrum"
 
 @api_routes.route("/robots.txt")
 def robot_rules():
@@ -1939,3 +1940,28 @@ def import_genres():
         "added": added,
         "updated": updated,
     }), 200
+
+
+@api_routes.route("/webhook/create-issue", methods=["POST"])
+def handle_webhook():
+    try:
+        # Haal de JSON-data uit het binnenkomende verzoek
+        payload = request.get_json()
+
+        # Controleer of er geldige JSON is meegestuurd
+        if not payload:
+            return jsonify({"status": "error", "message": "Ongeldige of ontbrekende JSON payload"}), 400
+
+        # Haal de velden uit de payload
+        title = payload.get("title", "Automatisch aangemaakt issue (Flask)")
+        body = payload.get("body", "Geen beschrijving meegegeven.")
+        labels = payload.get("labels", [])  # Verwacht een lijst, bijv: ["bug"]
+
+        # Maak verbinding met de repository en maak het issue aan
+        repo = g.get_repo(REPO_NAME)
+        issue = repo.create_issue(title=title, body=body, labels=labels)
+
+        return jsonify({"status": "success", "issue_url": issue.html_url}), 200
+
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
