@@ -1,13 +1,13 @@
 /* ── AperioLibrum – Internal Styles ── */
 :root {
     color-scheme: light;
-    --bg-side: #c0ddcf;
+    --bg-side: #89bfa3;
     --bg-side-hover: #c0ddcf;
     --bg-main: #f5f5f5;
     --text-main: #222;
     --text-muted: #555;
     --line: rgba(0, 0, 0, 0.1);
-    --primary: #c0ddcf;
+    --primary: #89bfa3;
     --primary-light: #c0ddcf;
     --success: #2ecc71;
     --hover-row: #f0f4ff;
@@ -88,7 +88,7 @@
     --input-bg: #1a2a24;
     --input-border: rgba(255, 255, 255, 0.18);
     --sidebar-text: #e8efe9;
-    --brand-bg: #e8efe9;
+    --brand-bg: #222;
     --refresh-bg: #1a2a24;
     --refresh-border: rgba(255, 255, 255, 0.18);
     --refresh-hover: #253833;
@@ -852,6 +852,12 @@ button#backToUsersFromCodeBtn:hover {
     box-shadow: 0 6px 20px rgba(8, 64, 102, 0.1);
 }
 
+[data-theme="dark"] .widget-value {
+    font-size: 34px;
+    font-weight: 800;
+    color: var(--primary-light);
+}
+
 .widget-value {
     font-size: 34px;
     font-weight: 800;
@@ -1026,7 +1032,7 @@ button#backToUsersFromCodeBtn:hover {
     justify-content: center;
     align-items: center;
     padding: 40px;
-    background: var(--primary);
+    background: radial-gradient(600px 300px at 15% 20%, rgba(45, 90, 77, 0.35), transparent), radial-gradient(700px 350px at 85% 10%, rgba(45, 90, 77, 0.3), transparent), linear-gradient(180deg, var(--bg-main) 0%, var(--surface) 100%);;
     min-height: calc(100vh - 65px);
 }
 
