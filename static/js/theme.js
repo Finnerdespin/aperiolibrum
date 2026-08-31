@@ -1,8 +1,9 @@
-/* ── Thema (licht/donker) ─────────────────────────────────────────────
+/* ── Snelmenu (rechtsonder) ───────────────────────────────────────────
    De initiële waarde wordt door een klein inline-script in de <head>
    gezet (data-theme op <html>) vóór de eerste paint, om een witte flits
-   te voorkomen. Dit bestand injecteert een zwevende thema-knop rechtsonder
-   op elke pagina en verzorgt de opslag. */
+   te voorkomen. Dit bestand injecteert een zwevend snelmenu rechtsonder
+   op elke pagina: een instellingen-knop (stripes) die bij hover uitvouwt
+   naar "Donker thema" en "Bug melden". */
 (function () {
     var KEY = 'aperioTheme';
 
@@ -20,33 +21,62 @@
         meta.setAttribute('content', theme === 'dark' ? '#121a18' : '#c0ddcf');
     }
 
+    function updateThemeAction(dark) {
+        var themeAction = document.getElementById('aperioThemeAction');
+        if (!themeAction) return;
+        var label = themeAction.querySelector('.float-action-label');
+        if (label) label.textContent = dark ? 'Licht thema' : 'Donker thema';
+        themeAction.classList.toggle('is-dark', dark);
+        themeAction.setAttribute('aria-label', dark ? 'Licht thema inschakelen' : 'Donker thema inschakelen');
+    }
+
     function apply(theme) {
         var dark = theme === 'dark';
         document.documentElement.setAttribute('data-theme', theme);
         try { localStorage.setItem(KEY, theme); } catch (e) {}
-        var btn = document.getElementById('aperioThemeToggle');
-        if (btn) {
-            btn.setAttribute('aria-label', dark ? 'Licht thema inschakelen' : 'Donker thema inschakelen');
-            btn.title = dark ? 'Licht thema' : 'Donker thema';
-            btn.classList.toggle('is-dark', dark);
-        }
+        updateThemeAction(dark);
+        var toggle = document.getElementById('aperioFloatTrigger');
+        if (toggle) toggle.classList.toggle('is-dark', dark);
         updateMeta(theme);
     }
 
+    /* Stukje SVG als string: volgt currentColor zodat het meegaat met het thema */
+    function svg(vb, inner, cls) {
+        return '<svg class="' + (cls || '') + '" viewBox="' + vb + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
+    }
+
     function injectWidget() {
-        if (document.getElementById('aperioThemeToggle')) return;
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'aperioThemeToggle';
-        btn.className = 'theme-float-toggle';
-        btn.setAttribute('aria-label', 'Donker thema inschakelen');
-        btn.title = 'Donker thema';
-        // Maan (zichtbaar in licht thema) en zon (zichtbaar in donker thema)
-        btn.innerHTML =
-            '<svg class="theme-float-icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-                '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>' +
-            '</svg>' +
-            '<svg class="theme-float-icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        if (document.getElementById('aperioFloat')) return;
+
+        var cluster = document.createElement('div');
+        cluster.id = 'aperioFloat';
+        cluster.className = 'float-actions';
+
+        /* Stripes-instellingen icoon (trigger) */
+        var trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.id = 'aperioFloatTrigger';
+        trigger.className = 'float-trigger';
+        trigger.setAttribute('aria-label', 'Snelle acties');
+        trigger.title = 'Snelle acties';
+        trigger.innerHTML =
+            svg('0 0 24 24',
+                '<line x1="3" y1="6" x2="21" y2="6"></line>' +
+                '<line x1="3" y1="12" x2="21" y2="12"></line>' +
+                '<line x1="3" y1="18" x2="21" y2="18"></line>',
+                'float-trigger-icon');
+
+        /* Actie: thema wisselen */
+        var themeAction = document.createElement('button');
+        themeAction.type = 'button';
+        themeAction.id = 'aperioThemeAction';
+        themeAction.className = 'float-action';
+        themeAction.setAttribute('aria-label', 'Donker thema inschakelen');
+        themeAction.innerHTML =
+            svg('0 0 24 24',
+                '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>',
+                'icon-moon') +
+            svg('0 0 24 24',
                 '<circle cx="12" cy="12" r="5"></circle>' +
                 '<line x1="12" y1="1" x2="12" y2="3"></line>' +
                 '<line x1="12" y1="21" x2="12" y2="23"></line>' +
@@ -55,19 +85,56 @@
                 '<line x1="1" y1="12" x2="3" y2="12"></line>' +
                 '<line x1="21" y1="12" x2="23" y2="12"></line>' +
                 '<line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>' +
-                '<line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>' +
-            '</svg>';
-        btn.addEventListener('click', function () {
+                '<line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>',
+                'icon-sun');
+        themeAction.appendChild(span('Donker thema'));
+        themeAction.addEventListener('click', function (e) {
+            e.preventDefault();
             apply(current() === 'dark' ? 'light' : 'dark');
         });
-        document.body.appendChild(btn);
-        return btn;
+
+        /* Actie: bug melden */
+        var bugAction = document.createElement('a');
+        bugAction.href = '/report-bug';
+        bugAction.className = 'float-action';
+        bugAction.setAttribute('aria-label', 'Bug melden');
+        bugAction.innerHTML =
+            svg('0 0 24 24',
+                '<circle cx="12" cy="12" r="9"></circle>' +
+                '<line x1="12" y1="8" x2="12" y2="12"></line>' +
+                '<circle cx="12" cy="15" r="0.5" fill="currentColor"></circle>',
+                'icon-bug');
+        bugAction.appendChild(span('Bug melden'));
+
+        cluster.appendChild(themeAction);
+        cluster.appendChild(bugAction);
+        cluster.appendChild(trigger);
+
+        /* Hover/focus uitklappen + sluiten bij focusverlies */
+        cluster.addEventListener('mouseleave', function () {
+            cluster.classList.remove('open');
+        });
+        cluster.addEventListener('mouseenter', function () {
+            cluster.classList.add('open');
+        });
+        trigger.addEventListener('focus', function () {
+            cluster.classList.add('open');
+        });
+
+        document.body.appendChild(cluster);
+        return cluster;
+    }
+
+    function span(text) {
+        var s = document.createElement('span');
+        s.className = 'float-action-label';
+        s.textContent = text;
+        return s;
     }
 
     function init() {
-        var btn = injectWidget();
+        injectWidget();
         apply(current());
-        if (btn) btn.classList.toggle('is-dark', current() === 'dark');
     }
 
     if (document.readyState === 'loading') {
