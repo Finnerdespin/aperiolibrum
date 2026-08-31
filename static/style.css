@@ -261,12 +261,20 @@ body {
     transition: border-color 0.3s ease;
 }
 
-/* ── Zwevende thema-knop (rechtsonder, overal zichtbaar) ── */
-.theme-float-toggle {
+/* ── Zwevend snelmenu (rechtsonder, overal zichtbaar) ── */
+.float-actions {
     position: fixed;
     bottom: 22px;
     right: 22px;
     z-index: 9998;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.float-trigger,
+.float-action {
     width: 52px;
     height: 52px;
     margin: 0;
@@ -280,43 +288,88 @@ body {
     justify-content: center;
     cursor: pointer;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
-    transition: background-color 0.3s ease, color 0.3s ease, transform 0.15s, box-shadow 0.15s;
+    transition: background-color 0.3s ease, color 0.3s ease, box-shadow 0.15s, opacity 0.2s ease, transform 0.25s ease;
 }
 
-.theme-float-toggle:hover {
-    transform: translateY(-2px);
+.float-action {
+    position: relative;
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+    pointer-events: none;
+}
+
+.float-actions.open .float-action {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+
+.float-trigger:hover,
+.float-action:hover {
     box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+    transform: translateY(-1px);
 }
 
-.theme-float-toggle .theme-float-icon {
+.float-trigger:active,
+.float-action:active {
+    transform: scale(0.95);
+}
+
+.float-trigger-icon {
     width: 24px;
     height: 24px;
+    transition: transform 0.3s ease;
+}
+
+.float-actions.open .float-trigger-icon {
+    transform: rotate(90deg);
+}
+
+/* Icoon (maan/zon) in de thema-actie */
+.float-action .icon-moon,
+.float-action .icon-sun {
+    width: 22px;
+    height: 22px;
     position: absolute;
     transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
-.theme-float-toggle .icon-moon {
-    opacity: 1;
-    transform: rotate(0deg) scale(1);
+.float-action .icon-moon { opacity: 1; transform: rotate(0deg) scale(1); }
+.float-action .icon-sun  { opacity: 0; transform: rotate(-90deg) scale(0.6); }
+
+.float-action.is-dark .icon-moon { opacity: 0; transform: rotate(90deg) scale(0.6); }
+.float-action.is-dark .icon-sun  { opacity: 1; transform: rotate(0deg) scale(1); }
+
+.float-action .icon-bug {
+    width: 22px;
+    height: 22px;
 }
 
-.theme-float-toggle .icon-sun {
+/* Label naast de actieknoppen */
+.float-action-label {
+    position: absolute;
+    right: 62px;
+    white-space: nowrap;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+    background: var(--card-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 12px;
+    box-shadow: var(--shadow-md);
     opacity: 0;
-    transform: rotate(-90deg) scale(0.6);
+    pointer-events: none;
+    transform: translateX(8px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.theme-float-toggle.is-dark .icon-moon {
-    opacity: 0;
-    transform: rotate(90deg) scale(0.6);
-}
-
-.theme-float-toggle.is-dark .icon-sun {
+.float-action:hover .float-action-label,
+.float-action:focus .float-action-label {
     opacity: 1;
-    transform: rotate(0deg) scale(1);
-}
-
-.theme-float-toggle:active {
-    transform: scale(0.95);
+    transform: translateX(0);
+    pointer-events: auto;
 }
 
 /* ── Visibility helpers ── */
@@ -1061,8 +1114,8 @@ button#backToUsersFromCodeBtn:hover {
 }
 
 .hero-card input[type="text"],
-.hero-card input[type="password"]
-.hero-card input[type="email"]{
+.hero-card input[type="password"],
+.hero-card input[type="email"] {
     width: 100%;
     padding: 12px 14px;
     font-size: 16px;
@@ -1070,6 +1123,7 @@ button#backToUsersFromCodeBtn:hover {
     border-radius: 10px;
     margin-top: 4px;
     margin-bottom: 8px;
+    background: var(--input-bg);
 }
 
 .hero-card input[type="text"]:focus,

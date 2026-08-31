@@ -353,9 +353,13 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 26px;
-    line-height: 1;
     margin-bottom: 14px;
+    color: var(--brand);
+}
+
+.feature-icon svg {
+    width: 26px;
+    height: 26px;
 }
 
 .feature-card h3 {

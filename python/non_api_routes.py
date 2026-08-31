@@ -89,6 +89,10 @@ def forgot_password_route():
 def reset_password_route(token):
     return render_template("login/reset_password.html", token=token)
 
+@non_api_routes.route("/report-bug")
+def report_bug():
+    return render_template("report_bug/main.html")
+
 @non_api_routes.route("/books/")
 def books_menu():
     if not logged_in():

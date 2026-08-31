@@ -1942,6 +1942,7 @@ def import_genres():
     }), 200
 
 
+@csrf.exempt
 @api_routes.route("/webhook/create-issue", methods=["POST"])
 def handle_webhook():
     try:
@@ -1955,11 +1956,10 @@ def handle_webhook():
         # Haal de velden uit de payload
         title = payload.get("title", "Automatisch aangemaakt issue (Flask)")
         body = payload.get("body", "Geen beschrijving meegegeven.")
-        labels = payload.get("labels", [])  # Verwacht een lijst, bijv: ["bug"]
 
-        # Maak verbinding met de repository en maak het issue aan
+        # Issue wordt bewust ZONDER labels aangemaakt.
         repo = g.get_repo(REPO_NAME)
-        issue = repo.create_issue(title=title, body=body, labels=labels)
+        issue = repo.create_issue(title=title, body=body)
 
         return jsonify({"status": "success", "issue_url": issue.html_url}), 200
 
