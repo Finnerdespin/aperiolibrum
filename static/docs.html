@@ -313,6 +313,13 @@ ConnectionPool(
         <li>De persoon logt via die link in met het eigen account (<code>POST /api/secret/verify-login</code>). De backend checkt token (bestaat/niet gebruikt/niet verlopen), de inloggegevens en dat het account overeenkomt met degene voor wie de link bedoeld was.</li>
         <li>Bij succes wordt de link verbruikt, krijgt de persoon een normale sessie en gaat er async een mail naar alle accounts met rol <code>super_owner</code> (opgezocht via <code>_find_super_owner_emails()</code>) met naam, bibliotheek, tijdstip, IP en browser.</li>
         <li>De authenticatieketen (lockout, bcrypt, pogingen-teller) wordt gedeeld via <code>_check_credentials()</code> door zowel <code>login_form_handler_2</code> als het verify-endpoint.</li>
+        <li>De super_owner kan per gebruiker van elke bibliotheek <code>can_report</code> wisselen (kolom <code>db_users.&lt;bibl&gt;.can_report BOOLEAN DEFAULT TRUE</code>). Via hetzelfde secret-scherm kiest hij bibliotheek + persoon en post hij naar <code>POST /api/secret/can-report</code>.</li>
+    </ul>
+    <h3>Bug melden (can_report)</h3>
+    <ul class="clean">
+        <li>De bug-melder (<code>/report-bug</code>, bereikt via het zwevende snelmenu &raquo; "Bug melden") vereist nu inloggen. De backend-check gebeurt in <code>POST /webhook/create-issue</code>: niet ingelogd &rarr; 401; <code>session["can_report"]</code> onwaar &rarr; 403.</li>
+        <li><code>can_report</code> wordt bij elke login in de sessie opgeslagen (<code>session["can_report"]</code>), precies zoals <code>session["is_beta"]</code>. Daarnaast verversen zowel <code>/report-bug</code> als <code>POST /webhook/create-issue</code> de toestemming rechtstreeks uit de database, zodat ook bestaande sessies (zonder <code>can_report</code>) direct de juiste waarde krijgen zonder opnieuw in te loggen. De pagina <code>/report-bug</code> toont 3 staten: formulier (ingelogd + toegestaan), "uitgeschakeld" (ingelogd, niet toegestaan) en "inloggen vereist".</li>
+        <li>Bij succes wordt de melder ("naam (rol in bibliotheek)") automatisch achteraan de issue-body toegevoegd.</li>
     </ul>
     <h3>Beta-testers</h3>
     <ul class="clean">
@@ -413,6 +420,7 @@ ConnectionPool(
         <tr><td><span class="tag tag-post">POST</span><code>/api/reset-password</code></td><td>Wachtwoord herstellen met token</td></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/secret/members?library=</code></td><td>Ledenlijst voor de link-generator (super_owner)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/secret/generate-link</code></td><td>Eenmalige verificatielink genereren (super_owner)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/secret/can-report</code></td><td>can_report (bug melden) per gebruiker wisselen (super_owner, 30/min)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/secret/verify-login</code></td><td>Login via verificatielink + mail naar super-owner (10/min)</td></tr>
     </table>
     </div></details>

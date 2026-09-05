@@ -91,7 +91,25 @@ def reset_password_route(token):
 
 @non_api_routes.route("/report-bug")
 def report_bug():
-    return render_template("report_bug/main.html")
+    state = {"logged_in": False, "can_report": False}
+    if logged_in():
+        state["logged_in"] = True
+        can_report = bool(session.get("can_report"))
+        # Ververs can_report altijd rechtstreeks uit de database, zodat ook
+        # bestaande sessies (die nog geen can_report bevatten) de juiste
+        # toestemming tonen zonder eerst opnieuw te hoeven inloggen.
+        try:
+            rows = sql_command(
+                sql.SQL("SELECT can_report FROM {0} WHERE uuid = %s").format(find_table("db_users", session["library"])),
+                (session["user"],),
+            )
+            if rows:
+                can_report = bool(rows[0][0])
+        except Exception:
+            logger.exception("Database fout bij het ophalen van can_report")
+        session["can_report"] = can_report
+        state["can_report"] = can_report
+    return render_template("report_bug/main.html", state=state)
 
 @non_api_routes.route("/books/")
 def books_menu():

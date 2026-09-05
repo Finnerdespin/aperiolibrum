@@ -11,18 +11,25 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 
 ## Database (python/sql_utils.py)
 - `sql_command(query, params)` does **fetchall** — SELECT only; INSERT through it raises ProgrammingError. Use `sql_execute()` for writes.
-- The pool is created at import time; importing anything that pulls in `sql_utils` requires a reachable DB (module calls `exit()` if `DATABASE_URL` unset).
+- `sql_utils` checks `DATABASE_URL` **at import time** and raises `ValueError` if unset. So in standalone scripts you MUST call `load_dotenv()` (or set `DATABASE_URL`) *before* `from python.sql_utils import ...` — otherwise the import dies.
 - The production Supabase DB is directly reachable from this dev machine via `.env`. Test writes carefully and revert (e.g., promote/demote test rows).
-- New library tables are created manually in Supabase; one-off migration scripts live in `test/` (misleadingly named — it contains ops/migrations like `add_indexes.py`, not a pytest suite).
+- Multi-tenancy = per-library schemas: every table is `schema."<library>"` (e.g. `books."Groenhout Kasteel"`). Build identifiers with `find_table("<schema>", library)` → returns `sql.Identifier(schema, library)`. Never string-interpolate table names.
+- New library tables are created manually in Supabase; one-off migration/ops scripts live in `test/`. `test/` is **gitignored** — it's dev tooling (e.g. `create_library.py`, `add_can_report.py`), not version-controlled, sometimes renamed (misleadingly) — do not commit or rely on it persisting.
 
 ## Auth conventions
 - Three login flows exist (password `login_form_handler_2`, e-mail-code `login_check_code`, secret-link `secret_verify_login`). They share `_check_credentials()`. Any session/auth change must be applied to **all three**.
 - API POST routes need, in this order: `@csrf.exempt`, then `@limiter.limit("N per minute")`, then `@api_routes.route(...)`. Misplaced decorators have caused real outages (CSRF 400s).
 - Roles are ranks: `{"super_owner": 5, "owner": 4, "co-owner": 3, "admin": 2, "user": 1}` in `python/utils.py`; check via `is_allowed_to("admin")`.
 - `super_owner` and beta-tester status are **only assignable via Supabase SQL**, never via UI dropdowns. Beta flag: `db_users.<lib>.is_beta_tester BOOLEAN` → `session["is_beta"]` → `<body data-beta>`; gate features server-side (`session.get("is_beta")`), not just in JS.
+- `logged_in()` (utils.py) is `bool(session.get("library") and session.get("user"))`. `role` is injected globally via a context_processor in `app.py`.
+- Per-user auth flags (like `is_beta`) follow the same pattern: a boolean column on `db_users.<lib>` read into the session in **all three** login flows and gated server-side. Example: `can_report` (bug-melder) — set a non-`super_owner`-editable flag like this: `super_owner` toggles it in Geheime instellingen, and pages/endpoints re-check it from the DB so stale sessions can't bypass it.
 
 ## Error handling contract (app.py)
 - `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either.
+
+## Verification (no test framework)
+- No pytest/lint/typecheck. The only test entrypoint is `test/smoke_test.py` (gitignored): `python test/smoke_test.py` locally via `app.test_client()`, add `--remote` to hit the Render URL from `.env`.
+- Real verification is manual: syntax-check Python (`ast.parse`), templates (`jinja2.Environment().parse`), JS (`py-mini-racer`), then smoke-test routes with `app.app.test_client()` (see Environment gotchas).
 
 ## Frontend
 - No Node/npm. Syntax-check JS with `py-mini-racer` (already in venv): `ctx.eval("new Function(" + json.dumps(src) + ")")` compiles without executing.

@@ -87,6 +87,103 @@ if (MODE === "panel") {
                 showToast("Link gekopieerd!", "success");
             });
     });
+
+    /* ── Bug melden: can_report per gebruiker wisselen ── */
+    const cLibrary = document.getElementById("cLibrary");
+    const cMember = document.getElementById("cMember");
+    const cToggleBtn = document.getElementById("cToggleBtn");
+    const cStatus = document.getElementById("cStatus");
+    let cMembers = [];
+
+    fetch("/api/libraries", { credentials: "same-origin" })
+        .then(r => (r.ok ? r.json() : Promise.reject()))
+        .then(d => {
+            cLibrary.innerHTML = '<option value="">Kies een bibliotheek...</option>';
+            (d.libraries || []).forEach(name => {
+                const opt = document.createElement("option");
+                opt.value = name;
+                opt.textContent = name;
+                cLibrary.appendChild(opt);
+            });
+        })
+        .catch(() => {
+            cStatus.textContent = "Kon bibliotheken niet laden.";
+        });
+
+    cLibrary.addEventListener("change", async () => {
+        cMember.innerHTML = '<option value="">Laden...</option>';
+        cMember.disabled = true;
+        cToggleBtn.disabled = true;
+        cStatus.textContent = "";
+        if (!cLibrary.value) {
+            cMember.innerHTML = '<option value="">Kies eerst een bibliotheek</option>';
+            return;
+        }
+        try {
+            const resp = await fetch(`/api/secret/members?library=${encodeURIComponent(cLibrary.value)}`, {
+                credentials: "same-origin"
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.message || "Ophalen mislukt");
+            cMembers = data.members || [];
+            cMember.innerHTML = '<option value="">Kies een persoon...</option>';
+            cMembers.forEach(m => {
+                const opt = document.createElement("option");
+                opt.value = m.uuid;
+                opt.textContent = `${m.name} (bug melden: ${m.can_report ? "aan" : "uit"})`;
+                cMember.appendChild(opt);
+            });
+            cMember.disabled = false;
+        } catch (err) {
+            showToast(err.message || "Er ging iets mis.", "fail");
+            cMember.innerHTML = '<option value="">-</option>';
+        }
+    });
+
+    cMember.addEventListener("change", () => {
+        const m = cMembers.find(x => x.uuid === cMember.value);
+        if (!m) {
+            cToggleBtn.disabled = true;
+            cStatus.textContent = "";
+            return;
+        }
+        cToggleBtn.disabled = false;
+        cStatus.className = "status-message";
+        cStatus.textContent = m.can_report
+            ? "Deze gebruiker mag momenteel WEL bugs melden."
+            : "Deze gebruiker mag momenteel GEEN bugs melden.";
+    });
+
+    cToggleBtn.addEventListener("click", async () => {
+        const m = cMembers.find(x => x.uuid === cMember.value);
+        if (!m) return;
+        const newValue = !m.can_report;
+        cToggleBtn.disabled = true;
+        if (window.setButtonLoading) window.setButtonLoading(cToggleBtn, true);
+        try {
+            const resp = await fetch("/api/secret/can-report", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "same-origin",
+                body: JSON.stringify({ library: cLibrary.value, user_uuid: m.uuid, value: newValue })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.message || "Opslaan mislukt");
+            m.can_report = newValue;
+            const opt = Array.from(cMember.options).find(o => o.value === m.uuid);
+            if (opt) opt.textContent = `${m.name} (bug melden: ${m.can_report ? "aan" : "uit"})`;
+            cStatus.className = "status-message success";
+            cStatus.textContent = m.can_report
+                ? "Toestemming WEL gegeven om bugs te melden."
+                : "Toestemming verwijderd om bugs te melden.";
+            showToast("Toestemming bijgewerkt.", "success");
+        } catch (err) {
+            showToast(err.message || "Er ging iets mis.", "fail");
+        } finally {
+            if (window.setButtonLoading) window.setButtonLoading(cToggleBtn, false);
+            cToggleBtn.disabled = false;
+        }
+    });
 }
 
 if (MODE === "verify") {
