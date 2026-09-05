@@ -61,6 +61,23 @@
                             <button type="button" id="copyBtn">Kopieer link</button>
                         </div>
                     </div>
+
+                    <div style="border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-top: 18px;">
+                        <h3 style="margin: 0 0 6px;">Bug melden (per gebruiker)</h3>
+                        <p style="margin: 0 0 12px; color: var(--text-muted); font-size: 14px;">
+                            Bepaal per gebruiker of hij/zij bugs mag melden. Kies een bibliotheek en een persoon,
+                            en schakel de toestemming (can_report) aan of uit.
+                        </p>
+
+                        <label for="cLibrary">Bibliotheek:</label><br>
+                        <select id="cLibrary" style="width: 100%;"><option value="">Laden...</option></select>
+                        <br><br>
+                        <label for="cMember">Persoon:</label><br>
+                        <select id="cMember" style="width: 100%;" disabled><option value="">Kies eerst een bibliotheek</option></select>
+                        <br><br>
+                        <button type="button" id="cToggleBtn" class="primary" disabled>Wissel toestemming</button>
+                        <p id="cStatus" class="status-message"></p>
+                    </div>
                 </main>
             {% elif session.get('user') %}
                 <main class="hero-card">

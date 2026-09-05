@@ -277,7 +277,7 @@ def _notify_verification_success(person_name, library):
 def _check_credentials(library, email, password):
     """Authenticatieketen gedeeld door de login-endpoints."""
     try:
-        query = sql.SQL("SELECT uuid, {0}, role, is_beta_tester, hashed_password, failed_login_attempts, locked_until FROM {1} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
+        query = sql.SQL("SELECT uuid, {0}, role, is_beta_tester, can_report, hashed_password, failed_login_attempts, locked_until FROM {1} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
             full_name_sql(),
             find_table("db_users", library),
         )
@@ -289,7 +289,7 @@ def _check_credentials(library, email, password):
     if not rows:
         return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401)
 
-    user_uuid, full_name, role, is_beta_tester, hashed_password, failed_attempts, locked_until = rows[0]
+    user_uuid, full_name, role, is_beta_tester, can_report, hashed_password, failed_attempts, locked_until = rows[0]
 
     now = datetime.now(timezone.utc)
     if locked_until:
@@ -357,12 +357,13 @@ def login_form_handler_2():
         response, status = fail
         return response, status
 
-    user_uuid, full_name, role, is_beta_tester = user[0], user[1], user[2], bool(user[3])
+    user_uuid, full_name, role, is_beta_tester, can_report = user[0], user[1], user[2], bool(user[3]), bool(user[4])
     session["library"] = library
     session["user"] = str(user_uuid)
     session["user_name"] = full_name
     session["user_role"] = role
     session["is_beta"] = is_beta_tester
+    session["can_report"] = can_report
 
     return jsonify({"status": "success", "user": full_name, "role": role}), 200
 
@@ -376,7 +377,7 @@ def secret_members():
         return jsonify({"status": "fail", "message": "Geen bibliotheek opgegeven"}), 400
 
     try:
-        query = sql.SQL("SELECT uuid, {0}, hashed_password FROM {1} ORDER BY last_name NULLS LAST, first_name").format(
+        query = sql.SQL("SELECT uuid, {0}, hashed_password, can_report FROM {1} ORDER BY last_name NULLS LAST, first_name").format(
             full_name_sql(),
             find_table("db_users", library),
         )
@@ -386,6 +387,7 @@ def secret_members():
                 "uuid": str(r[0]),
                 "name": r[1],
                 "has_password": bool(r[2] and str(r[2]).strip() not in ("", "NULL")),
+                "can_report": bool(r[3]),
             }
             for r in rows
         ]
@@ -438,6 +440,37 @@ def secret_generate_link():
 
 
 @csrf.exempt
+@limiter.limit("30 per minute")
+@api_routes.route("/api/secret/can-report", methods=["POST"])
+def secret_can_report():
+    """Laat de super_eigenaar per gebruiker van elke bibliotheek can_report wisselen."""
+    if session.get("user_role") != "super_owner":
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    library = (data.get("library") or "").strip()
+    user_uuid = (data.get("user_uuid") or "").strip()
+    value = bool(data.get("value"))
+
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    try:
+        query = sql.SQL("SELECT uuid FROM {0} WHERE uuid = %s").format(find_table("db_users", library))
+        rows = sql_command(query, (user_uuid,))
+        if not rows:
+            return jsonify({"status": "fail", "message": "Persoon niet gevonden"}), 404
+
+        update_q = sql.SQL("UPDATE {0} SET can_report = %s WHERE uuid = %s").format(find_table("db_users", library))
+        sql_execute(update_q, (value, user_uuid))
+
+        return jsonify({"status": "success", "can_report": value})
+    except Exception:
+        logger.exception("Database error bij secret_can_report")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+
+@csrf.exempt
 @limiter.limit("10 per minute")
 @api_routes.route("/api/secret/verify-login", methods=["POST"])
 def secret_verify_login():
@@ -472,7 +505,7 @@ def secret_verify_login():
             response, status = fail
             return response, status
 
-        user_uuid, full_name, role, is_beta_tester = user[0], user[1], user[2], bool(user[3])
+        user_uuid, full_name, role, is_beta_tester, can_report = user[0], user[1], user[2], bool(user[3]), bool(user[4])
         if str(user_uuid) != str(t_user_uuid):
             return jsonify({"status": "fail", "message": "Dit account hoort niet bij deze verificatielink."}), 403
 
@@ -483,6 +516,7 @@ def secret_verify_login():
         session["user_name"] = full_name
         session["user_role"] = role
         session["is_beta"] = is_beta_tester
+        session["can_report"] = can_report
         _notify_verification_success(full_name, t_library)
 
         return jsonify({"status": "success", "user": full_name, "role": role}), 200
@@ -599,7 +633,7 @@ def login_check_code():
     ip = client_ip()
 
     try:
-        query = sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at, role, is_beta_tester, hashed_password FROM {0} WHERE uuid = %s").format(
+        query = sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at, role, is_beta_tester, can_report, hashed_password FROM {0} WHERE uuid = %s").format(
             find_table("db_users", library)
         )
         rows = sql_command(query, (user_uuid,))
@@ -607,7 +641,7 @@ def login_check_code():
         if not rows:
             return jsonify({"status": "fail", "message": "Gebruiker niet gevonden"}), 404
 
-        stored_code, stored_ip, expires_at, role, is_beta_tester, hashed_password = rows[0]
+        stored_code, stored_ip, expires_at, role, is_beta_tester, can_report, hashed_password = rows[0]
 
         if not stored_code or not stored_ip or not expires_at:
             return jsonify({"status": "fail", "message": "Geen code aangevraagd"}), 400
@@ -640,6 +674,7 @@ def login_check_code():
         session["user_name"] = full_name
         session["user_role"] = role
         session["is_beta"] = bool(is_beta_tester)
+        session["can_report"] = bool(can_report)
 
         has_password = hashed_password is not None and str(hashed_password).strip() not in ("", "NULL")
         return jsonify({"status": "success", "role": role, "has_password": has_password}), 200
@@ -1946,6 +1981,25 @@ def import_genres():
 @api_routes.route("/webhook/create-issue", methods=["POST"])
 def handle_webhook():
     try:
+        # Loginverificatie: alleen ingelogde gebruikers mogen bugs melden.
+        if not logged_in():
+            return jsonify({"status": "error", "message": "Je moet ingelogd zijn om een bug te melden."}), 401
+
+        # can_report rechtstreeks uit de database, zodat ook bestaande sessies
+        # (zonder can_report in de sessie) de juiste toestemming krijgen.
+        can_report = bool(session.get("can_report"))
+        try:
+            rows = sql_command(
+                sql.SQL("SELECT can_report FROM {0} WHERE uuid = %s").format(find_table("db_users", session["library"])),
+                (session["user"],),
+            )
+            if rows:
+                can_report = bool(rows[0][0])
+        except Exception:
+            logger.exception("Database fout bij het ophalen van can_report")
+        if not can_report:
+            return jsonify({"status": "error", "message": "Bug melden is uitgeschakeld voor jouw account."}), 403
+
         # Haal de JSON-data uit het binnenkomende verzoek
         payload = request.get_json()
 
@@ -1958,8 +2012,10 @@ def handle_webhook():
         body = payload.get("body", "Geen beschrijving meegegeven.")
 
         # Issue wordt bewust ZONDER labels aangemaakt.
+        reporter = "{} ({} in {})".format(session.get("user_name") or "onbekend", session.get("user_role") or "?", session.get("library") or "?")
+        full_body = "{}\n\n---\nGerapporteerd door: {}".format(body, reporter)
         repo = g.get_repo(REPO_NAME)
-        issue = repo.create_issue(title=title, body=body)
+        issue = repo.create_issue(title=title, body=full_body)
 
         return jsonify({"status": "success", "issue_url": issue.html_url}), 200
 
