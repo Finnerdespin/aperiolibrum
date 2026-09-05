@@ -31,8 +31,8 @@
             setButtonLoading(submitBtn, false);
             if (result.ok && result.data.status === 'success') {
                 status.className = 'status-message success';
-                status.textContent = 'Bedankt! Je bug is gerapporteerd: ' + result.data.issue_url;
-                showToast('Bug succesvol gerapporteerd', 'success');
+                status.textContent = 'Bedankt! Je melding is met succes ontvangen.';
+                showToast('Melding ontvangen', 'success');
                 form.reset();
             } else {
                 status.className = 'status-message error';
