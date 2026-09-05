@@ -207,6 +207,76 @@ body {
     transition: color 0.3s ease;
 }
 
+/* ── Sidebar-toggle (inklappen/uitklappen) ── */
+.sidebar-toggle {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--text-muted);
+    background: transparent;
+    transition: background 0.2s, color 0.15s, transform 0.25s ease;
+}
+
+.sidebar-toggle:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text-main);
+}
+
+[data-theme="dark"] .sidebar-toggle:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+/* ── Ingeklapte zijbalk (icon-rail) ── */
+body.sidebar-collapsed .layout {
+    grid-template-columns: 78px 1fr;
+}
+
+body.sidebar-collapsed .sidebar {
+    padding: 16px 10px 16px 10px;
+}
+
+body.sidebar-collapsed .sidebar .brand {
+    margin-top: 30px;
+    margin-bottom: 20px;
+}
+
+body.sidebar-collapsed .brand-logo {
+    width: 44px;
+    height: 44px;
+}
+
+body.sidebar-collapsed .sidebar h1 {
+    display: none;
+}
+
+body.sidebar-collapsed .sidebar-toggle {
+    right: 50%;
+    transform: translateX(50%) rotate(180deg);
+}
+
+body.sidebar-collapsed .nav-btn {
+    justify-content: center;
+    padding: 11px 0;
+}
+
+body.sidebar-collapsed .nav-btn span {
+    display: none;
+}
+
+body.sidebar-collapsed .sidebar-divider {
+    margin: 8px 0;
+}
+
 /* ── Nav buttons ── */
 .nav-btn {
     display: flex;
@@ -1565,6 +1635,50 @@ button#backToUsersFromCodeBtn:hover {
 
     .sidebar h1 {
         font-size: 18px;
+    }
+
+    .sidebar-divider {
+        margin: 4px 0;
+    }
+
+    .sidebar-toggle {
+        display: none;
+    }
+
+    body.sidebar-collapsed .layout {
+        grid-template-columns: 1fr;
+    }
+
+    body.sidebar-collapsed .sidebar {
+        padding: 12px 14px;
+    }
+
+    body.sidebar-collapsed .sidebar .brand {
+        width: 100%;
+        flex-direction: row;
+        justify-content: center;
+        gap: 8px;
+        margin: 0 0 8px;
+    }
+
+    body.sidebar-collapsed .brand-logo {
+        width: 100px;
+        height: 100px;
+        border-radius: 6px;
+    }
+
+    body.sidebar-collapsed .sidebar h1 {
+        display: inline;
+        font-size: 18px;
+    }
+
+    body.sidebar-collapsed .nav-btn {
+        justify-content: flex-start;
+        padding: 8px 12px;
+    }
+
+    body.sidebar-collapsed .nav-btn span {
+        display: inline;
     }
 
     .nav-btn {

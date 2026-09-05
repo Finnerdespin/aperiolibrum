@@ -24,6 +24,11 @@
 <body data-beta="{% if session.get('is_beta') %}1{% endif %}">
     <div class="layout">
         <aside class="sidebar">
+            {% if session.get('is_beta') %}
+                <button type="button" class="sidebar-toggle" id="sidebarToggle" title="Zijbalk inklappen" aria-label="Zijbalk in- of uitklappen">
+                    {{ icons.icon('chevrons-left') }}
+                </button>
+            {% endif %}
             <div class="brand">
                 <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="AperioLibrum logo" class="brand-logo">
                 <h1>AperioLibrum</h1>
@@ -31,67 +36,67 @@
             {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <a href="/home/" class="nav-btn {{ 'active' if active == 'dashboard' }}">
                     {{ icons.icon('home') }}
-                    Dashboard
+                    <span>Dashboard</span>
                 </a>
             {% endif %}
             <a href="/books/" class="nav-btn {{ 'active' if active == 'books' }}">
                 {{ icons.icon('book') }}
-                Boeken
+                <span>Boeken</span>
             </a>
             <a href="/reservations/" class="nav-btn {{ 'active' if active == 'reservations' }}">
                 {{ icons.icon('calendar') }}
-                Jouw reservaties
+                <span>Jouw reservaties</span>
             </a>
             {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
                 <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">
                     {{ icons.icon('clock') }}
-                    Recente uitleningen
+                    <span>Recente uitleningen</span>
                 </a>
                 <a href="/loans/lend/" class="nav-btn {{ 'active' if active == 'loans_lend' }}">
                     {{ icons.icon('file-plus') }}
-                    Uitlenen
+                    <span>Uitlenen</span>
                 </a>
                 <a href="/loans/return/" class="nav-btn {{ 'active' if active == 'loans_return' }}">
                     {{ icons.icon('rotate-ccw') }}
-                    Terugbrengen
+                    <span>Terugbrengen</span>
                 </a>
                 <a href="/loans/extend/" class="nav-btn {{ 'active' if active == 'loans_extend' }}">
                     {{ icons.icon('plus-circle') }}
-                    Verlengen
+                    <span>Verlengen</span>
                 </a>
                 <hr class="sidebar-divider">
                 <a href="/history/" class="nav-btn {{ 'active' if active == 'history' }}">
                     {{ icons.icon('history') }}
-                    Historie
+                    <span>Historie</span>
                 </a>
                 <a href="/users/" class="nav-btn {{ 'active' if active == 'users' }}">
                     {{ icons.icon('users') }}
-                    Leden
+                    <span>Leden</span>
                 </a>
                 <a href="/genres/" class="nav-btn {{ 'active' if active == 'genres' }}">
                     {{ icons.icon('list') }}
-                    Genres
+                    <span>Genres</span>
                 </a>
             {% endif %}
             {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
                 <a href="/owner_settings/" class="nav-btn {{ 'active' if active == 'settings' }}">
                     {{ icons.icon('settings') }}
-                    Instellingen
+                    <span>Instellingen</span>
                 </a>
             {% endif %}
             {% if role == 'super_owner' %}
                 <a href="/secret_settings/" class="nav-btn {{ 'active' if active == 'secret' }}" target="_blank" rel="noopener">
                     {{ icons.icon('lock') }}
-                    Geheime instellingen
+                    <span>Geheime instellingen</span>
                 </a>
             {% endif %}
             <div style="margin-top:auto">
                 <hr class="sidebar-divider">
                 <a href="/logout/" class="nav-btn">
                     {{ icons.icon('log-out') }}
-                    Uitloggen
+                    <span>Uitloggen</span>
                 </a>
             </div>
         </aside>
