@@ -3,6 +3,7 @@ const BOOKS_CACHE_KEY = 'aperioBooks_' + PAGE.dataset.library;
 const BOOKS_CACHE_MAX_AGE = 5 * 60 * 1000;
 const ROLE = PAGE.dataset.role;
 const BOOK_CODE_SYSTEM = PAGE.dataset.codeSystem;
+const CAN_SEE_CODE = ROLE !== 'user';
 let allBooks = [];
 let allGenres = [];
 let reserveAllowed = PAGE.dataset.reserveAllowed === 'true';
@@ -35,7 +36,7 @@ function renderTable(books) {
 
     tbody.innerHTML = books.map(b => {
         let html = `<tr data-uuid="${b.uuid}" style="cursor:pointer">`;
-        html += `<td>${b.code || '-'}</td>`;
+        if (CAN_SEE_CODE) html += `<td>${b.code || '-'}</td>`;
         html += `<td>${b.name}</td>`;
         html += `<td>${b.genre || '-'}</td>`;
         html += `<td><span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || b.state}</span></td>`;
@@ -88,7 +89,7 @@ function renderSearchDropdown(books) {
 
     resultsDiv.innerHTML = books.map(b =>
         `<div class="book-result" data-uuid="${b.uuid}">
-            <div class="book-info"><span class="book-title">${b.name}</span><span class="book-genre">${b.genre || ''} ${b.code ? '(' + b.code + ')' : ''}</span></div>
+            <div class="book-info"><span class="book-title">${b.name}</span><span class="book-genre">${b.genre || ''} ${CAN_SEE_CODE && b.code ? '(' + b.code + ')' : ''}</span></div>
             <span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || b.state}</span>
         </div>`
     ).join("");

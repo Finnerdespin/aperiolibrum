@@ -4,6 +4,7 @@
 __pycache__
 TODO
 test
+!test/deploy.py
 notes
 /static/images/feature-grid
 accounts

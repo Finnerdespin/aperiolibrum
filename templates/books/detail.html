@@ -7,7 +7,9 @@
 
     <h2>{{ book.name }}</h2>
     <div class="book-meta">
-        <span class="book-meta-item">Code: <strong>{{ book.code or '-' }}</strong></span>
+        {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+            <span class="book-meta-item">Code: <strong>{{ book.code or '-' }}</strong></span>
+        {% endif %}
         <span class="book-meta-item">Genre: <strong>{{ book.genre or '-' }}</strong></span>
         <span class="book-meta-item">Status: <span class="badge {{ book.state }}">{{ {'available': 'Beschikbaar', 'reserved': 'Gereserveerd', 'loaned': 'Uitgeleend'}[book.state] or book.state }}</span></span>
     </div>
