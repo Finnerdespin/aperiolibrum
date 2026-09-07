@@ -110,7 +110,7 @@
         cluster.appendChild(bugAction);
         cluster.appendChild(trigger);
 
-        /* Hover/focus uitklappen + sluiten bij focusverlies */
+        /* Uitklappen bij hover/focus + sluiten bij focusverlies */
         cluster.addEventListener('mouseleave', function () {
             cluster.classList.remove('open');
         });
@@ -119,6 +119,19 @@
         });
         trigger.addEventListener('focus', function () {
             cluster.classList.add('open');
+        });
+
+        /* Touch/klik: open-uitklapbaar, zodat het menu op mobiel bedienbaar is */
+        trigger.addEventListener('click', function (e) {
+            e.preventDefault();
+            cluster.classList.toggle('open');
+        });
+
+        /* Sluiten zodra je ergens buiten het menu tikt (ook mobiel Safari) */
+        document.addEventListener('pointerdown', function closeOnOutside(e) {
+            if (!cluster.contains(e.target)) {
+                cluster.classList.remove('open');
+            }
         });
 
         document.body.appendChild(cluster);

@@ -41,6 +41,8 @@
                         <label for="bugBody">Beschrijving:</label><br>
                         <textarea id="bugBody" name="body" rows="6" style="width: 100%; border: 2px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 15px; font-family: inherit; color: var(--text-main); background: var(--input-bg);" placeholder="Wat deed je, wat verwachtte je en wat gebeurde er?" required></textarea><br><br>
 
+                        <button type="button" id="backToHomeBtn" onclick="window.location.href='/home/'">Terug</button>
+
                         <input type="submit" value="Bug versturen" style="width: 100%;">
                         <p id="bugStatus" class="status-message"></p>
                     </form>

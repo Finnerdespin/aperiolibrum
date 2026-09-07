@@ -1340,11 +1340,14 @@ def api_books_all():
     if not library or not user_uuid:
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
+    role = session.get("user_role")
+    include_code = role in ("super_owner", "owner", "co-owner", "admin")
+
     try:
         rows = sql_command(
             sql.SQL("SELECT uuid, name, state, genre, code FROM {} ORDER BY name").format(find_table("books", library))
         )
-        books = [{"uuid": str(r[0]), "name": r[1], "state": r[2], "genre": r[3], "code": r[4]} for r in rows]
+        books = [{"uuid": str(r[0]), "name": r[1], "state": r[2], "genre": r[3], **({"code": r[4]} if include_code else {})} for r in rows]
     except Exception:
         logger.exception("Database error bij api_books_all (books fetch)")
         books = []

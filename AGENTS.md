@@ -14,7 +14,7 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - `sql_utils` checks `DATABASE_URL` **at import time** and raises `ValueError` if unset. So in standalone scripts you MUST call `load_dotenv()` (or set `DATABASE_URL`) *before* `from python.sql_utils import ...` — otherwise the import dies.
 - The production Supabase DB is directly reachable from this dev machine via `.env`. Test writes carefully and revert (e.g., promote/demote test rows).
 - Multi-tenancy = per-library schemas: every table is `schema."<library>"` (e.g. `books."Groenhout Kasteel"`). Build identifiers with `find_table("<schema>", library)` → returns `sql.Identifier(schema, library)`. Never string-interpolate table names.
-- New library tables are created manually in Supabase; one-off migration/ops scripts live in `test/`. `test/` is **gitignored** — it's dev tooling (e.g. `create_library.py`, `add_can_report.py`), not version-controlled, sometimes renamed (misleadingly) — do not commit or rely on it persisting.
+- New library tables are created manually in Supabase; one-off migration/ops scripts live in `test/`. `test/` is **gitignored** except `test/deploy.py` — the deploy script is tracked. Other scripts (e.g. `create_library.py`, `add_can_report.py`) are dev tooling, not version-controlled.
 
 ## Auth conventions
 - Three login flows exist (password `login_form_handler_2`, e-mail-code `login_check_code`, secret-link `secret_verify_login`). They share `_check_credentials()`. Any session/auth change must be applied to **all three**.
@@ -26,6 +26,11 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 
 ## Error handling contract (app.py)
 - `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either.
+
+## Deploy
+- `test/deploy.py` automates: commit op development → push → merge naar main → push main.
+- Gebruik: `python test/deploy.py "commit message"` of `python test/deploy.py` (pakt wijzigingen als message).
+- Verplicht op de `development` branch; stopt als er niets te committen valt.
 
 ## Verification (no test framework)
 - No pytest/lint/typecheck. The only test entrypoint is `test/smoke_test.py` (gitignored): `python test/smoke_test.py` locally via `app.test_client()`, add `--remote` to hit the Render URL from `.env`.

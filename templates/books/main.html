@@ -59,7 +59,7 @@
         <table>
             <thead>
                 <tr>
-                    <th>Code</th>
+                    {% if role not in ('user',) %}<th>Code</th>{% endif %}
                     <th>Titel</th>
                     <th>Genre</th>
                     <th>Status</th>
