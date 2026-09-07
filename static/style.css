@@ -157,14 +157,15 @@ body {
 
 /* ── Layout ── */
 .layout {
-    display: grid;
-    grid-template-columns: 260px 1fr;
+    display: flex;
     height: 100vh;
     overflow: hidden;
 }
 
 /* ── Sidebar ── */
 .sidebar {
+    width: 260px;
+    flex-shrink: 0;
     background: var(--bg-side);
     color: var(--sidebar-text);
     padding: 24px 14px;
@@ -175,7 +176,7 @@ body {
     display: flex;
     flex-direction: column;
     box-shadow: 4px 0 20px rgba(0, 0, 0, 0.15);
-    transition: background-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+    transition: width 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), padding 0.3s ease, background-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .sidebar::-webkit-scrollbar {
@@ -188,6 +189,7 @@ body {
     align-items: center;
     gap: 10px;
     margin: 0 0 24px;
+    transition: margin 0.3s ease;
 }
 
 .brand-logo {
@@ -195,6 +197,7 @@ body {
     height: 100px;
     border-radius: 14px;
     background: var(--brand-bg);
+    transition: width 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), height 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
 .sidebar h1 {
@@ -204,7 +207,82 @@ body {
     font-weight: 700;
     color: var(--text-main);
     letter-spacing: -0.5px;
-    transition: color 0.3s ease;
+    transition: color 0.3s ease, opacity 0.25s ease, width 0.25s ease, height 0.25s ease, margin 0.25s ease;
+}
+
+/* ── Sidebar-toggle (inklappen/uitklappen) ── */
+.sidebar-toggle {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--text-muted);
+    background: transparent;
+    transition: background 0.2s, color 0.15s, transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1), right 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.sidebar-toggle:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text-main);
+}
+
+[data-theme="dark"] .sidebar-toggle:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+/* ── Ingeklapte zijbalk (icon-rail) ── */
+body.sidebar-collapsed .sidebar {
+    width: 78px;
+    padding: 16px 10px 16px 10px;
+}
+
+body.sidebar-collapsed .sidebar .brand {
+    margin-top: 30px;
+    margin-bottom: 20px;
+}
+
+body.sidebar-collapsed .brand-logo {
+    width: 44px;
+    height: 44px;
+    transition: width 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), height 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+body.sidebar-collapsed .sidebar h1 {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    margin: 0;
+    overflow: hidden;
+}
+
+body.sidebar-collapsed .sidebar-toggle {
+    right: 50%;
+    transform: translateX(50%) rotate(180deg);
+}
+
+body.sidebar-collapsed .nav-btn {
+    justify-content: center;
+    padding: 11px 0;
+    gap: 0;
+}
+
+body.sidebar-collapsed .nav-btn span {
+    opacity: 0;
+    width: 0;
+    overflow: hidden;
+}
+
+body.sidebar-collapsed .sidebar-divider {
+    margin: 8px 0;
 }
 
 /* ── Nav buttons ── */
@@ -224,11 +302,16 @@ body {
     text-align: left;
     font-size: 15px;
     font-weight: 600;
-    transition: background 0.2s, color 0.15s, transform 0.15s, box-shadow 0.2s;
+    transition: background 0.2s, color 0.15s, transform 0.15s, box-shadow 0.2s, padding 0.25s ease, gap 0.25s ease;
 }
 
 .nav-btn svg {
     flex-shrink: 0;
+    transition: transform 0.25s ease;
+}
+
+.nav-btn span {
+    transition: opacity 0.25s ease, width 0.25s ease;
 }
 
 .nav-btn:hover {
@@ -258,7 +341,7 @@ body {
     border: none;
     border-top: 1px solid var(--line);
     margin: 10px 0;
-    transition: border-color 0.3s ease;
+    transition: border-color 0.3s ease, margin 0.25s ease;
 }
 
 /* ── Zwevend snelmenu (rechtsonder, overal zichtbaar) ── */
@@ -431,6 +514,8 @@ body {
 
 /* ── Main content ── */
 .content {
+    flex: 1;
+    min-width: 0;
     padding: 28px 32px;
     height: 100vh;
     overflow-y: auto;
@@ -1535,12 +1620,12 @@ button#backToUsersFromCodeBtn:hover {
 /* ── Responsive ── */
 @media (max-width: 768px) {
     .layout {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto 1fr;
+        flex-direction: column;
     }
 
     .sidebar {
         position: relative;
+        width: 100%;
         height: auto;
         padding: 12px 14px;
         flex-direction: row;
@@ -1565,6 +1650,47 @@ button#backToUsersFromCodeBtn:hover {
 
     .sidebar h1 {
         font-size: 18px;
+    }
+
+    .sidebar-divider {
+        margin: 4px 0;
+    }
+
+    .sidebar-toggle {
+        display: none;
+    }
+
+    body.sidebar-collapsed .sidebar {
+        width: 100%;
+        padding: 12px 14px;
+    }
+
+    body.sidebar-collapsed .sidebar .brand {
+        width: 100%;
+        flex-direction: row;
+        justify-content: center;
+        gap: 8px;
+        margin: 0 0 8px;
+    }
+
+    body.sidebar-collapsed .brand-logo {
+        width: 100px;
+        height: 100px;
+        border-radius: 6px;
+    }
+
+    body.sidebar-collapsed .sidebar h1 {
+        display: inline;
+        font-size: 18px;
+    }
+
+    body.sidebar-collapsed .nav-btn {
+        justify-content: flex-start;
+        padding: 8px 12px;
+    }
+
+    body.sidebar-collapsed .nav-btn span {
+        display: inline;
     }
 
     .nav-btn {

@@ -77,3 +77,37 @@ function handleRefresh() {
         location.reload();
     }
 }
+
+(function() {
+    const toggle = document.getElementById('sidebarToggle');
+    if (!toggle) return;
+
+    const STORAGE_KEY = 'aperioSidebar';
+    const collapsedClass = 'sidebar-collapsed';
+
+    function updateTooltips(collapsed) {
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            const span = btn.querySelector('span');
+            if (collapsed && span) {
+                btn.title = span.textContent.trim();
+            } else {
+                btn.removeAttribute('title');
+            }
+        });
+    }
+
+    function setCollapsed(collapsed) {
+        document.body.classList.toggle(collapsedClass, collapsed);
+        toggle.title = collapsed ? 'Zijbalk uitklappen' : 'Zijbalk inklappen';
+        updateTooltips(collapsed);
+    }
+
+    let collapsed = localStorage.getItem(STORAGE_KEY) === 'collapsed';
+    setCollapsed(collapsed);
+
+    toggle.addEventListener('click', () => {
+        collapsed = !collapsed;
+        localStorage.setItem(STORAGE_KEY, collapsed ? 'collapsed' : 'expanded');
+        setCollapsed(collapsed);
+    });
+})();
