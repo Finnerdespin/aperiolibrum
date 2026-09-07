@@ -10,7 +10,7 @@ function setupAutocomplete(input, resultsDiv, data, onSelect, onNoMatch) {
             return;
         }
         debounceTimer = setTimeout(() => {
-            const matches = data.filter(d => d.name.toLowerCase().includes(q));
+            const matches = data.filter(d => (d.name || '').toLowerCase().includes(q) || (d.code || '').toLowerCase().includes(q));
             resultsDiv.innerHTML = '';
             if (matches.length === 0) {
                 const extra = onNoMatch ? onNoMatch(input.value.trim()) : null;
@@ -20,14 +20,18 @@ function setupAutocomplete(input, resultsDiv, data, onSelect, onNoMatch) {
                     resultsDiv.innerHTML = '<div class="autocomplete-item empty">Geen resultaten</div>';
                 }
             } else {
-                resultsDiv.innerHTML = matches.map(m =>
-                    `<div class="autocomplete-item" data-uuid="${m.uuid}"${m.due !== undefined && m.due ? ` data-due="${m.due}"` : ''}>${m.name}${m.due ? ' (deadline: ' + m.due + ')' : ''}</div>`
-                ).join('');
+                resultsDiv.innerHTML = matches.map(m => {
+                    const nameAttr = m.name !== undefined ? ` data-name="${String(m.name).replace(/"/g, '&quot;')}"` : '';
+                    const codePart = m.code ? ' (' + m.code + ')' : '';
+                    const duePart = m.due ? ' (deadline: ' + m.due + ')' : '';
+                    return `<div class="autocomplete-item" data-uuid="${m.uuid}"${nameAttr}${m.due !== undefined && m.due ? ` data-due="${m.due}"` : ''}>${m.name}${codePart}${duePart}</div>`;
+                }).join('');
                 resultsDiv.querySelectorAll('.autocomplete-item[data-uuid]').forEach(el => {
                     el.addEventListener('click', () => {
-                        input.value = el.textContent;
+                        const nm = el.dataset.name !== undefined ? el.dataset.name : el.textContent;
+                        input.value = nm;
                         resultsDiv.classList.remove('visible');
-                        onSelect({uuid: el.dataset.uuid, name: el.textContent});
+                        onSelect({uuid: el.dataset.uuid, name: nm});
                     });
                 });
             }
