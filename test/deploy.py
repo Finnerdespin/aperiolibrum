@@ -146,8 +146,8 @@ def main():
         pr_number = pr_data["number"]
         print(f"[OK] PR #{pr_number} aangemaakt: {pr_title}")
 
-    # 5. Merge (merge commit)
-    merge_resp = requests.post(
+    # 5. Merge (merge commit) — endpoint is PUT, niet POST (POST geeft 404)
+    merge_resp = requests.put(
         f"{api}/pulls/{pr_number}/merge",
         headers={"Authorization": f"token {token}", "Accept": "application/vnd.github+json",
                  "Content-Type": "application/json"},
