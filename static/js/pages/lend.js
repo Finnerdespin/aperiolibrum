@@ -1,5 +1,5 @@
 const DATA = JSON.parse(document.getElementById('lend-data').textContent);
-const BOOKS_DATA = DATA.books.map(b => ({uuid: b.uuid, name: b.name}));
+const BOOKS_DATA = DATA.books.map(b => ({uuid: b.uuid, name: b.name, code: b.code || ''}));
 const USERS_DATA = DATA.users.map(u => ({uuid: u.uuid, name: u.name}));
 
 let selectedBook = null;
