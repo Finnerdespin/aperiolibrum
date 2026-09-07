@@ -27,7 +27,7 @@
 {% endblock %}
 
 {% block scripts %}
-    <script type="application/json" id="lend-data">{"books": [{% for b in available_books %}{"uuid": {{ b.uuid | tojson }}, "name": {{ b.name | tojson }}}{{ "," if not loop.last }}{% endfor %}], "users": [{% for u in users %}{"uuid": {{ u.uuid | tojson }}, "name": {{ u.name | tojson }}}{{ "," if not loop.last }}{% endfor %}]}</script>
+    <script type="application/json" id="lend-data">{"books": [{% for b in available_books %}{"uuid": {{ b.uuid | tojson }}, "name": {{ b.name | tojson }}, "code": {{ b.code | tojson }}}{{ "," if not loop.last }}{% endfor %}], "users": [{% for u in users %}{"uuid": {{ u.uuid | tojson }}, "name": {{ u.name | tojson }}}{{ "," if not loop.last }}{% endfor %}]}</script>
     <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pages/lend.js') }}"></script>
 {% endblock %}
