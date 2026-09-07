@@ -529,7 +529,7 @@ def _loan_form_data(library):
 
     if role in ("super_owner", "owner", "co-owner", "admin"):
         book_rows = sql_command(
-            sql.SQL("""SELECT b.uuid, b.name,
+            sql.SQL("""SELECT b.uuid, b.name, b.code,
                                (SELECT {0} FROM {2} u
                                 JOIN {3} r ON r.user_uuid = u.uuid
                                 WHERE r.book_uuid = b.uuid AND r.status = 'active'
@@ -544,7 +544,7 @@ def _loan_form_data(library):
             )
         )
         available_books = [
-            {"uuid": str(r[0]), "name": r[1] + (f" - gereserveerd voor {r[2]}" if r[2] else "")}
+            {"uuid": str(r[0]), "name": r[1] + (f" - gereserveerd voor {r[3]}" if r[3] else ""), "code": r[2] or ""}
             for r in book_rows
         ]
 
