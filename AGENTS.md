@@ -28,8 +28,9 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either.
 
 ## Deploy
-- `test/deploy.py` automates: commit op development → push → merge naar main → push main.
+- `test/deploy.py` automates: commit op development → push → PR naar main → automatische merge (merge commit). Gebruikt `GITHUB_TOKEN` uit `.env` via de GitHub REST API (geen `gh` CLI nodig).
 - Gebruik: `python test/deploy.py "commit message"` of `python test/deploy.py` (pakt wijzigingen als message).
+- Extra opties: `--pr "Titel"` (eigen PR-titel, default = commit message) en `--close 29,30` (vult "Closes #29"/"#30" in de PR-body zodat GitHub die issues automatisch sluit bij de merge).
 - Verplicht op de `development` branch; stopt als er niets te committen valt.
 
 ## Verification (no test framework)
@@ -39,6 +40,7 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 ## Frontend
 - No Node/npm. Syntax-check JS with `py-mini-racer` (already in venv): `ctx.eval("new Function(" + json.dumps(src) + ")")` compiles without executing.
 - `static/js/common.js` provides the global fetch-counter + button-spinner system (`window.setButtonLoading`, capture-phase submit hook); don't add per-form disable logic that fights it.
+- PWA: `static/manifest.json` + `sw.js` (netwerk-first, cache static) + `static/js/pwa.js` (installknop + per-platform instructies). `pwa.js` en de sw-registratie zitten in `base.html` én alle standalone templates; sw wordt alleen geregistreerd als `config['DEBUG']` niet waar is.
 - `static/docs.html` (served at `/docs/`) is living documentation — update it when behavior changes.
 
 ## Environment gotchas (Windows dev machine)
