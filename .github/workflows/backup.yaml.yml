@@ -1,0 +1,28 @@
+name: Dagelijkse Supabase Backup
+
+on:
+  schedule:
+    # Dit zorgt ervoor dat het script elke nacht om 02:00 uur draait
+    - cron: '0 2 * * *'
+  workflow_dispatch: # Hiermee kun je de back-up ook handmatig starten via GitHub
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v4
+
+      - name: Installeer PostgreSQL tools
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Maak database back-up (SQL Dump)
+        run: |
+          mkdir -p backups
+          pg_dump "${{ secrets.SUPABASE_DB_URL }}" > backups/backup-$(date +%Y-%m-%d).sql
+
+      - name: Sla back-up op in GitHub (Private Commit)
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Automated daily Supabase backup"
+          file_pattern: 'backups/*.sql'

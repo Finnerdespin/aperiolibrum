@@ -455,6 +455,102 @@ body.sidebar-collapsed .sidebar-divider {
     pointer-events: auto;
 }
 
+/* ── PWA installatieknop (rechtsonder, boven het snelmenu) ── */
+.pwa-install {
+    position: fixed;
+    right: 22px;
+    bottom: 92px;
+    z-index: 9997;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    margin: 0;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--card-bg);
+    color: var(--text-main);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+    cursor: pointer;
+    transition: background-color 0.3s ease, color 0.3s ease, box-shadow 0.15s, transform 0.15s;
+}
+
+.pwa-install svg {
+    width: 24px;
+    height: 24px;
+}
+
+.pwa-install:hover {
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+    transform: translateY(-1px);
+}
+
+.pwa-install:active {
+    transform: scale(0.95);
+}
+
+/* ── PWA instructie-modal ── */
+.pwa-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.pwa-modal-content {
+    background: var(--card-bg);
+    color: var(--text-main);
+    width: 100%;
+    max-width: 500px;
+    padding: 22px 24px 26px;
+    border-radius: 18px 18px 0 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    box-shadow: var(--shadow-lg);
+}
+
+.pwa-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.pwa-modal-header h3 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.pwa-close-btn {
+    background: none;
+    border: none;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--text-muted);
+}
+
+.pwa-steps p {
+    margin: 10px 0;
+    line-height: 1.5;
+    font-size: 15px;
+    color: var(--text-main);
+}
+
+@media (min-width: 769px) {
+    .pwa-modal {
+        align-items: center;
+    }
+
+    .pwa-modal-content {
+        border-radius: 16px;
+    }
+}
+
 /* ── Visibility helpers ── */
 .visible {
     display: block !important;
