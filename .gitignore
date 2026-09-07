@@ -3,7 +3,7 @@
 .idea
 __pycache__
 TODO
-test
+test/*
 !test/deploy.py
 notes
 /static/images/feature-grid
