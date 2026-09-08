@@ -13,8 +13,17 @@ jobs:
       - name: Code ophalen
         uses: actions/checkout@v4
 
-      - name: Installeer PostgreSQL tools
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Installeer PostgreSQL 17 client (PGDG)
+        # De standaard postgresql-client van Ubuntu 24.04 is v16; pg_dump uit
+        # versie 16 weigert een nieuwere server (Supabase = PostgreSQL 17) te
+        # dumpen ("server version mismatch"). Installeer v17 uit PGDG.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl gnupg lsb-release postgresql-common
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/keyrings/pgdg.gpg
+          echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
 
       - name: Maak database back-up (SQL Dump)
         run: |
