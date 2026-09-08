@@ -9,6 +9,10 @@ on:
 jobs:
   backup:
     runs-on: ubuntu-latest
+    # Zonder deze permissions blokkeert de repo de push van de back-up met
+    # "Write access to repository not granted" (403).
+    permissions:
+      contents: write
     steps:
       - name: Code ophalen
         uses: actions/checkout@v4
