@@ -2,7 +2,7 @@ from flask.wrappers import Response
 from datetime import datetime, timezone, timedelta
 from flask import session, request
 from psycopg import sql
-from random import *
+import secrets as _secrets
 from python.mail import send_email
 from python.sql_utils import sql_execute, sql_command, find_table
 import logging
@@ -115,10 +115,7 @@ def email_conflict(library, email, exclude_uuid=None):
 
 
 def client_ip():
-    """Geeft het publieke client-IP terug: eerste hop uit X-Forwarded-For, anders remote_addr."""
-    xff = request.headers.get("X-Forwarded-For", "")
-    if xff:
-        return xff.split(",")[0].strip()
+    """Geeft het publieke client-IP terug via request.remote_addr (vertrouwd na reverse proxy)."""
     return (request.remote_addr or "").strip()
 
 
@@ -134,7 +131,7 @@ def ip_network_prefix(value):
 def send_login_code(library, user_uuid, full_name, recipient_email):
     """Genereert een logincode, slaat die op en verstuurt hem per e-mail."""
     ip = client_ip()
-    code = str(randint(10 ** (LOGIN_CODE_LENGTH - 1), 10**LOGIN_CODE_LENGTH - 1))
+    code = str(_secrets.randbelow(10**LOGIN_CODE_LENGTH)).zfill(LOGIN_CODE_LENGTH)
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=LOGIN_CODE_EXPIRY_MINUTES)
 
     sql_execute(

@@ -358,6 +358,7 @@ def login_form_handler_2():
         return response, status
 
     user_uuid, full_name, role, is_beta_tester, can_report = user[0], user[1], user[2], bool(user[3]), bool(user[4])
+    session.clear()
     session["library"] = library
     session["user"] = str(user_uuid)
     session["user_name"] = full_name
@@ -511,6 +512,7 @@ def secret_verify_login():
 
         sql_execute("UPDATE public.verify_links SET used_at = now() WHERE token = %s", (token,))
 
+        session.clear()
         session["library"] = t_library
         session["user"] = str(user_uuid)
         session["user_name"] = full_name
@@ -633,35 +635,34 @@ def login_check_code():
     ip = client_ip()
 
     try:
-        query = sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at, role, is_beta_tester, can_report, hashed_password FROM {0} WHERE uuid = %s").format(
-            find_table("db_users", library)
-        )
-        rows = sql_command(query, (user_uuid,))
-
-        if not rows:
-            return jsonify({"status": "fail", "message": "Gebruiker niet gevonden"}), 404
-
-        stored_code, stored_ip, expires_at, role, is_beta_tester, can_report, hashed_password = rows[0]
-
-        if not stored_code or not stored_ip or not expires_at:
-            return jsonify({"status": "fail", "message": "Geen code aangevraagd"}), 400
-
         now = datetime.now(timezone.utc)
-        if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=timezone.utc)
-        if now > expires_at:
-            return jsonify({"status": "fail", "message": "Code verlopen"}), 401
+        expire_q = sql.SQL(
+            "UPDATE {0} SET login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL "
+            "WHERE uuid = %s AND login_code = %s AND login_code_expires_at > now() "
+            "RETURNING role, is_beta_tester, can_report, login_code_ip"
+        ).format(find_table("db_users", library))
+        result = sql_command(expire_q, (user_uuid, code))
+
+        if not result:
+            existing = sql_command(
+                sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at FROM {0} WHERE uuid = %s").format(
+                    find_table("db_users", library)
+                ),
+                (user_uuid,),
+            )
+            if not existing or not existing[0][0]:
+                return jsonify({"status": "fail", "message": "Geen code aangevraagd"}), 400
+            stored_code, stored_ip, expires_at = existing[0]
+            if expires_at and expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if expires_at and now > expires_at:
+                return jsonify({"status": "fail", "message": "Code verlopen"}), 401
+            return jsonify({"status": "fail", "message": "Ongeldige code"}), 401
+
+        role, is_beta_tester, can_report, stored_ip = result[0][0], result[0][1], result[0][2], result[0][3]
 
         if ip_network_prefix(stored_ip) != ip_network_prefix(ip):
             return jsonify({"status": "fail", "message": "Code is aangevraagd vanaf een ander netwerk. Vraag een nieuwe code."}), 401
-
-        if not hmac.compare_digest(str(stored_code), str(code)):
-            return jsonify({"status": "fail", "message": "Ongeldige code"}), 401
-
-        update_query = sql.SQL("UPDATE {0} SET login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL WHERE uuid = %s").format(
-            find_table("db_users", library)
-        )
-        sql_execute(update_query, (user_uuid,))
 
         name_query = sql.SQL("SELECT {0} FROM {1} WHERE uuid = %s").format(
             full_name_sql(), find_table("db_users", library)
@@ -669,6 +670,7 @@ def login_check_code():
         name_rows = sql_command(name_query, (user_uuid,))
         full_name = name_rows[0][0] if name_rows else ""
 
+        session.clear()
         session["library"] = library
         session["user"] = user_uuid
         session["user_name"] = full_name
@@ -676,6 +678,9 @@ def login_check_code():
         session["is_beta"] = bool(is_beta_tester)
         session["can_report"] = bool(can_report)
 
+        hashed_q = sql.SQL("SELECT hashed_password FROM {0} WHERE uuid = %s").format(find_table("db_users", library))
+        hp_rows = sql_command(hashed_q, (user_uuid,))
+        hashed_password = hp_rows[0][0] if hp_rows else None
         has_password = hashed_password is not None and str(hashed_password).strip() not in ("", "NULL")
         return jsonify({"status": "success", "role": role, "has_password": has_password}), 200
 
@@ -1705,6 +1710,8 @@ def import_books():
 
     if not items:
         return jsonify({"status": "fail", "message": "Geen items opgegeven"}), 400
+    if len(items) > 5000:
+        return jsonify({"status": "fail", "message": "Maximaal 5000 items per import"}), 400
 
     conflicts = []
     added = 0
@@ -1803,6 +1810,8 @@ def import_users():
 
     if not items:
         return jsonify({"status": "fail", "message": "Geen items opgegeven"}), 400
+    if len(items) > 5000:
+        return jsonify({"status": "fail", "message": "Maximaal 5000 items per import"}), 400
 
     conflicts = []
     added = 0
@@ -1922,6 +1931,8 @@ def import_genres():
 
     if not items:
         return jsonify({"status": "fail", "message": "Geen items opgegeven"}), 400
+    if len(items) > 5000:
+        return jsonify({"status": "fail", "message": "Maximaal 5000 items per import"}), 400
 
     conflicts = []
     added = 0
@@ -2023,4 +2034,5 @@ def handle_webhook():
         return jsonify({"status": "success", "issue_url": issue.html_url}), 200
 
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        logger.exception("Webhook fout")
+        return jsonify({"status": "error", "message": "Er is een fout opgetreden bij het aanmaken van het issue."}), 500

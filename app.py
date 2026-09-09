@@ -19,6 +19,11 @@ from python.daily_emails import start_daily_email_scheduler
 # Variablen
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
+app.config.update(
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+)
 csrf.init_app(app)
 limiter.init_app(app)
 app.register_blueprint(non_api_routes)
