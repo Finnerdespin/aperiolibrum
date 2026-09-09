@@ -1,4 +1,5 @@
 from python.sql_utils import *
+from python.sql_utils import _set_rls_context
 from python.loan_notifications import notify_available_reservations
 import threading
 import time
@@ -29,6 +30,7 @@ def _execute_update_reserved_books(conn, library):
     """Interne helperfunctie die de daadwerkelijke SQL-queries uitvoert op de meegegeven connectie."""
     promoted = []
     with conn.cursor() as cur:
+        _set_rls_context(cur)
         # 1. Zet boeken naar 'available' als er geen actieve reservering meer voor is
         cur.execute(sql.SQL("""UPDATE {0} b
                                SET state = 'available'
@@ -99,6 +101,7 @@ def expire_reservations(library, throttle_seconds=None):
     # Open exact één verbinding voor de gehele database-operatie van deze thread
     with get_pool().connection(timeout=10.00) as conn:
         with conn.cursor() as cur:
+            _set_rls_context(cur)
             # Verloop actieve reserveringen en verhoog de teller voor gemiste reserveringen
             cur.execute(sql.SQL("""WITH expired AS (
             UPDATE {0} r

@@ -5,7 +5,7 @@ import logging
 import psycopg
 from datetime import datetime, timedelta
 from psycopg import sql
-from python.sql_utils import sql_command, sql_execute, find_table
+from python.sql_utils import sql_command, sql_execute, find_table, set_current_library, clear_current_library
 from python.mail import send_email
 
 logger = logging.getLogger(__name__)
@@ -207,8 +207,12 @@ def run_daily_notifications():
     libraries = [row[0] for row in sql_command(sql.SQL("SELECT name_db FROM all_dbs ORDER BY name_db"))]
     for library in libraries:
         logger.info("Dagelijkse lening-mails: %s", library)
-        notify_due_loans(library)
-        notify_overdue_loans(library)
+        set_current_library(library)
+        try:
+            notify_due_loans(library)
+            notify_overdue_loans(library)
+        finally:
+            clear_current_library()
 
 
 def start_scheduler():

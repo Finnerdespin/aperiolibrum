@@ -2,6 +2,8 @@ import os
 import re
 import time
 import logging
+import contextvars
+from typing import Optional
 import psycopg
 from psycopg import sql
 from psycopg_pool import ConnectionPool
@@ -12,6 +14,28 @@ logger = logging.getLogger(__name__)
 DATABASE_URL = os.getenv("DATABASE_URL")
 if DATABASE_URL is None:
     raise ValueError("DATABASE_URL omgevingsvariabele is niet ingesteld!")
+
+# ==========================================
+# RLS: Huidige bibliotheek via contextvars
+# ==========================================
+_current_library: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "_current_library", default=None
+)
+
+def set_current_library(library):
+    """Stelt de huidige bibliotheek in voor RLS policies."""
+    _current_library.set(library)
+
+def clear_current_library():
+    """Wist de huidige bibliotheek setting."""
+    _current_library.set(None)
+
+def _set_rls_context(cur):
+    """Voert SET ROLE + SET LOCAL app.current_library uit voor RLS."""
+    lib = _current_library.get()
+    if lib:
+        cur.execute("SET ROLE app_role")
+        cur.execute(sql.SQL("SET LOCAL app.current_library = {}").format(sql.Literal(lib)))
 
 _pool = None
 _pool_lock = threading.Lock()
@@ -26,7 +50,6 @@ def get_pool():
                     min_size=2,
                     max_size=10,
                     timeout=10.0,
-                    kwargs={"autocommit": True}
                 )
     return _pool
 
@@ -57,11 +80,13 @@ def sql_command(query, params=None):
     print(f"Pool status: {get_pool().get_stats()}")
 
     with get_pool().connection(timeout=10) as conn:
-        with conn.cursor() as cur:
-            cur.execute(query, params or ())
-            if cur.description:
-                return cur.fetchall()
-            return []
+        with conn.transaction():
+            with conn.cursor() as cur:
+                _set_rls_context(cur)
+                cur.execute(query, params or ())
+                if cur.description:
+                    return cur.fetchall()
+                return []
 
 
 def sql_execute(sql_query, params=()):
@@ -72,9 +97,10 @@ def sql_execute(sql_query, params=()):
 
     def run():
         with get_pool().connection(timeout=10) as conn:
-            with conn.cursor() as cur:
-                cur.execute(sql_query, params)
-                conn.commit()
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    _set_rls_context(cur)
+                    cur.execute(sql_query, params)
 
     return _with_retry(run)
 
@@ -90,6 +116,7 @@ def sql_transaction(queries):
         with get_pool().connection(timeout=10) as conn:
             with conn.transaction():
                 with conn.cursor() as cur:
+                    _set_rls_context(cur)
                     for query, params in queries:
                         cur.execute(query, params)
                         if cur.description is not None:
@@ -111,6 +138,7 @@ def sql_transaction_bulk(steps):
         with get_pool().connection(timeout=10) as conn:
             with conn.transaction():
                 with conn.cursor() as cur:
+                    _set_rls_context(cur)
                     for query, rows in steps:
                         if isinstance(rows, list):
                             if rows:

@@ -9,6 +9,7 @@ from flask import Flask, jsonify, request, render_template
 from werkzeug.exceptions import HTTPException
 from python.discord import *
 from python.utils import *
+from python.sql_utils import set_current_library, clear_current_library
 from python.non_api_routes import non_api_routes, csrf
 from python.api_routes import limiter, api_routes
 from python.loan_notifications import start_scheduler
@@ -32,6 +33,21 @@ def inject_session_context():
         "user_name": session.get("user_name"),
         "user_uuid": session.get("user"),
     }
+
+
+@app.before_request
+def set_rls_library():
+    """Stelt de huidige bibliotheek in voor RLS policies."""
+    lib = session.get("library")
+    if lib:
+        set_current_library(lib)
+
+
+@app.after_request
+def clear_rls_library(response):
+    """Wist de RLS library setting na elke request."""
+    clear_current_library()
+    return response
 
 
 
