@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacybeleid — AperioLibrum</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 800px; margin: 0 auto; padding: 2rem; line-height: 1.7; color: #1a1a1a; }
+  h1 { font-size: 1.8rem; border-bottom: 2px solid #2563eb; padding-bottom: .5rem; }
+  h2 { font-size: 1.3rem; margin-top: 2rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+  th { background: #f3f4f6; }
+  .meta { color: #6b7280; font-size: .9rem; margin-bottom: 2rem; }
+</style>
+</head>
+<body>
+
+<h1>Privacybeleid</h1>
+<p class="meta">Laatst bijgewerkt: september 2026 &middot; Versie 1.0</p>
+
+<h2>1. Wie zijn wij?</h2>
+<p>
+  <strong>AperioLibrum</strong> is een digitaal bibliotheekbeheersysteem dat wordt aangeboden door AperioLibrum
+  (hierna "wij", "ons", of "de Verwerker"). Contact: <a href="mailto:contact@aperiolibrum.com">contact@aperiolibrum.com</a>.
+</p>
+
+<h2>2. Welke gegevens verzamelen wij?</h2>
+<p>Wij verwerken de volgende persoonsgegevens van leden:</p>
+<table>
+  <tr><th>Categorie</th><th>Gegevens</th><th>Rechtsgrond</th></tr>
+  <tr><td>Identiteit</td><td>Voornaam, achternaam, optioneel tussenvoegsel</td><td>Uitvoering overeenkomst</td></tr>
+  <tr><td>Contact</td><td>E-mailadres (optioneel)</td><td>Uitvoering overeenkomst</td></tr>
+  <tr><td>Authenticatie</td><td>Wachtwoord (bcrypt gehasht), inlogcodes</td><td>Uitvoering overeenkomst</td></tr>
+  <tr><td>Bibliotheekactiviteit</td><td>Uitleningen, reservaties, retournementen</td><td>Uitvoering overeenkomst</td></tr>
+  <tr><td>Technisch</td><td>IP-adres (alleen bij login), sessiegegevens</td><td>Gerechtvaardigd belang (beveiliging)</td></tr>
+</table>
+
+<h2>3. Doeleinden van de verwerking</h2>
+<ul>
+  <li>Het beheren van lidmaatschappen en bibliotheekuitleningen</li>
+  <li>Het versturen van notificaties (herinneringen, reservatieberichten)</li>
+  <li>Beveiliging van het platform (misbruikdetectie, IP-logging bij login)</li>
+  <li>Het voldoen aan wettelijke verplichtingen</li>
+</ul>
+
+<h2>4. Bewaartermijnen</h2>
+<table>
+  <tr><th>Gegevens</th><th>Bewaartermijn</th></tr>
+  <tr><td>Lidmaatschapsgegevens</td><td>Tot verwijdering door gebruiker of beheerder</td></tr>
+  <tr><td>Afgesloten uitleningen</td><td>Maximaal 2 jaar na retournement</td></tr>
+  <tr><td>Verlopen/geannuleerde reservaties</td><td>Maximaal 1 jaar na statuswijziging</td></tr>
+  <tr><td>IP-adressen (login)</td><td>Slechts tijdelijk, gewist na succesvolle authenticatie</td></tr>
+</table>
+
+<h2>5. Delen met derden</h2>
+<p>Wij delen géén persoonsgegevens met derden, behalve:</p>
+<ul>
+  <li><strong>Supabase</strong> (hosting database) — verwerker conform DPA</li>
+  <li><strong>Render</strong> (hosting applicatie) — verwerker conform DPA</li>
+  <li><strong>Resend</strong> (e-mailverzending) — verwerker conform DPA</li>
+</ul>
+<p>Zie de <a href="/static/documents/sub-processors.html">subverwerkerslijst</a> voor details.</p>
+
+<h2>6. Uw rechten (GDPR)</h2>
+<p>U heeft het recht om:</p>
+<ul>
+  <li><strong>Inzage</strong> te vragen in uw persoonsgegevens (<code>GET /api/me/export</code>)</li>
+  <li><strong>Verwijdering</strong> te vragen van uw gegevens (<code>POST /api/me/delete</code>)</li>
+  <li><strong>Rectificatie</strong> te vragen via uw beheerder</li>
+  <li><strong>Bezwaar</strong> te maken tegen verwerking</li>
+  <li><strong>Overdraagbaarheid</strong> van uw gegevens</li>
+</ul>
+
+<h2>7. Beveiliging</h2>
+<ul>
+  <li>Wachtwoorden worden opgeslagen met bcrypt (geen plain text)</li>
+  <li>Database-connecties worden versleuteld (SSL/TLS)</li>
+  <li>Multi-tenant architectuur: bibliotheekgegevens zijn volledig gescheiden</li>
+  <li>RLS (Row Level Security) op database-niveau</li>
+  <li>CSRF-bescherming op alle formulieren</li>
+  <li>Rate limiting op alle API-endpoints</li>
+</ul>
+
+<h2>8. Datalekprocedure</h2>
+<p>Bij een datalek handelen wij conform onze <a href="/static/documents/data-breach-procedure.html">datalekprocedure</a>.</p>
+
+<h2>9. Contact</h2>
+<p>Vragen over privacy? Mail naar <a href="mailto:contact@aperiolibrum.com">contact@aperiolibrum.com</a>.</p>
+
+</body>
+</html>

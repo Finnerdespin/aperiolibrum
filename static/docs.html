@@ -467,6 +467,32 @@ ConnectionPool(
         <tr><td><span class="tag tag-post">POST</span><code>/api/import/{books|users|genres}</code></td><td>Bulkimport (co-owner+)</td></tr>
     </table>
     </div></details>
+
+    <details><div>
+    <h3>GDPR &amp; Privacy</h3>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/me/export</code></td><td>Eigen gegevens exporteren (GDPR art. 15)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/me/delete</code></td><td>Eigen gegevens laten verwijderen (GDPR art. 17)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/members/&lt;uuid&gt;/anonymize</code></td><td>Lid anonimiseren (owner)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/admin/retention</code></td><td>Verlopen data opschonen (owner)</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
+    <h3>Documentatie</h3>
+    <table>
+        <tr><th>Document</th><th>Link</th></tr>
+        <tr><td>Privacybeleid</td><td><a href="/static/documents/privacybeleid.html">/static/documents/privacybeleid.html</a></td></tr>
+        <tr><td>Verwerkersovereenkomst (DPA)</td><td><a href="/static/documents/verwerkersovereenkomst.html">/static/documents/verwerkersovereenkomst.html</a></td></tr>
+        <tr><td>Subverwerkerslijst</td><td><a href="/static/documents/sub-processors.html">/static/documents/sub-processors.html</a></td></tr>
+        <tr><td>Datalekprocedure</td><td><a href="/static/documents/data-leak-procedure.html">/static/documents/data-leak-procedure.html</a></td></tr>
+        <tr><td>Verwerkingsregister</td><td><a href="/static/documents/processing-register.html">/static/documents/processing-register.html</a></td></tr>
+        <tr><td>Security Checklist</td><td><a href="/static/documents/security-checklist.html">/static/documents/security-checklist.html</a></td></tr>
+        <tr><td>Algemene Voorwaarden</td><td><a href="/static/documents/algemene-voorwaarden.html">/static/documents/algemene-voorwaarden.html</a></td></tr>
+        <tr><td>Supportvoorwaarden</td><td><a href="/static/documents/supportvoorwaarden.html">/static/documents/supportvoorwaarden.html</a></td></tr>
+    </table>
+    </div></details>
 </section>
 
 <!-- ══════════════ 12. ENV ══════════════ -->
