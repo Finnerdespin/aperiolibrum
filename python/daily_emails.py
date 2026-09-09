@@ -93,7 +93,7 @@ def _send_daily_email():
                 break
 
             recipient = random.choice(DAILY_EMAIL_RECIPIENTS)
-            mail_nr = random.randint(0, len(DAILY_EMAIL_TEMPLATE_IDS))
+            mail_nr = random.randint(0, len(DAILY_EMAIL_TEMPLATE_IDS) - 1)
             try:
                 send_email(
                     DAILY_EMAIL_TEMPLATE_IDS[mail_nr],
