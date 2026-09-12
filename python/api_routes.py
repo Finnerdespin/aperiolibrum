@@ -358,6 +358,7 @@ def login_form_handler_2():
         return response, status
 
     user_uuid, full_name, role, is_beta_tester, can_report = user[0], user[1], user[2], bool(user[3]), bool(user[4])
+    session.clear()
     session["library"] = library
     session["user"] = str(user_uuid)
     session["user_name"] = full_name
@@ -511,6 +512,7 @@ def secret_verify_login():
 
         sql_execute("UPDATE public.verify_links SET used_at = now() WHERE token = %s", (token,))
 
+        session.clear()
         session["library"] = t_library
         session["user"] = str(user_uuid)
         session["user_name"] = full_name
@@ -633,35 +635,34 @@ def login_check_code():
     ip = client_ip()
 
     try:
-        query = sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at, role, is_beta_tester, can_report, hashed_password FROM {0} WHERE uuid = %s").format(
-            find_table("db_users", library)
-        )
-        rows = sql_command(query, (user_uuid,))
-
-        if not rows:
-            return jsonify({"status": "fail", "message": "Gebruiker niet gevonden"}), 404
-
-        stored_code, stored_ip, expires_at, role, is_beta_tester, can_report, hashed_password = rows[0]
-
-        if not stored_code or not stored_ip or not expires_at:
-            return jsonify({"status": "fail", "message": "Geen code aangevraagd"}), 400
-
         now = datetime.now(timezone.utc)
-        if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=timezone.utc)
-        if now > expires_at:
-            return jsonify({"status": "fail", "message": "Code verlopen"}), 401
+        expire_q = sql.SQL(
+            "UPDATE {0} SET login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL "
+            "WHERE uuid = %s AND login_code = %s AND login_code_expires_at > now() "
+            "RETURNING role, is_beta_tester, can_report, login_code_ip"
+        ).format(find_table("db_users", library))
+        result = sql_command(expire_q, (user_uuid, code))
+
+        if not result:
+            existing = sql_command(
+                sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at FROM {0} WHERE uuid = %s").format(
+                    find_table("db_users", library)
+                ),
+                (user_uuid,),
+            )
+            if not existing or not existing[0][0]:
+                return jsonify({"status": "fail", "message": "Geen code aangevraagd"}), 400
+            stored_code, stored_ip, expires_at = existing[0]
+            if expires_at and expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if expires_at and now > expires_at:
+                return jsonify({"status": "fail", "message": "Code verlopen"}), 401
+            return jsonify({"status": "fail", "message": "Ongeldige code"}), 401
+
+        role, is_beta_tester, can_report, stored_ip = result[0][0], result[0][1], result[0][2], result[0][3]
 
         if ip_network_prefix(stored_ip) != ip_network_prefix(ip):
             return jsonify({"status": "fail", "message": "Code is aangevraagd vanaf een ander netwerk. Vraag een nieuwe code."}), 401
-
-        if not hmac.compare_digest(str(stored_code), str(code)):
-            return jsonify({"status": "fail", "message": "Ongeldige code"}), 401
-
-        update_query = sql.SQL("UPDATE {0} SET login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL WHERE uuid = %s").format(
-            find_table("db_users", library)
-        )
-        sql_execute(update_query, (user_uuid,))
 
         name_query = sql.SQL("SELECT {0} FROM {1} WHERE uuid = %s").format(
             full_name_sql(), find_table("db_users", library)
@@ -669,6 +670,7 @@ def login_check_code():
         name_rows = sql_command(name_query, (user_uuid,))
         full_name = name_rows[0][0] if name_rows else ""
 
+        session.clear()
         session["library"] = library
         session["user"] = user_uuid
         session["user_name"] = full_name
@@ -676,6 +678,9 @@ def login_check_code():
         session["is_beta"] = bool(is_beta_tester)
         session["can_report"] = bool(can_report)
 
+        hashed_q = sql.SQL("SELECT hashed_password FROM {0} WHERE uuid = %s").format(find_table("db_users", library))
+        hp_rows = sql_command(hashed_q, (user_uuid,))
+        hashed_password = hp_rows[0][0] if hp_rows else None
         has_password = hashed_password is not None and str(hashed_password).strip() not in ("", "NULL")
         return jsonify({"status": "success", "role": role, "has_password": has_password}), 200
 
@@ -835,6 +840,10 @@ def change_member_password(user_uuid):
         logger.exception("Database error bij update hashed_password")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
+    from python.audit import log_event
+    log_event("password_changed", library=library, user_uuid=user_uuid,
+              user_name=session.get("user_name"))
+
     return jsonify({"status": "success", "message": "Wachtwoord gewijzigd"}), 200
 
 
@@ -926,6 +935,11 @@ def update_member_role(user_uuid):
         logger.exception("Database error bij update_member_role")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
+    from python.audit import log_event
+    log_event("role_changed", library=library, user_uuid=session.get("user"),
+              user_name=session.get("user_name"), target_uuid=user_uuid,
+              detail=f"new_role={new_role}")
+
     return jsonify({"status": "success", "message": "Rol bijgewerkt"}), 200
 
 
@@ -988,7 +1002,232 @@ def delete_member(user_uuid):
         logger.exception("Database error bij delete_member")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
+    from python.audit import log_event
+    log_event("member_deleted", library=library, user_uuid=session.get("user"),
+              user_name=session.get("user_name"), target_uuid=user_uuid)
+
     return jsonify({"status": "success", "message": "Lid verwijderd"}), 200
+
+
+# ---------------------------------------------------------------------------
+# GDPR – Gegevensexport (zelfbediening)
+# ---------------------------------------------------------------------------
+
+@api_routes.route("/api/me/export", methods=["GET"])
+def gdpr_export_my_data():
+    """Exporteer alle persoonsgegevens van de ingelogde gebruiker (GDPR-artikel 15)."""
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        user_rows = sql_command(
+            sql.SQL("SELECT first_name, middle_name, last_name, role, email, code, created_at FROM {0} WHERE uuid = %s").format(
+                find_table("db_users", library)
+            ),
+            (user_uuid,),
+        )
+        if not user_rows:
+            return jsonify({"status": "fail", "message": "Gebruiker niet gevonden"}), 404
+
+        u = user_rows[0]
+        user_data = {
+            "uuid": user_uuid,
+            "first_name": u[0], "middle_name": u[1], "last_name": u[2],
+            "role": u[3], "email": u[4], "code": u[5],
+            "created_at": str(u[6]) if u[6] else None,
+        }
+
+        loan_rows = sql_command(
+            sql.SQL("SELECT book_uuid, due_date, returned_at, created_at FROM {0} WHERE user_uuid = %s ORDER BY created_at").format(
+                find_table("loans", library)
+            ),
+            (user_uuid,),
+        )
+        loans = [{"book_uuid": str(r[0]), "due_date": str(r[1]) if r[1] else None,
+                   "returned_at": str(r[2]) if r[2] else None, "created_at": str(r[3]) if r[3] else None}
+                  for r in loan_rows]
+
+        res_rows = sql_command(
+            sql.SQL("SELECT book_uuid, status, reserved_at, expires_at FROM {0} WHERE user_uuid = %s ORDER BY reserved_at").format(
+                find_table("reservations", library)
+            ),
+            (user_uuid,),
+        )
+        reservations = [{"book_uuid": str(r[0]), "status": r[1],
+                          "reserved_at": str(r[2]) if r[2] else None,
+                          "expires_at": str(r[3]) if r[3] else None}
+                         for r in res_rows]
+
+        from python.audit import log_event
+        log_event("gdpr_export", library=library, user_uuid=user_uuid,
+                  user_name=session.get("user_name"))
+
+        return jsonify({"status": "success", "user": user_data, "loans": loans, "reservations": reservations}), 200
+    except Exception:
+        logger.exception("GDPR export fout")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+
+# ---------------------------------------------------------------------------
+# GDPR – Gegevensverwijdering (zelfbediening, artikel 17)
+# ---------------------------------------------------------------------------
+
+@api_routes.route("/api/me/delete", methods=["POST"])
+def gdpr_delete_my_data():
+    """Verwijder alle persoonsgegevens van de ingelogde gebruiker (GDPR 'right to be forgotten').
+
+    Actieve leningen moeten eerst teruggebracht worden. Daarna worden alle
+    sporen geanonimiseerd: naam → 'Verwijderd', email → NULL, wachtwoord → NULL,
+    inlogcodes → NULL.
+    """
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        active = sql_command(
+            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND returned_at IS NULL").format(
+                find_table("loans", library)
+            ),
+            (user_uuid,),
+        )
+        if active and active[0][0] > 0:
+            return jsonify({"status": "fail", "message": "Je hebt nog openstaande uitleningen. Breng deze eerst terug."}), 400
+
+        queries = [
+            (sql.SQL("DELETE FROM {0} WHERE user_uuid = %s").format(find_table("loans", library)), (user_uuid,)),
+            (sql.SQL("DELETE FROM {0} WHERE user_uuid = %s").format(find_table("reservations", library)), (user_uuid,)),
+            (sql.SQL("""UPDATE {0} SET
+                first_name = 'Verwijderd', middle_name = NULL, last_name = 'Gebruiker',
+                email = NULL, code = NULL, hashed_password = NULL, use_password = FALSE,
+                login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL,
+                failed_login_attempts = NULL, locked_until = NULL,
+                role = 'user', can_report = FALSE, is_beta_tester = FALSE
+                WHERE uuid = %s""").format(find_table("db_users", library)), (user_uuid,)),
+        ]
+        sql_transaction(queries)
+        update_reserved_books(library)
+    except Exception:
+        logger.exception("GDPR delete fout")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    from python.audit import log_event
+    log_event("gdpr_delete", library=library, user_uuid=user_uuid,
+              user_name=session.get("user_name"))
+
+    session.clear()
+    return jsonify({"status": "success", "message": "Je gegevens zijn verwijderd."}), 200
+
+
+# ---------------------------------------------------------------------------
+# GDPR – Anonymisatie (eigenaar beheert)
+# ---------------------------------------------------------------------------
+
+@api_routes.route("/api/members/<user_uuid>/anonymize", methods=["POST"])
+def anonymize_member(user_uuid):
+    """Anonimiseer een lid: velden worden gewist maar het record blijft bestaan (voor leninghistorie)."""
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("owner", "super_owner"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    if str(session.get("user")) == user_uuid:
+        return jsonify({"status": "fail", "message": "Je kunt jezelf niet anonimiseren"}), 400
+
+    try:
+        target_rows = sql_command(
+            sql.SQL("SELECT role FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
+            (user_uuid,),
+        )
+        if not target_rows:
+            return jsonify({"status": "fail", "message": "Lid niet gevonden"}), 404
+        if target_rows[0][0] == "super_owner" and role != "super_owner":
+            return jsonify({"status": "fail", "message": "Alleen de super-eigenaar kan dit lid anonimiseren"}), 403
+
+        queries = [
+            (sql.SQL("""UPDATE {0} SET
+                first_name = 'Anoniem', middle_name = NULL, last_name = 'Gebruiker',
+                email = NULL, code = NULL, hashed_password = NULL, use_password = FALSE,
+                login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL,
+                failed_login_attempts = NULL, locked_until = NULL,
+                role = 'user', can_report = FALSE, is_beta_tester = FALSE, missed_reservations = 0
+                WHERE uuid = %s""").format(find_table("db_users", library)), (user_uuid,)),
+        ]
+        sql_transaction(queries)
+    except Exception:
+        logger.exception("Anonymize fout")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    from python.audit import log_event
+    log_event("member_anonymized", library=library, user_uuid=session.get("user"),
+              user_name=session.get("user_name"), target_uuid=user_uuid)
+
+    return jsonify({"status": "success", "message": "Lid geanonimiseerd"}), 200
+
+
+# ---------------------------------------------------------------------------
+# Retentie – Opruimen verlopen lening-/reservatiehistorie
+# ---------------------------------------------------------------------------
+
+RETENTION_LOANS_DAYS = 730      # 2 jaar
+RETENTION_RESERVATIONS_DAYS = 365  # 1 jaar
+
+@api_routes.route("/api/admin/retention", methods=["POST"])
+def run_retention_cleanup():
+    """Verwijder verlopen leningen en reservaties ouder dan de bewaartermijn.
+    Alleen voor owners/super_owners."""
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("owner", "super_owner"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        old_loans = sql_command(
+            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE returned_at IS NOT NULL AND returned_at < now() - make_interval(days => %s)").format(
+                find_table("loans", library)
+            ),
+            (RETENTION_LOANS_DAYS,),
+        )
+        loan_count = old_loans[0][0] if old_loans and old_loans[0][0] else 0
+        if loan_count > 0:
+            sql_execute(
+                sql.SQL("DELETE FROM {0} WHERE returned_at IS NOT NULL AND returned_at < now() - make_interval(days => %s)").format(
+                    find_table("loans", library)
+                ),
+                (RETENTION_LOANS_DAYS,),
+            )
+
+        old_res = sql_command(
+            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE status IN ('expired','cancelled','fulfilled') AND reserved_at < now() - make_interval(days => %s)").format(
+                find_table("reservations", library)
+            ),
+            (RETENTION_RESERVATIONS_DAYS,),
+        )
+        res_count = old_res[0][0] if old_res and old_res[0][0] else 0
+        if res_count > 0:
+            sql_execute(
+                sql.SQL("DELETE FROM {0} WHERE status IN ('expired','cancelled','fulfilled') AND reserved_at < now() - make_interval(days => %s)").format(
+                    find_table("reservations", library)
+                ),
+                (RETENTION_RESERVATIONS_DAYS,),
+            )
+    except Exception:
+        logger.exception("Retentie-opruiming fout")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    from python.audit import log_event
+    log_event("retention_cleanup", library=library, user_uuid=session.get("user"),
+              user_name=session.get("user_name"),
+              detail=f"loans={loan_count}, reservations={res_count}")
+
+    return jsonify({
+        "status": "success",
+        "message": f"{loan_count} leningen en {res_count} reservaties opgeruimd.",
+        "loans_deleted": loan_count,
+        "reservations_deleted": res_count,
+    }), 200
 
 
 @api_routes.route("/api/books/<book_uuid>/reserve", methods=["POST"])
@@ -1705,6 +1944,8 @@ def import_books():
 
     if not items:
         return jsonify({"status": "fail", "message": "Geen items opgegeven"}), 400
+    if len(items) > 5000:
+        return jsonify({"status": "fail", "message": "Maximaal 5000 items per import"}), 400
 
     conflicts = []
     added = 0
@@ -1803,6 +2044,8 @@ def import_users():
 
     if not items:
         return jsonify({"status": "fail", "message": "Geen items opgegeven"}), 400
+    if len(items) > 5000:
+        return jsonify({"status": "fail", "message": "Maximaal 5000 items per import"}), 400
 
     conflicts = []
     added = 0
@@ -1922,6 +2165,8 @@ def import_genres():
 
     if not items:
         return jsonify({"status": "fail", "message": "Geen items opgegeven"}), 400
+    if len(items) > 5000:
+        return jsonify({"status": "fail", "message": "Maximaal 5000 items per import"}), 400
 
     conflicts = []
     added = 0
@@ -2023,4 +2268,5 @@ def handle_webhook():
         return jsonify({"status": "success", "issue_url": issue.html_url}), 200
 
     except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+        logger.exception("Webhook fout")
+        return jsonify({"status": "error", "message": "Er is een fout opgetreden bij het aanmaken van het issue."}), 500

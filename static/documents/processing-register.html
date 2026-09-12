@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verwerkingsregister — AperioLibrum</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 800px; margin: 0 auto; padding: 2rem; line-height: 1.7; color: #1a1a1a; }
+  h1 { font-size: 1.8rem; border-bottom: 2px solid #2563eb; padding-bottom: .5rem; }
+  h2 { font-size: 1.3rem; margin-top: 2rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+  th { background: #f3f4f6; }
+  .meta { color: #6b7280; font-size: .9rem; margin-bottom: 2rem; }
+</style>
+</head>
+<body>
+
+<h1>Verwerkingsregister</h1>
+<p class="meta">Laatst bijgewerkt: september 2026 &middot; Versie 1.0</p>
+
+<h2>1. Verwerking: Lidmaatschapsbeheer</h2>
+<table>
+  <tr><th>Criterium</th><th>Beschrijving</th></tr>
+  <tr><td>Naam</td><td>Lidmaatschapsbeheer en bibliotheekfunctionaliteit</td></tr>
+  <tr><td>Verantwoordelijke</td><td>De school/bibliotheek (klant)</td></tr>
+  <tr><td>Verwerker</td><td>AperioLibrum</td></tr>
+  <tr><td>Categorie personen</td><td>Leden (leerlingen, docenten)</td></tr>
+  <tr><td>Categorie gegevens</td><td>Naam, e-mail, authenticatiegegevens, bibliotheekactiviteit</td></tr>
+  <tr><td>Doeleinden</td><td>Lidmaatschapsbeheer, uitleningen, reservaties, notificaties</td></tr>
+  <tr><td>Rechtsgrond</td><td>Uitvoering overeenkomst (art. 6.1.b AVG)</td></tr>
+  <tr><td>Bewaartermijn</td><td>Lidmaatschap: tot verwijdering. Uitleningen: 2 jaar. Reservaties: 1 jaar.</td></tr>
+  <tr><td>Doorgifte buiten EU</td><td>Nee (alle subverwerkers in EU of GDPR-compliant)</td></tr>
+  <tr><td>Technische/Organisatorische maatregelen</td><td>BCrypt hashing, SSL/TLS, RLS, CSRF-bescherming, rate limiting</td></tr>
+</table>
+
+<h2>2. Verwerking: E-mailnotificaties</h2>
+<table>
+  <tr><th>Criterium</th><th>Beschrijving</th></tr>
+  <tr><td>Naam</td><td>E-mailnotificaties (herinneringen, welkomstberichten)</td></tr>
+  <tr><td>Categorie gegevens</td><td>E-mailadres, naam, uitlening-/reservatiegegevens</td></tr>
+  <tr><td>Doeleinden</td><td>Sturen van herinneringen en notificaties aan leden</td></tr>
+  <tr><td>Rechtsgrond</td><td>Uitvoering overeenkomst (art. 6.1.b AVG)</td></tr>
+  <tr><td>Bewaartermijn</td><td>Alleen tijdens actief lidmaatschap</td></tr>
+  <tr><td>Subverwerker</td><td>Resend (e-mailverzending)</td></tr>
+</table>
+
+<h2>3. Verwerking: Beveiligingslogging</h2>
+<table>
+  <tr><th>Criterium</th><th>Beschrijving</th></tr>
+  <tr><td>Naam</td><td>Beveiligingslogging en audit-trail</td></tr>
+  <tr><td>Categorie gegevens</td><td>IP-adressen (tijdelijk), tijdstippen van acties</td></tr>
+  <tr><td>Doeleinden</td><td>Beveiliging, misbruikdetectie, audit</td></tr>
+  <tr><td>Rechtsgrond</td><td>Gerechtvaardigd belang (art. 6.1.f AVG)</td></tr>
+  <tr><td>Bewaartermijn</td><td>Logs: maximaal 90 dagen</td></tr>
+</table>
+
+</body>
+</html>
