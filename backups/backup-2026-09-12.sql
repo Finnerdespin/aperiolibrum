@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict nQf52VcShdWTwFuWfUlx9tn97XBhsVFs0XR3H6xxnu2ngIyIpVPkORgBpheQUTy
+\restrict 3XADrfpspnWdNkm5QQcTR0chUOw4rP2KJie0Gi6xPLLeXiMX2blf3lzG9aHGJzV
 
 -- Dumped from database version 17.6
 -- Dumped by pg_dump version 17.11 (Ubuntu 17.11-1.pgdg24.04+2)
@@ -2859,5 +2859,5 @@ ALTER EVENT TRIGGER pgrst_drop_watch OWNER TO supabase_admin;
 -- PostgreSQL database dump complete
 --
 
-\unrestrict nQf52VcShdWTwFuWfUlx9tn97XBhsVFs0XR3H6xxnu2ngIyIpVPkORgBpheQUTy
+\unrestrict 3XADrfpspnWdNkm5QQcTR0chUOw4rP2KJie0Gi6xPLLeXiMX2blf3lzG9aHGJzV
 
