@@ -33,11 +33,21 @@ jobs:
         # De runner-image heeft postgresql-client-16 voorgeïnstalleerd waarvan de
         # update-alternatives-link op /usr/bin/pg_dump blijft staan. Roep daarom
         # expliciet de net geïnstalleerde v17-binary aan.
+        # Supabase-systeemschema's (auth/storage/realtime/vault) zijn beheerd
+        # door Supabase zelf; de backup-rol heeft daar geen leesrechten en
+        # pg_dump faalt met "permission denied for schema ...". De app gebruikt
+        # ze niet, dus sluit ze uit (alle app-data zit in public + de
+        # bibliotheek-schema's).
         run: |
           mkdir -p backups
           PG_DUMP=/usr/lib/postgresql/17/bin/pg_dump
           if [ ! -x "$PG_DUMP" ]; then PG_DUMP=pg_dump; fi
-          "$PG_DUMP" "${{ secrets.SUPABASE_DB_URL }}" > "backups/backup-$(date +%Y-%m-%d).sql"
+          "$PG_DUMP" "${{ secrets.SUPABASE_DB_URL }}" \
+            --exclude-schema=auth \
+            --exclude-schema=storage \
+            --exclude-schema=realtime \
+            --exclude-schema=vault \
+            > "backups/backup-$(date +%Y-%m-%d).sql"
 
       - name: Sla back-up op in GitHub (Private Commit)
         uses: stefanzweifel/git-auto-commit-action@v5
