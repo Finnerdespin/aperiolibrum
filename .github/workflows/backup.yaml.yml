@@ -2,25 +2,21 @@ name: Dagelijkse Supabase Backup
 
 on:
   schedule:
-    # Dit zorgt ervoor dat het script elke nacht om 02:00 uur draait
+    # Dagelijks om 02:00 UTC.
     - cron: '0 2 * * *'
-  workflow_dispatch: # Hiermee kun je de back-up ook handmatig starten via GitHub
+  workflow_dispatch:
 
 jobs:
   backup:
     runs-on: ubuntu-latest
-    # Zonder deze permissions blokkeert de repo de push van de back-up met
-    # "Write access to repository not granted" (403).
     permissions:
       contents: write
+
     steps:
       - name: Code ophalen
         uses: actions/checkout@v4
 
       - name: Installeer PostgreSQL 17 client (PGDG)
-        # De standaard postgresql-client van Ubuntu is ouder dan de Supabase-
-        # server (PostgreSQL 17); pg_dump weigert dan met "server version
-        # mismatch". Installeer v17 uit het officiële PGDG-archief.
         run: |
           sudo apt-get update
           sudo apt-get install -y curl gnupg lsb-release postgresql-common
@@ -30,14 +26,6 @@ jobs:
           sudo apt-get install -y postgresql-client-17
 
       - name: Maak database back-up (SQL Dump)
-        # De runner-image heeft postgresql-client-16 voorgeïnstalleerd waarvan de
-        # update-alternatives-link op /usr/bin/pg_dump blijft staan. Roep daarom
-        # expliciet de net geïnstalleerde v17-binary aan.
-        # Supabase-systeemschema's (auth/storage/realtime/vault) zijn beheerd
-        # door Supabase zelf; de backup-rol heeft daar geen leesrechten en
-        # pg_dump faalt met "permission denied for schema ...". De app gebruikt
-        # ze niet, dus sluit ze uit (alle app-data zit in public + de
-        # bibliotheek-schema's).
         run: |
           mkdir -p backups
           PG_DUMP=/usr/lib/postgresql/17/bin/pg_dump
@@ -49,8 +37,9 @@ jobs:
             --exclude-schema=vault \
             > "backups/backup-$(date +%Y-%m-%d).sql"
 
-      - name: Sla back-up op in GitHub (Private Commit)
+      - name: Sla back-up op in aparte branch
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "Automated daily Supabase backup"
           file_pattern: 'backups/*.sql'
+          branch: back-up
