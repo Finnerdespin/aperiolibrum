@@ -48,6 +48,7 @@ def notify_due_loans(library):
                        JOIN {2} b ON b.uuid = l.book_uuid
                        WHERE l.returned_at IS NULL
                          AND u.email IS NOT NULL
+                         AND COALESCE(u.email_notifications, TRUE)
                          AND (l.due_date::date - CURRENT_DATE) IN ({3})""").format(
                 find_table("loans", library),
                 find_table("db_users", library),
@@ -91,7 +92,8 @@ def notify_overdue_loans(library):
                        WHERE l.returned_at IS NULL
                          AND l.due_date < CURRENT_DATE
                          AND l.overdue_notified_at IS NULL
-                         AND u.email IS NOT NULL""").format(
+                         AND u.email IS NOT NULL
+                         AND COALESCE(u.email_notifications, TRUE)""").format(
                 find_table("loans", library),
                 find_table("db_users", library),
                 find_table("books", library),
@@ -134,7 +136,8 @@ def _fetch_reservation_recipient(library, book_uuid, user_uuid):
         sql.SQL("""SELECT u.first_name, u.email, b.name, b.code
                    FROM {0} u
                    JOIN {1} b ON b.uuid = %s
-                   WHERE u.uuid = %s AND u.email IS NOT NULL""").format(
+                   WHERE u.uuid = %s AND u.email IS NOT NULL
+                     AND COALESCE(u.email_notifications, TRUE)""").format(
             find_table("db_users", library), find_table("books", library)
         ),
         (book_uuid, user_uuid),
@@ -153,6 +156,7 @@ def notify_available_reservations(promoted, library):
                        JOIN {0} u ON u.uuid = t.user_uuid
                        JOIN {1} b ON b.uuid = t.book_uuid
                        WHERE u.email IS NOT NULL
+                         AND COALESCE(u.email_notifications, TRUE)
                        ORDER BY t.ord""").format(
                 find_table("db_users", library),
                 find_table("books", library),

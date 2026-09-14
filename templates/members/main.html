@@ -4,18 +4,27 @@
 {% block title %}Lid{% endblock %}
 
 {% block content %}
-    <h2>{{ member.name }}</h2>
-    {% if member_badges %}
-        <div class="badge-row">
-            {% for badge in member_badges %}
-                <span class="achievement-badge" title="{{ badge.name }}">
-                    {{ icons.icon(badge.icon, 20, 20) }}
-                    <span>{{ badge.name }}</span>
-                </span>
-            {% endfor %}
+    <div class="profile-header">
+        {% if member.avatar %}
+            <span class="profile-avatar"><img src="{{ member.avatar }}" alt="Profielfoto van {{ member.name }}"></span>
+        {% else %}
+            <span class="profile-avatar profile-avatar-placeholder">{{ icons.icon('user', 48, 48) }}</span>
+        {% endif %}
+        <div class="profile-summary">
+            <h2>{{ member.name }}</h2>
+            <p class="status-message">Code: {{ member.code or '-' }} &middot; Rol: {{ member.role }} &middot; <span id="memberLevelVal">Level {{ member_progress.level }}{% if member_progress.maxed %} (max){% endif %} ({{ member_progress.xp }} XP)</span></p>
+            {% if member_badges %}
+            <div class="badge-row">
+                {% for badge in member_badges %}
+                    <span class="achievement-badge" title="{{ badge.name }}">
+                        {{ icons.icon(badge.icon, 20, 20) }}
+                        <span>{{ badge.name }}</span>
+                    </span>
+                {% endfor %}
+            </div>
+            {% endif %}
         </div>
-    {% endif %}
-    <p class="status-message">Code: {{ member.code or '-' }} &middot; Rol: {{ member.role }} &middot; <span id="memberLevelVal">Level {{ member_progress.level }}{% if member_progress.maxed %} (max){% endif %} ({{ member_progress.xp }} XP)</span></p>
+    </div>
 
     {% if role in ('super_owner', 'owner') and manage_achievements %}
         <h3>Prestaties beheren</h3>

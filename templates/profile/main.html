@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% import "_icons.html" as icons %}
+
+{% block title %}Mijn profiel{% endblock %}
+
+{% block content %}
+    <div class="profile-header">
+        {% if member.avatar %}
+            <span class="profile-avatar"><img src="{{ member.avatar }}" alt="Profielfoto"></span>
+        {% else %}
+            <span class="profile-avatar profile-avatar-placeholder">{{ icons.icon('user', 48, 48) }}</span>
+        {% endif %}
+        <div class="profile-summary">
+            <h2>{{ member.name }}</h2>
+            <p class="status-message">
+                Code: {{ member.code or '-' }} &middot; Rol: {{ member.role }}{% if member.email %} &middot; {{ member.email }}{% endif %}
+            </p>
+            <div class="level-card" style="margin-top: 10px;">
+                <div class="level-info">
+                    <span class="level-badge">Level {{ member_progress.level }}{% if member_progress.maxed %} (max){% endif %}</span>
+                    <strong>{{ member_progress.xp }} XP</strong>
+                </div>
+                <div class="level-bar">
+                    <div class="level-bar-fill" style="width: {{ (member_progress.into_next * 100) | round(1) }}%"></div>
+                </div>
+                <small>{% if member_progress.maxed %}Maximaal level bereikt!{% else %}Nog {{ member_progress.xp_to_next }} XP tot level {{ member_progress.next_level }}{% endif %}</small>
+            </div>
+            {% if member_badges %}
+                <div class="badge-row" style="margin-top: 10px;">
+                    {% for badge in member_badges %}
+                        <span class="achievement-badge" title="{{ badge.name }}">
+                            {{ icons.icon(badge.icon, 20, 20) }}
+                            <span>{{ badge.name }}</span>
+                        </span>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% if member_boost %}
+                <div class="boost-card" data-expires-at="{{ member_boost.expires_at.isoformat() if member_boost.expires_at else '' }}">
+                    <span class="boost-icon">{{ icons.icon('star', 24, 24) }}</span>
+                    <div class="boost-info">
+                        <strong>XP-boost actief</strong>
+                        <small>x{{ member_boost.multiplier }} XP &middot; <span id="boostRemaining"></span> resterend</small>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
+
+    <h3>Profielfoto</h3>
+    <div class="avatar-upload">
+        <div class="avatar-preview-wrap">
+            {% if member.avatar %}
+                <span class="avatar-preview"><img src="{{ member.avatar }}" alt="Profielfoto" id="avatarPreview"></span>
+            {% else %}
+                <span class="avatar-preview avatar-preview-placeholder" id="avatarPreview"><span class="avatar-preview-placeholder-icon">{{ icons.icon('user', 32, 32) }}</span></span>
+            {% endif %}
+        </div>
+        <div class="avatar-actions">
+            <input type="file" id="avatarFileInput" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden-file-input">
+            <button id="avatarChooseBtn" class="primary">Kies foto</button>
+            <button id="avatarSaveBtn" class="primary" disabled>Opslaan</button>
+            <button id="avatarRemoveBtn" class="danger">Verwijderen</button>
+        </div>
+        <p class="status-message" id="avatarStatus" style="margin-top: 10px;"></p>
+        <p style="font-size: 13px; color: var(--text-muted); margin-top: 6px;">Maximaal 1024&times;1024 px. Gebruik een foto van jezelf zodat collega's weten wie je bent.</p>
+    </div>
+
+    <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
+
+    <h3>Voorkeuren</h3>
+    <div class="profile-preferences">
+        <label class="pref-toggle">
+            <input type="checkbox" id="emailNotifications" {% if member.email_notifications %}checked{% endif %}>
+            <span>
+                <strong>E-mailmeldingen over uitleningen ontvangen</strong>
+                <small>Herinneringen voor inleverdata, te late terugboekingen en reservaties.</small>
+            </span>
+        </label>
+        <div class="file-actions" style="margin-top: 12px;">
+            <button id="savePrefsBtn" class="primary">Voorkeuren opslaan</button>
+        </div>
+        <p class="status-message" id="prefsStatus" style="margin-top: 10px;"></p>
+    </div>
+
+    <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
+
+    <h3>Wachtwoord wijzigen</h3>
+    <div class="password-change-form">
+        <label for="oldPassword">Huidig wachtwoord:</label>
+        <input type="password" id="oldPassword" required>
+        <label for="changeNewPassword">Nieuw wachtwoord:</label>
+        <input type="password" id="changeNewPassword" minlength="8" required>
+        <div class="password-strength">
+            <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+            <span class="strength-label" id="strengthLabel"></span>
+        </div>
+        <label for="changeNewPasswordConfirm">Bevestig nieuw wachtwoord:</label>
+        <input type="password" id="changeNewPasswordConfirm" minlength="8" required>
+        <div class="file-actions">
+            <button id="changePasswordSave" class="primary">Wachtwoord wijzigen</button>
+        </div>
+        <p id="changePasswordStatus" class="status-message"></p>
+    </div>
+
+    <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
+
+    <h3>Privacy (GDPR)</h3>
+    <div class="gdpr-actions">
+        <div class="file-actions">
+            <button id="exportDataBtn" class="primary">Mijn gegevens exporteren (JSON)</button>
+        </div>
+        <p class="status-message" id="exportStatus"></p>
+        <div class="file-actions" style="margin-top: 12px;">
+            <button id="deleteAccountBtn" class="danger">Mijn account en gegevens verwijderen</button>
+        </div>
+        <p style="font-size: 13px; color: var(--text-muted); margin-top: 6px;">Dit verwijdert je account definitief. Je naam wordt vervangen door &lsquo;Verwijderd&rsquo; en je leninghistorie blijft bewaard zoals de wet vereist.</p>
+        <p class="status-message" id="deleteStatus"></p>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/password-strength.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/pages/profile.js') }}" data-user-uuid="{{ member.uuid }}"></script>
+{% endblock %}

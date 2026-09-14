@@ -15,7 +15,8 @@ const MEMBERS_DATA = JSON.parse(document.getElementById('users-data').textConten
     code: m.code || '',
     email: m.email || '',
     missed: m.missed,
-    badges: m.badges || []
+    badges: m.badges || [],
+    avatar: m.avatar || ''
 }));
 
 const BADGE_LABELS = {
@@ -59,7 +60,10 @@ function renderTable(members) {
             const label = BADGE_LABELS[b] || b;
             return `<span class="badge-pill" title="Badge: ${label}">${label}</span>`;
         }).join('');
-        html += `<td><a href="/members/${m.uuid}/">${fullName(m)}</a>${badgePills ? `<div class="badge-row">${badgePills}</div>` : ''}</td>`;
+        const avatarHtml = m.avatar
+            ? `<span class="avatar-thumb"><img src="${m.avatar}" alt="Profielfoto van ${fullName(m)}"></span>`
+            : '';
+        html += `<td><span class="member-cell">${avatarHtml}<a href="/members/${m.uuid}/">${fullName(m)}</a></span>${badgePills ? `<div class="badge-row">${badgePills}</div>` : ''}</td>`;
         html += `<td>${ROLE_LABELS[m.role] || m.role}</td>`;
         if (IS_TOP_ROLE) html += `<td>${m.missed}</td>`;
         if (ROLE in {'owner':1, 'super_owner':1, 'co-owner':1, 'admin':1}) {

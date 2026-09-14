@@ -101,6 +101,10 @@
             {%- endif %}
             <div style="margin-top:auto">
                 <hr class="sidebar-divider">
+                <a href="/profile/" class="nav-btn {{ 'active' if active == 'profile' }}">
+                    {{ icons.icon('user') }}
+                    <span>Mijn profiel</span>
+                </a>
                 <a href="/logout/" class="nav-btn">
                     {{ icons.icon('log-out') }}
                     <span>Uitloggen</span>
