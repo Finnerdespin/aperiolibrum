@@ -96,6 +96,16 @@ def load_email_suffix(library):
     return suffix or None
 
 
+def library_beta_always_on(library):
+    """Geeft True terug als een bibliotheek beta-functies altijd aan heeft (testbibliotheken)."""
+    try:
+        rows = sql_command("SELECT beta_always_on FROM all_dbs WHERE name_db = %s", (library,))
+    except Exception:
+        logger.exception("Database error bij library_beta_always_on")
+        return False
+    return bool(rows and rows[0][0])
+
+
 def email_allowed(email, suffix):
     """Controleert of het e-mailadres eindigt op de suffix (hoofdletterongevoelig)."""
     if not suffix:

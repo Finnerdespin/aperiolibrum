@@ -227,7 +227,7 @@ static/
         <tr><th>Tabel</th><th>Inhoud</th></tr>
         <tr><td><code>all_dbs</code></td><td>Register van alle bibliotheken: naam, instellingen (book_code_system, email_suffix, discord_webhook)</td></tr>
         <tr><td><code>library_sessions</code></td><td>Sessietokens uit loginstap 1 (bibliotheek ontgrendelen), max. 30 dagen geldig</td></tr>
-        <tr><td><code>db_users.&lt;library&gt;</code></td><td>Leden: uuid, naam, rol, code, e-mail, hashed_password, use_password, missed, login_code(+ip/expiry)</td></tr>
+        <tr><td><code>db_users.&lt;library&gt;</code></td><td>Leden: uuid, naam, rol, code, e-mail, hashed_password, use_password, missed, login_code(+ip/expiry). <code>avatar_url</code> is de <strong>publieke Supabase Storage-URL</strong>; de foto zelf ligt in bucket <code>profile_pictures</code> (objectnaam = <code>user_uuid</code>).</td></tr>
         <tr><td><code>books.&lt;library&gt;</code></td><td>Boeken: uuid, name, genre, state (available/loaned/reserved), code</td></tr>
         <tr><td><code>loans.&lt;library&gt;</code></td><td>Uitleningen: book_uuid, user_uuid, uitgifte- en retourdatum</td></tr>
         <tr><td><code>genres.&lt;library&gt;</code></td><td>Genres met afgekorte code die als boekcode-prefix dient</td></tr>
@@ -486,7 +486,7 @@ ConnectionPool(
         <tr><th>Endpoint</th><th>Doel</th></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/me/export</code></td><td>Eigen gegevens exporteren (GDPR art. 15)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/me/delete</code></td><td>Eigen gegevens laten verwijderen (GDPR art. 17)</td></tr>
-        <tr><td><span class="tag tag-mix">POST</span><code>/api/me/avatar</code></td><td>Eigen profielfoto opslaan/verwijderen (base64 data-URL, <code>avatar: ''</code> wist de foto)</td></tr>
+        <tr><td><span class="tag tag-mix">POST</span><code>/api/me/avatar</code></td><td>Eigen profielfoto opslaan/verwijderen; afbeelding wordt opgeslagen in Supabase Storage (bucket <code>profile_pictures</code>, objectnaam = <code>user_uuid</code>), <code>avatar_url</code> wordt de publieke Storage-URL; <code>avatar: ''</code> wist foto én opslagobject. Client stuurt een base64 data-URL (max ~300&nbsp;KB, max 1024&times;1024&nbsp;px).</td></tr>
         <tr><td><span class="tag tag-mix">POST</span><code>/api/me/settings</code></td><td>Eigen voorkeuren opslaan (bijv. <code>email_notifications</code>: booleaanse e-mailopt-out)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/members/&lt;uuid&gt;/anonymize</code></td><td>Lid anonimiseren (owner)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/admin/retention</code></td><td>Verlopen data opschonen (owner)</td></tr>

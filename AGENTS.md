@@ -6,8 +6,11 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 ## Never do
 - **Never commit or push to `main`** — it's a broken stub. Work happens on `development`.
 - Never build SQL table names by string interpolation. Multi-tenancy = per-library schemas (`db_users."Groenhout Kasteel"`, `books.…`, `genres.…`, `loans.…`). Always use `find_table("<schema>", library)` (psycopg `sql.SQL` composition).
-- Never commit `.env` (DATABASE_URL, SECRET_KEY, DISCORD_WEBHOOK_URL, RESEND_API_KEY, BASE_URL).
+- Never commit `.env` (DATABASE_URL, SECRET_KEY, DISCORD_WEBHOOK_URL, RESEND_API_KEY, BASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).
 - **Never work on a issue without the Opencode label**
+
+## Werkmethode
+- Gebruik bij meerstaps- en ops-taken (zoals de avatar/Storage-migratie) ALTIJD **subagents** (Task-tool) voor verkenning/uitvoering en een **TODO-lijst** (todowrite) om voortgang te tracken.
 
 ## Database (python/sql_utils.py)
 - `sql_command(query, params)` does **fetchall** — SELECT only; INSERT through it raises ProgrammingError. Use `sql_execute()` for writes.
@@ -16,6 +19,13 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - Multi-tenancy = per-library schemas: every table is `schema."<library>"` (e.g. `books."Groenhout Kasteel"`). Build identifiers with `find_table("<schema>", library)` → returns `sql.Identifier(schema, library)`. Never string-interpolate table names.
 - New library tables are created manually in Supabase; one-off migration/ops scripts live in `test/`. `test/` is **gitignored** except `test/deploy.py` — the deploy script is tracked. Other scripts (e.g. `create_library.py`, `add_can_report.py`) are dev tooling, not version-controlled.
 - **Grants bij elke nieuwe bibliotheek-tabel/schema:** geef bij ELKE nieuwe tabel in een bibliotheek-schema grants aan ZOWEL `app_role` (lezen/schrijven) ALS `backup_readonly` (alleen `SELECT` op de tabel én `USAGE, SELECT` op de sequence(s), plus `ALTER DEFAULT PRIVILEGES` voor beide rollen binnen dat schema). De nachtelijke GitHub-backup draait `pg_dump` met de rol `backup_readonly`; als die geen `USAGE, SELECT` op de SERIAL-sequences heeft, faalt de backup met `permission denied`.
+
+## Supabase Storage (profielfoto's)
+- Profielfoto's worden ALTIJD opgeslagen in Supabase Storage, bucket `profile_pictures`, objectnaam = `user_uuid`. Nooit base64-data in de DB: `db_users.<lib>.avatar_url` bevat alleen de publieke Storage-URL.
+- Gebruik hiervoor altijd `python/storage.py` (`upload_avatar`, `delete_avatar`, `avatar_public_url`, `ensure_bucket`) — serverside met de service role, via de Storage REST API (`urllib`). Bucket is `public`; objectnamen zijn onvoorspelbare UUID's.
+- Bij verwijderen/anonimiseren van een lid (delete_member, GDPR-delete, anonymize) MOET ook het Storage-object gewist worden (`delete_avatar(user_uuid)`).
+- Vereiste env-vars: `SUPABASE_URL` (bv. `https://<projectref>.supabase.co`, ref volgt uit de `postgres.<ref>`-username van `DATABASE_URL`) en `SUPABASE_SERVICE_ROLE_KEY`. Beide in `.env` én op Render; `storage.py` leest ze pas bij gebruik (lazy) zodat `import app` niet faalt zonder Storage.
+- Migratie van oude base64-waarden naar Storage: `python test/migrate_avatars.py` (dry-run; `--commit` past toe).
 
 ## Auth conventions
 - Three login flows exist (password `login_form_handler_2`, e-mail-code `login_check_code`, secret-link `secret_verify_login`). They share `_check_credentials()`. Any session/auth change must be applied to **all three**.
