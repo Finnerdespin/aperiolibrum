@@ -50,6 +50,7 @@ def get_pool():
                     min_size=2,
                     max_size=10,
                     timeout=10.0,
+                    kwargs={"prepare_threshold": None},
                 )
     return _pool
 
@@ -101,6 +102,7 @@ def sql_execute(sql_query, params=()):
                 with conn.cursor() as cur:
                     _set_rls_context(cur)
                     cur.execute(sql_query, params)
+                    return cur.rowcount
 
     return _with_retry(run)
 

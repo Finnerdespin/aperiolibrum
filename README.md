@@ -15,7 +15,29 @@ Met AperioLibrum kunnen bibliotheken onder andere:
 - 🔔 automatische leenherinneringen versturen;
 - 📊 gegevens exporteren;
 - 🛡️ API-verzoeken beschermen met CSRF- en rate limiting;
-- 🚨 fouten naar Discord melden.
+- 🚨 fouten naar Discord melden;
+- 🏆 prestaties (achievements) belonen wat leden doen.
+
+## 🏆 Prestaties
+
+Leden verdienen automatisch een prestatie zodra ze een mijlpaal halen. Elke prestatie levert **XP** op, je krijgt ook **XP per uitlening** (+5) en een aantal prestaties levert ook een **badge** op die naast het profiel en in de ledenlijst wordt getoond. Op basis van je totale XP wordt je **level** bepaald met de formule `LVL = (xp / 70)^(5/6)`, gecapt op maximaal **level 50**.
+
+**XP-boosts** vermenigvuldigen de XP die je automatisch verdient (uitleningen en nieuwe prestaties). Je krijgt er één door een **nieuwe prestatie** te halen, en bij **inloggen** is er 1/10 kans op een **x2**-boost of 1/30 kans op een **x3**-boost (max telt, samen 10%). Een boost duurt **3 dagen**; nieuwe boosts **stapelen** vermenigvuldigend, gekapt op **maximaal x10**, en resetten de timer. Eigenaar en super-eigenaar kunnen op een ledenpagina handmatig een boost geven. Handmatige XP-aanpassingen worden *niet* geboost; de bonus-XP staat als aparte `xp_log`-regel met reden `boost`.
+
+| Prestatie          | Wat moet je doen?                                | Badge? | XP |
+|--------------------|--------------------------------------------------|--------|----|
+| Welkom             | Account aangemaakt (bij registratie of inloggen) | -      | 10 |
+| Lener              | Eerste boek uitgeleend                           | ✔     | 20 |
+| Reserveerder       | Eerste boek gereserveerd                         | ✔     | 20 |
+| Vlotte start       | 3 boeken uitgeleend                              | -      | 25 |
+| Boekenworm         | 5 boeken uitgeleend                              | ✔     | 35 |
+| Avid Reader        | 10 boeken uitgeleend                             | –      | 50 |
+| Sterrenverzamelaar | 5 badges verdiend                                | ✔     | 40 |
+| Boekenverslinder   | 25 boeken uitgeleend                             | ✔     | 75 |
+
+Jouw prestaties, XP en level vind je op de pagina **Prestaties** (`/achievements/`) in het zijmenu. Eigenaar en super-eigenaar kunnen op een ledenpagina handmatig prestaties toekennen of intrekken én XP toevoegen of afnemen.
+
+> XP-waarden en de toeval per uitlening staan in de catalogus in `python/achievements.py`. Bij intrekken van een prestatie vervalt ook de bijbehorende XP; handmatige XP-aanpassingen en lening-XP staan in de `xp_log`-tabel.
 
 ## 🏗️ Technologie
 

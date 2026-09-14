@@ -1,10 +1,70 @@
 {% extends "base.html" %}
+{% import "_icons.html" as icons %}
 
 {% block title %}Lid{% endblock %}
 
 {% block content %}
     <h2>{{ member.name }}</h2>
-    <p class="status-message">Code: {{ member.code or '-' }} &middot; Rol: {{ member.role }}</p>
+    {% if member_badges %}
+        <div class="badge-row">
+            {% for badge in member_badges %}
+                <span class="achievement-badge" title="{{ badge.name }}">
+                    {{ icons.icon(badge.icon, 20, 20) }}
+                    <span>{{ badge.name }}</span>
+                </span>
+            {% endfor %}
+        </div>
+    {% endif %}
+    <p class="status-message">Code: {{ member.code or '-' }} &middot; Rol: {{ member.role }} &middot; <span id="memberLevelVal">Level {{ member_progress.level }}{% if member_progress.maxed %} (max){% endif %} ({{ member_progress.xp }} XP)</span></p>
+
+    {% if role in ('super_owner', 'owner') and manage_achievements %}
+        <h3>Prestaties beheren</h3>
+        <div class="achievement-grid">
+            {% for a in manage_achievements %}
+                <div class="achievement-card {{ 'earned' if a.earned else 'locked' }}" id="ach-card-{{ a.key }}">
+                    <span class="achievement-icon">{{ icons.icon(a.icon, 24, 24) }}</span>
+                    <div class="achievement-info">
+                        <strong>{{ a.name }}</strong>
+                        <span>{{ a.description }}</span>
+                    </div>
+                    <button type="button"
+                            class="ach-toggle {{ 'danger' if a.earned else 'primary' }}"
+                            data-user-uuid="{{ member.uuid }}"
+                            data-key="{{ a.key }}"
+                            data-earned="{{ '1' if a.earned else '0' }}">{{ 'Afnemen' if a.earned else 'Geven' }}</button>
+                </div>
+            {% endfor %}
+        </div>
+        <p id="achManageStatus" class="status-message"></p>
+    {% endif %}
+
+    {% if role in ('super_owner', 'owner') %}
+        <h3>XP beheren</h3>
+        <div class="xp-manage">
+            <input type="number" id="xpAmount" value="10" min="1" max="1000" step="1">
+            <button type="button" id="xpAddBtn" class="primary" data-user-uuid="{{ member.uuid }}">Toevoegen</button>
+            <button type="button" id="xpSubBtn" class="danger" data-user-uuid="{{ member.uuid }}">Afnemen</button>
+            <span class="xp-current">Level <span id="xpLevelVal">{{ member_progress.level }}{% if member_progress.maxed %} (max){% endif %}</span> &middot; <span id="xpTotalVal">{{ member_progress.xp }}</span> XP</span>
+        </div>
+        <p id="xpStatus" class="status-message"></p>
+    {% endif %}
+
+    {% if role in ('super_owner', 'owner') %}
+        <h3>XP-boost beheren</h3>
+        <div class="boost-card" id="boostCard" {% if member_boost %}data-expires-at="{{ member_boost.expires_at.isoformat() if member_boost.expires_at else '' }}"{% endif %}>
+            <span class="boost-icon">{{ icons.icon('star', 24, 24) }}</span>
+            <div class="boost-info">
+                <strong id="boostTitle">{% if member_boost %}Actieve boost: x{{ member_boost.multiplier }}{% else %}Geen actieve boost{% endif %}</strong>
+                <small id="boostSub">{% if member_boost %}<span id="boostRemaining"></span> resterend{% else %}Nog geen boost toegekend{% endif %}</small>
+            </div>
+        </div>
+        <div class="boost-manage">
+            <span class="boost-label">Boost geven:</span>
+            <button type="button" id="xpBoostX2Btn" class="primary" data-user-uuid="{{ member.uuid }}">Boost x2</button>
+            <button type="button" id="xpBoostX3Btn" class="primary" data-user-uuid="{{ member.uuid }}">Boost x3</button>
+        </div>
+        <p id="boostStatus" class="status-message"></p>
+    {% endif %}
 
     {% if user_uuid == member.uuid %}
         <h3>Wachtwoord wijzigen</h3>
@@ -92,5 +152,8 @@
     {% if user_uuid == member.uuid %}
     <script src="{{ url_for('static', filename='js/password-strength.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pages/members.js') }}" data-member-uuid="{{ member.uuid }}"></script>
+    {% endif %}
+    {% if role in ('super_owner', 'owner') %}
+    <script src="{{ url_for('static', filename='js/pages/achievements_manage.js') }}"></script>
     {% endif %}
 {% endblock %}

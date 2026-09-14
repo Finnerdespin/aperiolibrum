@@ -107,6 +107,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="application/json" id="users-data">[{% for m in members %}{"uuid": {{ m.uuid | tojson }}, "first_name": {{ (m.first_name or '') | tojson }}, "middle_name": {{ (m.middle_name or '') | tojson }}, "last_name": {{ (m.last_name or '') | tojson }}, "role": {{ (m.role or '') | tojson }}, "code": {{ (m.code or '') | tojson }}, "email": {{ (m.email or '') | tojson }}, "missed": {{ m.missed }} }{{ "," if not loop.last }}{% endfor %}]</script>
-<script src="{{ url_for('static', filename='js/pages/users.js') }}" data-role="{{ role }}"></script>
+<script type="application/json" id="users-data">[{% for m in members %}{"uuid": {{ m.uuid | tojson }}, "first_name": {{ (m.first_name or '') | tojson }}, "middle_name": {{ (m.middle_name or '') | tojson }}, "last_name": {{ (m.last_name or '') | tojson }}, "role": {{ (m.role or '') | tojson }}, "code": {{ (m.code or '') | tojson }}, "email": {{ (m.email or '') | tojson }}, "missed": {{ m.missed }}, "badges": {{ badges_by_user.get(m.uuid, []) | tojson }} }{{ "," if not loop.last }}{% endfor %}]</script>
+<script src="{{ url_for('static', filename='js/pages/users.js') }}" data-role="{{ role }}" data-user-uuid="{{ user_uuid }}"></script>
 {% endblock %}

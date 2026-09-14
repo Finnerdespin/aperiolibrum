@@ -1,8 +1,10 @@
 const PAGE = document.currentScript;
 const ROLE = PAGE.dataset.role;
+const CURRENT_USER_UUID = PAGE.dataset.userUuid;
 const ALL_ROLES = ['user', 'admin', 'co-owner', 'owner'];
 const ROLE_LABELS = {user: 'Lener', admin: 'Beheerder', 'co-owner': 'Co-eigenaar', owner: 'Eigenaar', super_owner: 'Super-eigenaar'};
 const IS_TOP_ROLE = ROLE === 'owner' || ROLE === 'super_owner';
+const TRASH_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
 
 const MEMBERS_DATA = JSON.parse(document.getElementById('users-data').textContent).map(m => ({
     uuid: m.uuid,
@@ -12,8 +14,20 @@ const MEMBERS_DATA = JSON.parse(document.getElementById('users-data').textConten
     role: m.role,
     code: m.code || '',
     email: m.email || '',
-    missed: m.missed
+    missed: m.missed,
+    badges: m.badges || []
 }));
+
+const BADGE_LABELS = {
+    welcome: 'Welkom',
+    first_loan: 'Eerste uitlening',
+    first_reservation: 'Eerste reservering',
+    first_return: 'Teruggebracht',
+    three_loans: 'Vlotte start',
+    five_loans: 'Boekenworm',
+    star_collector: 'Sterrenverzamelaar',
+    twenty_five_loans: 'Boekenverslinder'
+};
 
 function getAllowedRoles() {
     if (IS_TOP_ROLE) return ALL_ROLES;
@@ -41,14 +55,18 @@ function renderTable(members) {
     tbody.innerHTML = members.map(m => {
         let html = `<tr data-uuid="${m.uuid}" style="cursor:pointer">`;
         html += `<td>${m.code || '-'}</td>`;
-        html += `<td><a href="/members/${m.uuid}/">${fullName(m)}</a></td>`;
+        const badgePills = (m.badges || []).map(b => {
+            const label = BADGE_LABELS[b] || b;
+            return `<span class="badge-pill" title="Badge: ${label}">${label}</span>`;
+        }).join('');
+        html += `<td><a href="/members/${m.uuid}/">${fullName(m)}</a>${badgePills ? `<div class="badge-row">${badgePills}</div>` : ''}</td>`;
         html += `<td>${ROLE_LABELS[m.role] || m.role}</td>`;
         if (IS_TOP_ROLE) html += `<td>${m.missed}</td>`;
         if (ROLE in {'owner':1, 'super_owner':1, 'co-owner':1, 'admin':1}) {
             html += '<td class="cell-actions">';
             html += `<button class="edit-member-btn primary" data-uuid="${m.uuid}">Bewerken</button> `;
-            if (IS_TOP_ROLE) {
-                html += `<button class="delete-member-btn danger" data-uuid="${m.uuid}">X</button>`;
+            if (IS_TOP_ROLE && m.uuid !== CURRENT_USER_UUID) {
+                html += `<button class="delete-member-btn danger icon-btn" title="Verwijderen" data-uuid="${m.uuid}">${TRASH_SVG}</button>`;
             }
             html += '</td>';
         }

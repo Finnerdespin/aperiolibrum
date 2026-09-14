@@ -24,24 +24,24 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     {% block head %}{% endblock %}
 </head>
-<body data-beta="{% if session.get('is_beta') %}1{% endif %}">
+<body data-beta="{% if session.get('is_beta') %}1{% endif %}"{% if session.get('pending_xp_boost') %} data-pending-boost="{{ session['pending_xp_boost'] }}"{% endif %}>
     <div class="layout">
         <aside class="sidebar">
-            {% if session.get('is_beta') %}
+            {%- if session.get('is_beta') %}
                 <button type="button" class="sidebar-toggle" id="sidebarToggle" title="Zijbalk inklappen" aria-label="Zijbalk in- of uitklappen">
                     {{ icons.icon('chevrons-left') }}
                 </button>
-            {% endif %}
+            {%- endif %}
             <div class="brand">
                 <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="AperioLibrum logo" class="brand-logo">
                 <h1>AperioLibrum</h1>
             </div>
-            {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+            {%- if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <a href="/home/" class="nav-btn {{ 'active' if active == 'dashboard' }}">
                     {{ icons.icon('home') }}
                     <span>Dashboard</span>
                 </a>
-            {% endif %}
+            {%- endif %}
             <a href="/books/" class="nav-btn {{ 'active' if active == 'books' }}">
                 {{ icons.icon('book') }}
                 <span>Boeken</span>
@@ -50,7 +50,11 @@
                 {{ icons.icon('calendar') }}
                 <span>Jouw reservaties</span>
             </a>
-            {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+            <a href="/achievements/" class="nav-btn {{ 'active' if active == 'achievements' }}">
+                {{ icons.icon('trophy') }}
+                <span>Prestaties</span>
+            </a>
+            {%- if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
                 <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">
                     {{ icons.icon('clock') }}
@@ -81,20 +85,20 @@
                     {{ icons.icon('list') }}
                     <span>Genres</span>
                 </a>
-            {% endif %}
-            {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+            {%- endif %}
+            {%- if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
                 <a href="/owner_settings/" class="nav-btn {{ 'active' if active == 'settings' }}">
                     {{ icons.icon('settings') }}
                     <span>Instellingen</span>
                 </a>
-            {% endif %}
-            {% if role == 'super_owner' %}
+            {%- endif %}
+            {%- if role == 'super_owner' %}
                 <a href="/secret_settings/" class="nav-btn {{ 'active' if active == 'secret' }}" target="_blank" rel="noopener">
                     {{ icons.icon('lock') }}
                     <span>Geheime instellingen</span>
                 </a>
-            {% endif %}
+            {%- endif %}
             <div style="margin-top:auto">
                 <hr class="sidebar-divider">
                 <a href="/logout/" class="nav-btn">
@@ -119,6 +123,17 @@
         </main>
     </div>
     <div class="toast-container" id="toastContainer"></div>
+    <template id="boostToastTpl">
+        <div class="boost-toast" role="alert" aria-live="polite">
+            <span class="boost-toast-icon">{{ icons.icon('star', 26, 26) }}</span>
+            <div class="boost-toast-body">
+                <strong class="boost-toast-title">XP-boost!</strong>
+                <span class="boost-toast-sub"></span>
+            </div>
+            <button type="button" class="boost-toast-close" aria-label="Sluiten">&times;</button>
+            <span class="boost-toast-bar"></span>
+        </div>
+    </template>
     {% block scripts %}{% endblock %}
     <script src="{{ url_for('static', filename='js/common.js') }}"></script>
     <script src="{{ url_for('static', filename='js/base.js') }}"></script>
