@@ -15,6 +15,7 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - The production Supabase DB is directly reachable from this dev machine via `.env`. Test writes carefully and revert (e.g., promote/demote test rows).
 - Multi-tenancy = per-library schemas: every table is `schema."<library>"` (e.g. `books."Groenhout Kasteel"`). Build identifiers with `find_table("<schema>", library)` → returns `sql.Identifier(schema, library)`. Never string-interpolate table names.
 - New library tables are created manually in Supabase; one-off migration/ops scripts live in `test/`. `test/` is **gitignored** except `test/deploy.py` — the deploy script is tracked. Other scripts (e.g. `create_library.py`, `add_can_report.py`) are dev tooling, not version-controlled.
+- **Grants bij elke nieuwe bibliotheek-tabel/schema:** geef bij ELKE nieuwe tabel in een bibliotheek-schema grants aan ZOWEL `app_role` (lezen/schrijven) ALS `backup_readonly` (alleen `SELECT` op de tabel én `USAGE, SELECT` op de sequence(s), plus `ALTER DEFAULT PRIVILEGES` voor beide rollen binnen dat schema). De nachtelijke GitHub-backup draait `pg_dump` met de rol `backup_readonly`; als die geen `USAGE, SELECT` op de SERIAL-sequences heeft, faalt de backup met `permission denied`.
 
 ## Auth conventions
 - Three login flows exist (password `login_form_handler_2`, e-mail-code `login_check_code`, secret-link `secret_verify_login`). They share `_check_credentials()`. Any session/auth change must be applied to **all three**.

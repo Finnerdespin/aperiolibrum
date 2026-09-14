@@ -79,6 +79,28 @@ function handleRefresh() {
 }
 
 (function() {
+    const multRaw = document.body.getAttribute('data-pending-boost');
+    if (!multRaw) return;
+    const mult = multRaw === '3' ? 3 : 2;
+    fetch('/api/session/notify-boost', {method: 'POST'}).catch(() => {});
+
+    setTimeout(() => {
+        const container = document.getElementById('toastContainer');
+        const tpl = document.getElementById('boostToastTpl');
+        if (!container || !tpl) return;
+
+        const toast = tpl.content.firstElementChild.cloneNode(true);
+        const sub = toast.querySelector('.boost-toast-sub');
+        sub.innerHTML = 'Je hebt een <em>x' + mult + '</em> XP-boost voor 3 dagen. Verzamel extra XP met uitlenen en prestaties!';
+
+        const close = () => { if (toast.parentElement) toast.parentElement.removeChild(toast); };
+        toast.querySelector('.boost-toast-close').addEventListener('click', close);
+        container.appendChild(toast);
+        setTimeout(close, 5800);
+    }, 400);
+})();
+
+(function() {
     const toggle = document.getElementById('sidebarToggle');
     if (!toggle) return;
 

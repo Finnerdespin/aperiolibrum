@@ -219,15 +219,20 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 26px;
+    height: 26px;
     padding: 0;
     border: none;
-    border-radius: 8px;
+    border-radius: 7px;
     cursor: pointer;
     color: var(--text-muted);
     background: transparent;
     transition: background 0.2s, color 0.15s, transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1), right 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.sidebar-toggle svg {
+    width: 16px;
+    height: 16px;
 }
 
 .sidebar-toggle:hover {
@@ -302,7 +307,7 @@ body.sidebar-collapsed .sidebar-divider {
     text-align: left;
     font-size: 15px;
     font-weight: 600;
-    transition: background 0.2s, color 0.15s, transform 0.15s, box-shadow 0.2s, padding 0.25s ease, gap 0.25s ease;
+    transition: background 0.2s, color 0.15s;
 }
 
 .nav-btn svg {
@@ -311,13 +316,15 @@ body.sidebar-collapsed .sidebar-divider {
 }
 
 .nav-btn span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     transition: opacity 0.25s ease, width 0.25s ease;
 }
 
 .nav-btn:hover {
     background: rgba(255, 255, 255, 0.12);
     color: var(--text-main);
-    transform: translateX(3px);
 }
 
 [data-theme="dark"] .nav-btn:hover {
@@ -328,13 +335,11 @@ body.sidebar-collapsed .sidebar-divider {
 .nav-btn.active {
     background: var(--text-main);
     color: var(--bg-side);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 [data-theme="dark"] .nav-btn.active {
     background: var(--sidebar-text);
     color: var(--bg-side);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .sidebar-divider {
@@ -717,6 +722,10 @@ tbody tr {
 
 tbody tr:hover {
     background: var(--hover-row);
+}
+
+tbody tr:last-child td {
+    border-bottom: none;
 }
 
 td a,
@@ -1137,6 +1146,367 @@ button#backToUsersFromCodeBtn:hover {
 .badge[class*="reserved"] {
     background: var(--badge-reserved-bg);
     color: var(--badge-reserved-text);
+}
+
+/* ── Achievements & badges ── */
+.badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0;
+}
+
+.achievement-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    background: linear-gradient(90deg, var(--primary), var(--primary-light));
+    color: var(--text-main);
+    border: 1px solid var(--primary);
+}
+
+.badge-pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--badge-bg);
+    color: var(--badge-text);
+    border: 1px solid var(--primary-light);
+}
+
+.achievement-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    margin: 12px 0 24px;
+}
+
+.achievement-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 10px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    flex-wrap: nowrap;
+}
+
+.achievement-card.earned {
+    border-color: var(--primary);
+}
+
+.achievement-card.locked {
+    opacity: 0.55;
+    border-style: dashed;
+    filter: grayscale(0.5);
+}
+
+.achievement-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--text-main);
+}
+
+.achievement-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.achievement-info strong {
+    font-size: 14px;
+}
+
+.achievement-info span {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.achievement-info small {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.achievement-card .ach-toggle {
+    margin-left: auto;
+    align-self: center;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+.level-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    margin: 12px 0;
+    border-radius: 10px;
+    background: var(--card-bg);
+    border: 1px solid var(--primary);
+}
+
+.level-card .level-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.level-card .level-info strong {
+    font-size: 14px;
+}
+
+.level-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    background: linear-gradient(90deg, var(--primary), var(--primary-light));
+    color: var(--text-main);
+    border: 1px solid var(--primary);
+}
+
+.level-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--card-border);
+    overflow: hidden;
+}
+
+.level-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--primary), var(--primary-light));
+    transition: width 0.3s ease;
+}
+
+.level-card small {
+    color: var(--text-muted);
+}
+
+.xp-manage {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 6px 0 4px;
+}
+
+.xp-manage input {
+    width: 110px;
+    padding: 6px 10px;
+    border: 1px solid var(--card-border);
+    border-radius: 6px;
+    background: var(--card-bg);
+    color: var(--text-main);
+    font-size: 13px;
+}
+
+.xp-manage .xp-current {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* ── XP-boosts ── */
+.boost-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    margin: 12px 0;
+    border-radius: 10px;
+    background: var(--card-bg);
+    border: 1px solid var(--primary);
+}
+
+.boost-card .boost-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--primary-light);
+    color: var(--text-main);
+}
+
+.boost-card .boost-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.boost-card .boost-info strong {
+    font-size: 14px;
+}
+
+.boost-card .boost-info small {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.boost-manage {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 6px 0 4px;
+}
+
+.boost-manage .boost-label {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.boost-toast {
+    position: relative;
+    overflow: hidden;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 320px;
+    max-width: 420px;
+    padding: 16px 18px 18px;
+    border-radius: 14px;
+    color: #fff;
+    background: linear-gradient(135deg, #3ecf8e, #1fa47d);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+    animation: boostToastIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), boostToastOut 0.3s ease forwards;
+    animation-delay: 0s, 5.5s;
+}
+
+.boost-toast::before,
+.boost-toast::after {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: rgba(255, 255, 255, 0.8);
+    clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
+    animation: boostSparkle 2.2s ease-in-out infinite;
+}
+
+.boost-toast::before { top: 9px; right: 38px; }
+.boost-toast::after { bottom: 14px; right: 64px; animation-delay: 0.9s; }
+
+.boost-toast-icon {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    animation: boostPulse 2s ease-in-out infinite;
+}
+
+.boost-toast-icon svg {
+    width: 24px;
+    height: 24px;
+}
+
+.boost-toast-body {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.boost-toast-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+}
+
+.boost-toast-sub {
+    font-size: 13px;
+    line-height: 1.4;
+    opacity: 0.95;
+}
+
+.boost-toast-sub em {
+    font-style: normal;
+    font-weight: 800;
+}
+
+.boost-toast-close {
+    flex-shrink: 0;
+    align-self: flex-start;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 20px;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 6px;
+}
+
+.boost-toast-close:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.boost-toast-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.75);
+    animation: boostToastBar 5.2s linear forwards;
+}
+
+@keyframes boostToastIn {
+    from { opacity: 0; transform: translateY(-14px) scale(0.92); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes boostToastOut {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(-10px) scale(0.95); }
+}
+
+@keyframes boostToastBar {
+    from { width: 100%; }
+    to { width: 0%; }
+}
+
+@keyframes boostPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+}
+
+@keyframes boostSparkle {
+    0%, 100% { opacity: 0; transform: scale(0.6) rotate(0deg); }
+    50% { opacity: 1; transform: scale(1) rotate(180deg); }
 }
 
 /* ── Modal overlay ── */
@@ -2124,12 +2494,25 @@ button#backToUsersFromCodeBtn:hover {
     padding: 8px 14px;
     white-space: nowrap;
     display: flex;
+    align-items: flex-start;
     gap: 6px;
 }
 
 .cell-actions button {
     padding: 6px 12px;
     font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    line-height: 1.2;
+    height: 30px;
+    white-space: nowrap;
+}
+
+.cell-actions .icon-btn {
+    width: 30px;
+    padding: 0;
 }
 
 tr.dirty td {
@@ -2319,6 +2702,11 @@ tr.new-row td {
     }
 
     .toast {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .boost-toast {
         min-width: 0;
         max-width: 100%;
     }

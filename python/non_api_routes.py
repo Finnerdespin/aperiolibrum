@@ -4,6 +4,7 @@ from python.sql_commands import *
 from python.sql_utils import *
 from python.utils import *
 from flask_wtf import CSRFProtect
+from python.achievements import get_achievements, get_user_badges, badges_for_users, total_xp, get_level_progress, get_active_boost
 
 import logging
 logger = logging.getLogger(__name__)
@@ -291,7 +292,7 @@ def users_menu():
         logger.exception("Database error")
         members = []
 
-    return render_template("users/main.html", members=members, active="users", user_uuid=session.get("user"))
+    return render_template("users/main.html", members=members, active="users", user_uuid=session.get("user"), badges_by_user=badges_for_users(library, [m["uuid"] for m in members]))
 
 
 @non_api_routes.route("/members/<user_uuid>/")
@@ -363,12 +364,44 @@ def member_menu(user_uuid):
     if not member:
         return redirect(url_for("non_api_routes.users_menu"))
 
+    session_role = session.get("user_role")
+    member_progress = get_level_progress(total_xp(library, user_uuid))
     return render_template(
         "members/main.html",
         member=member,
         active_loans=active_loans,
         returned_loans=returned_loans,
+        member_badges=get_user_badges(library, user_uuid),
+        member_progress=member_progress,
+        member_boost=get_active_boost(library, user_uuid),
+        manage_achievements=get_achievements(library, user_uuid) if session_role in ("super_owner", "owner") else None,
         active="members",
+    )
+
+
+@non_api_routes.route("/achievements/")
+def achievements_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+
+    library = session["library"]
+    user_uuid = session.get("user")
+    achievements = get_achievements(library, user_uuid)
+    earned = [a for a in achievements if a["earned"]]
+    badges = [a for a in achievements if a["badge"] and a["earned"]]
+    locked = [a for a in achievements if not a["earned"]]
+    progress = get_level_progress(total_xp(library, user_uuid))
+
+    return render_template(
+        "achievements/main.html",
+        achievements=earned,
+        locked_achievements=locked,
+        badges=badges,
+        earned_count=len(earned),
+        total_count=len(achievements),
+        progress=progress,
+        active_boost=get_active_boost(library, user_uuid),
+        active="achievements",
     )
 
 

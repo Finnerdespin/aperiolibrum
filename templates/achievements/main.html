@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% import "_icons.html" as icons %}
+
+{% block title %}Prestaties{% endblock %}
+
+{% block content %}
+    <h2>Prestaties</h2>
+
+    <div class="level-card">
+        <div class="level-info">
+            <span class="level-badge">Level {{ progress.level }}</span>
+            <strong>{{ progress.xp }} XP</strong>
+        </div>
+        <div class="level-bar">
+            <div class="level-bar-fill" style="width: {{ (progress.into_next * 100) | round(1) }}%"></div>
+        </div>
+        <small>{% if progress.maxed %}Maximaal level bereikt!{% else %}Nog {{ progress.xp_to_next }} XP tot level {{ progress.next_level }}{% endif %}{% if badges %} &middot; {{ badges|length }} badge{{ 's' if badges|length != 1 }}{% endif %}</small>
+    </div>
+
+    {% if active_boost %}
+        <div class="boost-card" data-expires-at="{{ active_boost.expires_at.isoformat() if active_boost.expires_at else '' }}">
+            <span class="boost-icon">{{ icons.icon('star', 24, 24) }}</span>
+            <div class="boost-info">
+                <strong>XP-boost actief</strong>
+                <small>x{{ active_boost.multiplier }} XP &middot; <span id="boostRemaining"></span> resterend</small>
+            </div>
+        </div>
+    {% endif %}
+
+    <p class="status-message">
+        {{ earned_count }}/{{ total_count }} prestaties behaald
+    </p>
+
+    {% if badges %}
+        <h3>Mijn badges</h3>
+        <div class="badge-row">
+            {% for badge in badges %}
+                <span class="achievement-badge" title="{{ badge.name }}">
+                    {{ icons.icon(badge.icon, 20, 20) }}
+                    <span>{{ badge.name }}</span>
+                </span>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <h3>Behaald</h3>
+    {% if achievements %}
+        <div class="achievement-grid">
+            {% for a in achievements %}
+                <div class="achievement-card earned">
+                    <span class="achievement-icon">{{ icons.icon(a.icon or 'trophy', 24, 24) }}</span>
+                    <div class="achievement-info">
+                        <strong>{{ a.name }}</strong>
+                        <span>{{ a.description }}</span>
+                        <small>{{ a.earned_at.strftime('%d-%m-%Y') if a.earned_at else 'Behaald' }} &middot; +{{ a.xp_gained or a.xp }} XP{% if a.badge %} &middot; Badge{% endif %}</small>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="status-message">Nog geen prestaties behaald. Ga aan de slag en verken de bibliotheek!</p>
+    {% endif %}
+
+    <h3>Nog te verdienen</h3>
+    {% if locked_achievements %}
+        <div class="achievement-grid">
+            {% for a in locked_achievements %}
+                <div class="achievement-card locked">
+                    <span class="achievement-icon">{{ icons.icon(a.icon or 'trophy', 24, 24) }}</span>
+                    <div class="achievement-info">
+                        <strong>{{ a.name }}</strong>
+                        <span>{{ a.description }}</span>
+                        <small>+{{ a.xp }} XP&nbsp;{% if a.badge %} &middot; Badge{% endif %}</small>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/achievements_manage.js') }}"></script>
+{% endblock %}
