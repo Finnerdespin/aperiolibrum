@@ -266,7 +266,7 @@ def users_menu():
             sql.SQL("""SELECT uuid, {0}, role,
                               use_password::boolean,
                               (hashed_password IS NOT NULL AND btrim(hashed_password) NOT IN ('', 'NULL')),
-                              code, missed_reservations, first_name, middle_name, last_name, email
+                              code, missed_reservations, first_name, middle_name, last_name, email, avatar_url
                        FROM {1} ORDER BY last_name, first_name""").format(
                 full_name_sql(),
                 find_table("db_users", library),
@@ -285,6 +285,7 @@ def users_menu():
                 "middle_name": r[8] or "",
                 "last_name": r[9],
                 "email": r[10] or "",
+                "avatar": r[11] or "",
             }
             for r in mrows
         ]
@@ -309,7 +310,7 @@ def member_menu(user_uuid):
 
     try:
         mrows = sql_command(
-            sql.SQL("SELECT uuid, {0}, role, code FROM {1} WHERE uuid = %s").format(
+            sql.SQL("SELECT uuid, {0}, role, code, avatar_url FROM {1} WHERE uuid = %s").format(
                 full_name_sql(),
                 find_table("db_users", library),
             ),
@@ -321,6 +322,7 @@ def member_menu(user_uuid):
                 "name": mrows[0][1],
                 "role": mrows[0][2],
                 "code": mrows[0][3],
+                "avatar": mrows[0][4] or "",
             }
 
         if member:
@@ -376,6 +378,52 @@ def member_menu(user_uuid):
         member_boost=get_active_boost(library, user_uuid),
         manage_achievements=get_achievements(library, user_uuid) if session_role in ("super_owner", "owner") else None,
         active="members",
+    )
+
+
+@non_api_routes.route("/profile/")
+def profile_menu():
+    """Persoonlijk profiel: eigen gegevens, profielfoto, wachtwoord, voorkeuren en GDPR."""
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+
+    library = session["library"]
+    user_uuid = session.get("user")
+
+    member = None
+    try:
+        mrows = sql_command(
+            sql.SQL("""SELECT uuid, {0}, role, code, email, avatar_url, email_notifications, created_at
+                       FROM {1} WHERE uuid = %s""").format(
+                full_name_sql(),
+                find_table("db_users", library),
+            ),
+            (user_uuid,),
+        )
+        if mrows:
+            member = {
+                "uuid": str(mrows[0][0]),
+                "name": mrows[0][1],
+                "role": mrows[0][2],
+                "code": mrows[0][3],
+                "email": mrows[0][4] or "",
+                "avatar": mrows[0][5] or "",
+                "email_notifications": bool(mrows[0][6]),
+                "created_at": mrows[0][7],
+            }
+    except psycopg.Error as e:
+        logger.exception("Database error bij profile_menu")
+
+    if not member:
+        return redirect(url_for("non_api_routes.home"))
+
+    return render_template(
+        "profile/main.html",
+        member=member,
+        member_progress=get_level_progress(total_xp(library, user_uuid)),
+        member_badges=get_user_badges(library, user_uuid),
+        member_boost=get_active_boost(library, user_uuid),
+        active="profile",
     )
 
 

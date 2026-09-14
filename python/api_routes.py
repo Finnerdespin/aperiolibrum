@@ -1276,6 +1276,117 @@ def gdpr_delete_my_data():
 
 
 # ---------------------------------------------------------------------------
+# Profiel – profielfoto (base64 data-URL als avatar_url) en voorkeuren
+# ---------------------------------------------------------------------------
+
+AVATAR_MAX_BASE64_LENGTH = 400_000  # ~300 KB binaire data
+AVATAR_ALLOWED_FORMATS = {"PNG", "JPEG", "WEBP", "GIF"}
+AVATAR_MAX_DIMENSION = 1024
+
+
+def _validate_avatar_data_url(data_url):
+    """Valideert een data-URL en geeft (mime_type, bytes) terug, of (None, None)."""
+    if not data_url or not isinstance(data_url, str):
+        return None, None
+    try:
+        header, _, b64 = data_url.partition(";base64,")
+        if not header.startswith("data:image/") or not b64:
+            return None, None
+        mime = header[len("data:"):]
+        if len(b64) > AVATAR_MAX_BASE64_LENGTH:
+            return None, None
+        import base64
+        img_bytes = base64.b64decode(b64, validate=True)
+    except Exception:
+        return None, None
+    if not img_bytes:
+        return None, None
+    try:
+        from PIL import Image
+        import io
+        with Image.open(io.BytesIO(img_bytes)) as img:
+            fmt = (img.format or "").upper()
+            if fmt not in AVATAR_ALLOWED_FORMATS:
+                return None, None
+            if img.width > AVATAR_MAX_DIMENSION or img.height > AVATAR_MAX_DIMENSION:
+                return None, None
+            img.verify()
+    except Exception:
+        return None, None
+    return mime, img_bytes
+
+
+@csrf.exempt
+@limiter.limit("20 per minute")
+@api_routes.route("/api/me/avatar", methods=["POST"])
+def update_my_avatar():
+    """Stelt de eigen profielfoto in (base64 data-URL) of wist deze met avatar=''."""
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    avatar = (data.get("avatar") or "").strip()
+
+    if not avatar:
+        try:
+            sql_execute(
+                sql.SQL("UPDATE {0} SET avatar_url = NULL WHERE uuid = %s").format(find_table("db_users", library)),
+                (user_uuid,),
+            )
+        except Exception:
+            logger.exception("Database error bij avatar wissen")
+            return jsonify({"status": "fail", "message": "Serverfout"}), 500
+        return jsonify({"status": "success", "message": "Profielfoto verwijderd.", "avatar_url": ""}), 200
+
+    mime, img_bytes = _validate_avatar_data_url(avatar)
+    if not img_bytes:
+        return jsonify({"status": "fail", "message": "Ongeldige of te grote afbeelding."}), 400
+
+    import base64
+    normalized = f"data:{mime};base64,{base64.b64encode(img_bytes).decode('ascii')}"
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET avatar_url = %s WHERE uuid = %s").format(find_table("db_users", library)),
+            (normalized, user_uuid),
+        )
+    except Exception:
+        logger.exception("Database error bij avatar opslaan")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    from python.audit import log_event
+    log_event("avatar_changed", library=library, user_uuid=user_uuid,
+              user_name=session.get("user_name"))
+    return jsonify({"status": "success", "message": "Profielfoto opgeslagen.", "avatar_url": normalized}), 200
+
+
+@csrf.exempt
+@limiter.limit("20 per minute")
+@api_routes.route("/api/me/settings", methods=["POST"])
+def update_my_settings():
+    """Wijzigt per-gebruiker voorkeuren (momenteel email_notifications)."""
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    if "email_notifications" in data:
+        value = bool(data.get("email_notifications"))
+        try:
+            sql_execute(
+                sql.SQL("UPDATE {0} SET email_notifications = %s WHERE uuid = %s").format(find_table("db_users", library)),
+                (value, user_uuid),
+            )
+        except Exception:
+            logger.exception("Database error bij update_my_settings")
+            return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Instellingen opgeslagen."}), 200
+
+
+# ---------------------------------------------------------------------------
 # GDPR – Anonymisatie (eigenaar beheert)
 # ---------------------------------------------------------------------------
 

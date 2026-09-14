@@ -486,6 +486,8 @@ ConnectionPool(
         <tr><th>Endpoint</th><th>Doel</th></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/me/export</code></td><td>Eigen gegevens exporteren (GDPR art. 15)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/me/delete</code></td><td>Eigen gegevens laten verwijderen (GDPR art. 17)</td></tr>
+        <tr><td><span class="tag tag-mix">POST</span><code>/api/me/avatar</code></td><td>Eigen profielfoto opslaan/verwijderen (base64 data-URL, <code>avatar: ''</code> wist de foto)</td></tr>
+        <tr><td><span class="tag tag-mix">POST</span><code>/api/me/settings</code></td><td>Eigen voorkeuren opslaan (bijv. <code>email_notifications</code>: booleaanse e-mailopt-out)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/members/&lt;uuid&gt;/anonymize</code></td><td>Lid anonimiseren (owner)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/admin/retention</code></td><td>Verlopen data opschonen (owner)</td></tr>
     </table>
