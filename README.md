@@ -46,6 +46,7 @@ Jouw prestaties, XP en level vind je op de pagina **Prestaties** (`/achievements
 | Backend | Python + Flask 3 |
 | Database | PostgreSQL via Supabase |
 | Database-driver | psycopg 3 |
+| Profielfoto-opslag | Supabase Storage (bucket `profile_pictures`, objectnaam = `user_uuid`) |
 | Frontend | Jinja2 + HTML/CSS + vanilla JavaScript |
 | E-mail | Resend |
 | Foutmeldingen | Discord webhook |
@@ -88,6 +89,8 @@ Belangrijke gegevens zijn onder andere:
 - `reservations.<library>` — reserveringen;
 - `public.demo_books` — gegevens voor de publieke demo/zoekfunctie.
 
+Profielfoto's worden **niet** in de database opgeslagen: ze staan in Supabase Storage (bucket `profile_pictures`, objectnaam = `user_uuid`) en `db_users.<library>.avatar_url` bevat alleen de publieke Storage-URL. Uploads/verwijderingen gaan altijd serverside via `python/storage.py` met de service role.
+
 Bibliotheeknamen worden bij het opbouwen van SQL als identifiers behandeld. Bouw daarom nooit zelf SQL-tabelnamen met string-interpolatie.
 
 ## 🔐 Authenticatie
@@ -124,6 +127,8 @@ SECRET_KEY
 RESEND_API_KEY
 DISCORD_WEBHOOK_URL
 BASE_URL
+SUPABASE_URL
+SUPABASE_SERVICE_ROLE_KEY
 ```
 
 Start voor lokale ontwikkeling:

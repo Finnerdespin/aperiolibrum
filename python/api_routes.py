@@ -98,7 +98,7 @@ def demo_books():
 @api_routes.route("/api/libraries", methods=["GET"])
 def list_libraries():
     try:
-        rows = sql_command("SELECT name_db FROM all_dbs ORDER BY name_db")
+        rows = sql_command("SELECT name_db FROM all_dbs WHERE COALESCE(hidden, FALSE) = FALSE ORDER BY name_db")
         return jsonify({"status": "success", "libraries": [r[0] for r in rows]}), 200
     except Exception:
         logger.exception("Database error bij list_libraries")
@@ -380,7 +380,7 @@ def login_form_handler_2():
     session["user"] = str(user_uuid)
     session["user_name"] = full_name
     session["user_role"] = role
-    session["is_beta"] = is_beta_tester
+    session["is_beta"] = is_beta_tester or library_beta_always_on(library)
     session["can_report"] = can_report
 
     award_welcome(library, user_uuid)
@@ -539,7 +539,7 @@ def secret_verify_login():
         session["user"] = str(user_uuid)
         session["user_name"] = full_name
         session["user_role"] = role
-        session["is_beta"] = is_beta_tester
+        session["is_beta"] = is_beta_tester or library_beta_always_on(t_library)
         session["can_report"] = can_report
         _notify_verification_success(full_name, t_library)
 
@@ -704,7 +704,7 @@ def login_check_code():
         session["user"] = user_uuid
         session["user_name"] = full_name
         session["user_role"] = role
-        session["is_beta"] = bool(is_beta_tester)
+        session["is_beta"] = bool(is_beta_tester) or library_beta_always_on(library)
         session["can_report"] = bool(can_report)
 
         hashed_q = sql.SQL("SELECT hashed_password FROM {0} WHERE uuid = %s").format(find_table("db_users", library))
@@ -1155,6 +1155,12 @@ def delete_member(user_uuid):
         logger.exception("Database error bij delete_member")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
+    from python.storage import delete_avatar
+    try:
+        delete_avatar(user_uuid)
+    except Exception:
+        logger.exception("Storage delete mislukt bij lid verwijderen")
+
     from python.audit import log_event
     log_event("member_deleted", library=library, user_uuid=session.get("user"),
               user_name=session.get("user_name"), target_uuid=user_uuid)
@@ -1258,7 +1264,7 @@ def gdpr_delete_my_data():
                 email = NULL, code = NULL, hashed_password = NULL, use_password = FALSE,
                 login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL,
                 failed_login_attempts = NULL, locked_until = NULL,
-                role = 'user', can_report = FALSE, is_beta_tester = FALSE
+                role = 'user', can_report = FALSE, is_beta_tester = FALSE, avatar_url = NULL
                 WHERE uuid = %s""").format(find_table("db_users", library)), (user_uuid,)),
         ]
         sql_transaction(queries)
@@ -1266,6 +1272,12 @@ def gdpr_delete_my_data():
     except Exception:
         logger.exception("GDPR delete fout")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    from python.storage import delete_avatar
+    try:
+        delete_avatar(user_uuid)
+    except Exception:
+        logger.exception("Storage delete mislukt bij GDPR delete")
 
     from python.audit import log_event
     log_event("gdpr_delete", library=library, user_uuid=user_uuid,
@@ -1276,7 +1288,7 @@ def gdpr_delete_my_data():
 
 
 # ---------------------------------------------------------------------------
-# Profiel – profielfoto (base64 data-URL als avatar_url) en voorkeuren
+# Profiel – profielfoto (Supabase Storage, avatar_url = publieke URL) en voorkeuren
 # ---------------------------------------------------------------------------
 
 AVATAR_MAX_BASE64_LENGTH = 400_000  # ~300 KB binaire data
@@ -1320,21 +1332,27 @@ def _validate_avatar_data_url(data_url):
 @limiter.limit("20 per minute")
 @api_routes.route("/api/me/avatar", methods=["POST"])
 def update_my_avatar():
-    """Stelt de eigen profielfoto in (base64 data-URL) of wist deze met avatar=''."""
+    """Stelt de eigen profielfoto in (Supabase Storage, objectnaam = user_uuid) of wist deze met avatar=''."""
     library = session.get("library")
     user_uuid = session.get("user")
     if not library or not user_uuid:
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    from python.storage import upload_avatar, delete_avatar, avatar_public_url
 
     data = request.get_json(silent=True) or {}
     avatar = (data.get("avatar") or "").strip()
 
     if not avatar:
         try:
+            delete_avatar(user_uuid)
             sql_execute(
                 sql.SQL("UPDATE {0} SET avatar_url = NULL WHERE uuid = %s").format(find_table("db_users", library)),
                 (user_uuid,),
             )
+        except ValueError as ve:
+            logger.error("Storage niet geconfigureerd bij avatar wissen: %s", ve)
+            return jsonify({"status": "fail", "message": "Opslag niet geconfigureerd"}), 500
         except Exception:
             logger.exception("Database error bij avatar wissen")
             return jsonify({"status": "fail", "message": "Serverfout"}), 500
@@ -1344,13 +1362,15 @@ def update_my_avatar():
     if not img_bytes:
         return jsonify({"status": "fail", "message": "Ongeldige of te grote afbeelding."}), 400
 
-    import base64
-    normalized = f"data:{mime};base64,{base64.b64encode(img_bytes).decode('ascii')}"
     try:
+        public_url = upload_avatar(user_uuid, img_bytes, mime)
         sql_execute(
             sql.SQL("UPDATE {0} SET avatar_url = %s WHERE uuid = %s").format(find_table("db_users", library)),
-            (normalized, user_uuid),
+            (public_url, user_uuid),
         )
+    except ValueError as ve:
+        logger.error("Storage niet geconfigureerd bij avatar opslaan: %s", ve)
+        return jsonify({"status": "fail", "message": "Opslag niet geconfigureerd"}), 500
     except Exception:
         logger.exception("Database error bij avatar opslaan")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
@@ -1358,7 +1378,7 @@ def update_my_avatar():
     from python.audit import log_event
     log_event("avatar_changed", library=library, user_uuid=user_uuid,
               user_name=session.get("user_name"))
-    return jsonify({"status": "success", "message": "Profielfoto opgeslagen.", "avatar_url": normalized}), 200
+    return jsonify({"status": "success", "message": "Profielfoto opgeslagen.", "avatar_url": avatar_public_url(user_uuid)}), 200
 
 
 @csrf.exempt
@@ -1416,13 +1436,20 @@ def anonymize_member(user_uuid):
                 email = NULL, code = NULL, hashed_password = NULL, use_password = FALSE,
                 login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL,
                 failed_login_attempts = NULL, locked_until = NULL,
-                role = 'user', can_report = FALSE, is_beta_tester = FALSE, missed_reservations = 0
+                role = 'user', can_report = FALSE, is_beta_tester = FALSE, missed_reservations = 0,
+                avatar_url = NULL
                 WHERE uuid = %s""").format(find_table("db_users", library)), (user_uuid,)),
         ]
         sql_transaction(queries)
     except Exception:
         logger.exception("Anonymize fout")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    from python.storage import delete_avatar
+    try:
+        delete_avatar(user_uuid)
+    except Exception:
+        logger.exception("Storage delete mislukt bij anonimiseren")
 
     from python.audit import log_event
     log_event("member_anonymized", library=library, user_uuid=session.get("user"),
