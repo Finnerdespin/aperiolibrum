@@ -526,10 +526,18 @@ ConnectionPool(
         <tr><td><code>DATABASE_URL</code></td><td>sql_utils.py</td><td>PostgreSQL-connectiestring (Supavisor pooler, poort 6543)</td></tr>
         <tr><td><code>SECRET_KEY</code></td><td>app.py</td><td>Ondertekenen van de Flask-sessiecookie</td></tr>
         <tr><td><code>RESEND_API_KEY</code></td><td>mail.py</td><td>Versturen van alle e-mails</td></tr>
+        <tr><td><code>RESEND_WEBHOOK_SECRET</code></td><td>api_routes.py</td><td>Svix-handtekening van de inbound-webhook verifi&euml;ren (begint met <code>whsec_</code>)</td></tr>
+        <tr><td><code>INBOUND_FORWARD_TO</code></td><td>api_routes.py</td><td>Doeladres voor doorgestuurde inbound-mail (default <code>finn.rijnhout@gmail.com</code>)</td></tr>
         <tr><td><code>DISCORD_WEBHOOK_URL</code></td><td>discord.py</td><td>Globale foutalerts</td></tr>
         <tr><td><code>BASE_URL</code></td><td>loan_notifications.py</td><td>Basis-URL in mail-links</td></tr>
     </table>
     <p>Lokaal staan deze in <code>.env</code> (geladen met python-dotenv); op Render in de dashboard-omgevingsvariabelen.</p>
+    <h3>Inbound-mail doorsturen</h3>
+    <ul class="clean">
+        <li>Resend ontvangt mail die naar elk <code>@aperiolibrum.com</code>-adres wordt gestuurd (MX-records op de domeininstellingen van Resend). Het webhook-event <code>email.received</code> komt binnen op <code>POST /webhook/inbound</code>.</li>
+        <li>De route verifieert de Svix-handtekening (<code>svix-id</code>, <code>svix-timestamp</code>, <code>svix-signature</code>) met <code>RESEND_WEBHOOK_SECRET</code>, haalt de volledige mail op via <code>resend.Emails.Receiving.get(email_id)</code> en stuurt die door naar <code>INBOUND_FORWARD_TO</code> (onderwerp-voorvoegsel "Doorstuur:", <code>reply_to</code> = originele afzender).</li>
+        <li>Alleen mail waarbij een <code>to</code>-adres op <code>@aperiolibrum.com</code> eindigt, wordt doorgestuurd.</li>
+    </ul>
 </section>
 
 <!-- ══════════════ 13. PERFORMANCE ══════════════ -->

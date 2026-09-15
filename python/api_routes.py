@@ -2,6 +2,7 @@ import hmac
 import bcrypt
 import secrets
 from uuid import uuid4
+import resend
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask import Blueprint, jsonify
@@ -64,6 +65,9 @@ FIRST_LOGIN_CODE_SENDER_NAME = "AperioLibrum | Eerste login"
 SUPPORT_EMAIL = "mailto:contact@aperiolibrum.com"
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 VERIFY_LINK_EXPIRY_DAYS = 7
+INBOUND_FORWARD_TO = os.environ.get("INBOUND_FORWARD_TO", "finn.rijnhout@gmail.com")
+INBOUND_SENDER_NAME = "AperioLibrum | Doorstuur"
+INBOUND_SENDER_EMAIL = "forward@aperiolibrum.com"
 
 
 # GITHUB VARS
@@ -2608,3 +2612,77 @@ def handle_webhook():
     except Exception as e:
         logger.exception("Webhook fout")
         return jsonify({"status": "error", "message": "Er is een fout opgetreden bij het aanmaken van het issue."}), 500
+
+
+@csrf.exempt
+@limiter.limit("60 per minute")
+@api_routes.route("/webhook/inbound", methods=["POST"])
+def handle_inbound_email():
+    """Resend inbound-webhook: stuurt mail naar elk @aperiolibrum.com-adres door."""
+    secret = os.environ.get("RESEND_WEBHOOK_SECRET")
+    if not secret:
+        logger.error("Inbound-webhook ontvangen, maar RESEND_WEBHOOK_SECRET ontbreekt.")
+        return jsonify({"status": "error", "message": "Niet geconfigureerd"}), 500
+
+    try:
+        raw = request.get_data(as_text=True)
+        verified = resend.Webhooks.verify({
+            "payload": raw,
+            "headers": {
+                "id": request.headers.get("svix-id") or "",
+                "timestamp": request.headers.get("svix-timestamp") or "",
+                "signature": request.headers.get("svix-signature") or "",
+            },
+            "webhook_secret": secret,
+        })
+    except Exception:
+        logger.exception("Inbound-webhook verificatie mislukt")
+        return jsonify({"status": "error", "message": "Ongeldige handtekening"}), 401
+
+    if not isinstance(verified, dict) or verified.get("type") != "email.received":
+        return jsonify({"status": "ok"}), 200
+
+    data = verified.get("data") or {}
+    email_id = (data.get("email_id") or "").strip()
+    if not email_id:
+        return jsonify({"status": "error", "message": "Geen email_id"}), 400
+
+    try:
+        received = resend.Emails.Receiving.get(email_id)
+    except Exception:
+        logger.exception("Inbound e-mail niet op te halen")
+        return jsonify({"status": "error", "message": "Ophalen mislukt"}), 502
+
+    recipients = list(data.get("to") or [])
+    if not any(str(r).lower().endswith("@aperiolibrum.com") for r in recipients):
+        return jsonify({"status": "ok"}), 200
+
+    from_address = getattr(received, "from_addr", None) or getattr(received, "from", "")
+    subject = getattr(received, "subject", "") or ""
+    html = getattr(received, "html", None) or ""
+    text = getattr(received, "text", None) or ""
+    to_text = ", ".join(str(r) for r in recipients)
+
+    body = html or "".join(f"<div style='white-space:pre-wrap'>{__import__('html').escape(text)}</div>" for _ in [text])
+
+    forward_html = f"""<div style="font-family:Arial,sans-serif;color:#222;">
+        <p><strong>Doorgestuurd bericht</strong> (origineel naar {__import__('html').escape(to_text)})</p>
+        <hr>
+        <h3>{__import__('html').escape(subject)}</h3>
+        <div>{body}</div>
+    </div>"""
+
+    try:
+        resend.Emails.send({
+            "from": f"{INBOUND_SENDER_NAME} <{INBOUND_SENDER_EMAIL}>",
+            "to": INBOUND_FORWARD_TO,
+            "subject": f"Doorstuur: {subject}",
+            "html": forward_html,
+            "reply_to": [str(from_address)] if from_address else None,
+        })
+    except Exception:
+        logger.exception("Doorgestuurde e-mail verzenden mislukt")
+        return jsonify({"status": "error", "message": "Versturen mislukt"}), 502
+
+    logger.info("Inbound e-mail doorgestuurd naar %s (onderwerp: %s)", INBOUND_FORWARD_TO, subject)
+    return jsonify({"status": "ok"}), 200
