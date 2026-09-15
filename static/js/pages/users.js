@@ -1,8 +1,8 @@
 const PAGE = document.currentScript;
 const ROLE = PAGE.dataset.role;
 const CURRENT_USER_UUID = PAGE.dataset.userUuid;
-const ALL_ROLES = ['user', 'admin', 'co-owner', 'owner'];
-const ROLE_LABELS = {user: 'Lener', admin: 'Beheerder', 'co-owner': 'Co-eigenaar', owner: 'Eigenaar', super_owner: 'Super-eigenaar'};
+const ALL_ROLES = ['user', 'leerkracht', 'admin', 'co-owner', 'owner'];
+const ROLE_LABELS = {user: 'Lener', leerkracht: 'Leerkracht', admin: 'Beheerder', 'co-owner': 'Co-eigenaar', owner: 'Eigenaar', super_owner: 'Super-eigenaar'};
 const IS_TOP_ROLE = ROLE === 'owner' || ROLE === 'super_owner';
 const TRASH_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
 
@@ -32,7 +32,8 @@ const BADGE_LABELS = {
 
 function getAllowedRoles() {
     if (IS_TOP_ROLE) return ALL_ROLES;
-    if (ROLE === 'co-owner') return ['user', 'admin', 'co-owner'];
+    if (ROLE === 'co-owner') return ['user', 'leerkracht', 'admin', 'co-owner'];
+    if (ROLE === 'admin') return ['user', 'leerkracht'];
     return ['user'];
 }
 

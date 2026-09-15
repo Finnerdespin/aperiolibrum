@@ -797,9 +797,9 @@ def create_member():
         return jsonify({"status": "fail", "message": "Ongeldig e-mailadres"}), 400
 
     email = normalize_email(email)
-    if new_role not in ("user", "admin", "co-owner", "owner"):
+    if new_role not in ("user", "leerkracht", "admin", "co-owner", "owner"):
         return jsonify({"status": "fail", "message": "Ongeldige rol"}), 400
-    if new_role != "user" and not is_allowed_to("co-owner"):
+    if new_role in ("admin", "co-owner", "owner") and not is_allowed_to("co-owner"):
         return jsonify({"status": "fail", "message": "Alleen de eigenaar of co-eigenaar kan deze rol toekennen"}), 403
 
     try:
@@ -1056,13 +1056,15 @@ def update_member_info(user_uuid):
 def update_member_role(user_uuid):
     """Wijzigt de rol van een lid."""
     library = session.get("library")
-    if not library or not is_allowed_to("co-owner"):
+    if not library or not (is_allowed_to("co-owner") or is_allowed_to("admin")):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
     new_role = (data.get("role") or "").strip()
-    if new_role not in ("user", "admin", "co-owner", "owner"):
+    if new_role not in ("user", "leerkracht", "admin", "co-owner", "owner"):
         return jsonify({"status": "fail", "message": "Ongeldige rol"}), 400
+    if new_role in ("admin", "co-owner", "owner") and not is_allowed_to("co-owner"):
+        return jsonify({"status": "fail", "message": "Alleen de eigenaar of co-eigenaar kan deze rol toekennen"}), 403
 
     try:
         rows = sql_command(
@@ -1675,16 +1677,22 @@ def quick_add_user():
 def create_loan():
     library = session.get("library")
     role = session.get("user_role")
-    if not library or role not in ("super_owner", "owner", "co-owner", "admin"):
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
     book_uuid = (data.get("book_uuid") or "").strip()
     user_uuid = (data.get("user_uuid") or "").strip()
     due_date = (data.get("due_date") or "").strip() or None
+    class_name = (data.get("class_name") or "").strip() or None
+    subject = (data.get("subject") or "").strip() or None
 
     if not book_uuid or not user_uuid:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    my_uuid = session.get("user")
+    if role == "leerkracht" and str(user_uuid) != str(my_uuid):
+        return jsonify({"status": "fail", "message": "Een leerkracht kan alleen aan zichzelf uitlenen"}), 403
 
     try:
         expire_reservations(library)
@@ -1700,7 +1708,7 @@ def create_loan():
             return jsonify({"status": "fail", "message": "Dit boek is al uitgeleend"}), 400
 
         queries = [
-            (sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date) VALUES (%s, %s, %s)").format(find_table("loans", library)), (book_uuid, user_uuid, due_date)),
+            (sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date, class_name, subject) VALUES (%s, %s, %s, %s, %s)").format(find_table("loans", library)), (book_uuid, user_uuid, due_date, class_name, subject)),
             (sql.SQL("UPDATE {0} SET state = 'loaned' WHERE uuid = %s").format(find_table("books", library)), (book_uuid,)),
         ]
 
@@ -1742,7 +1750,7 @@ def create_loan():
 def return_loan(book_uuid):
     library = session.get("library")
     role = session.get("user_role")
-    if not library or role not in ("super_owner", "owner", "co-owner", "admin"):
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     try:
@@ -1753,6 +1761,9 @@ def return_loan(book_uuid):
             (book_uuid,),
         )
         borrower_uuid = str(borrower_rows[0][0]) if borrower_rows and borrower_rows[0][0] else None
+
+        if role == "leerkracht" and borrower_uuid != str(session.get("user")):
+            return jsonify({"status": "fail", "message": "Een leerkracht kan alleen eigen uitleningen terugbrengen"}), 403
 
         sql_transaction(
             [
@@ -1776,7 +1787,7 @@ def return_loan(book_uuid):
 def extend_loan(book_uuid):
     library = session.get("library")
     role = session.get("user_role")
-    if not library or role not in ("super_owner", "owner", "co-owner", "admin"):
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
@@ -1785,6 +1796,17 @@ def extend_loan(book_uuid):
         return jsonify({"status": "fail", "message": "Nieuwe inleverdatum is verplicht"}), 400
 
     try:
+        if role == "leerkracht":
+            borrower_rows = sql_command(
+                sql.SQL("SELECT user_uuid FROM {0} WHERE book_uuid = %s AND returned_at IS NULL LIMIT 1").format(
+                    find_table("loans", library)
+                ),
+                (book_uuid,),
+            )
+            borrower_uuid = str(borrower_rows[0][0]) if borrower_rows and borrower_rows[0][0] else None
+            if borrower_uuid != str(session.get("user")):
+                return jsonify({"status": "fail", "message": "Een leerkracht kan alleen eigen uitleningen verlengen"}), 403
+
         sql_execute(
             sql.SQL("UPDATE {0} SET due_date = %s, overdue_notified_at = NULL WHERE book_uuid = %s AND returned_at IS NULL").format(find_table("loans", library)),
             (due_date, book_uuid),
@@ -1890,13 +1912,13 @@ def api_books_all():
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     role = session.get("user_role")
-    include_code = role in ("super_owner", "owner", "co-owner", "admin")
+    include_code = role in ("super_owner", "owner", "co-owner", "admin", "leerkracht")
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code FROM {} ORDER BY name").format(find_table("books", library))
+            sql.SQL("SELECT uuid, name, state, genre, code, class_name, subject FROM {} ORDER BY name").format(find_table("books", library))
         )
-        books = [{"uuid": str(r[0]), "name": r[1], "state": r[2], "genre": r[3], **({"code": r[4]} if include_code else {})} for r in rows]
+        books = [{"uuid": str(r[0]), "name": r[1], "state": r[2], "genre": r[3], "class_name": r[5], "subject": r[6], **({"code": r[4]} if include_code else {})} for r in rows]
     except Exception:
         logger.exception("Database error bij api_books_all (books fetch)")
         books = []
@@ -2085,13 +2107,16 @@ def reset_password():
 @api_routes.route("/api/books", methods=["POST"])
 def create_book():
     library = session.get("library")
-    if not library or not is_allowed_to("admin"):
+    role = session.get("user_role")
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
     genre = (data.get("genre") or "").strip() or None
     code_override = (data.get("code") or "").strip() or None
+    class_name = (data.get("class_name") or "").strip() or None
+    subject = (data.get("subject") or "").strip() or None
     if not name:
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
 
@@ -2124,7 +2149,7 @@ def create_book():
     try:
         sql_transaction(
             [
-                (sql.SQL("INSERT INTO {0} (name, genre, state, code) VALUES (%s, %s, 'available', %s)").format(find_table("books", library)), (name, genre, code)),
+                (sql.SQL("INSERT INTO {0} (name, genre, state, code, class_name, subject) VALUES (%s, %s, 'available', %s, %s, %s)").format(find_table("books", library)), (name, genre, code, class_name, subject)),
                 (sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(find_table("genres", library)), (genre,)),
             ]
         )
@@ -2138,13 +2163,16 @@ def create_book():
 @api_routes.route("/api/books/<book_uuid>", methods=["POST"])
 def edit_book(book_uuid):
     library = session.get("library")
-    if not library or not is_allowed_to("admin"):
+    role = session.get("user_role")
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
     new_name = (data.get("name") or "").strip()
     new_genre = (data.get("genre") or "").strip() or None
     code_override = (data.get("code") or "").strip() or None
+    new_class_name = (data.get("class_name") or "").strip() or None
+    new_subject = (data.get("subject") or "").strip() or None
     if not new_name:
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
 
@@ -2192,15 +2220,15 @@ def edit_book(book_uuid):
                             code = f"{prefix}{next_code(find_table('books', library), prefix)}"
 
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_genre, code, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s, class_name = %s, subject = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_genre, code, new_class_name, new_subject, book_uuid))
             )
         elif code_override is not None:
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, code = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, code_override, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, code = %s, class_name = %s, subject = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, code_override, new_class_name, new_subject, book_uuid))
             )
         else:
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, class_name = %s, subject = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_class_name, new_subject, book_uuid))
             )
 
         sql_transaction(queries)
@@ -2390,7 +2418,7 @@ def import_users():
                 continue
 
             full = f"{first_name} {middle_name or ''} {last_name}".strip().lower()
-            if role not in ("user", "admin", "co-owner", "owner"):
+            if role not in ("user", "leerkracht", "admin", "co-owner", "owner"):
                 role = "user"
 
             target_uuid = existing_map.get(full) if mode == "replace" else None

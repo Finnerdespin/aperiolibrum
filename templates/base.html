@@ -86,6 +86,21 @@
                     <span>Genres</span>
                 </a>
             {%- endif %}
+            {%- if role == 'leerkracht' %}
+                <hr class="sidebar-divider">
+                <a href="/loans/lend/" class="nav-btn {{ 'active' if active == 'loans_lend' }}">
+                    {{ icons.icon('file-plus') }}
+                    <span>Uitlenen</span>
+                </a>
+                <a href="/loans/return/" class="nav-btn {{ 'active' if active == 'loans_return' }}">
+                    {{ icons.icon('rotate-ccw') }}
+                    <span>Terugbrengen</span>
+                </a>
+                <a href="/loans/extend/" class="nav-btn {{ 'active' if active == 'loans_extend' }}">
+                    {{ icons.icon('plus-circle') }}
+                    <span>Verlengen</span>
+                </a>
+            {%- endif %}
             {%- if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
                 <a href="/owner_settings/" class="nav-btn {{ 'active' if active == 'settings' }}">

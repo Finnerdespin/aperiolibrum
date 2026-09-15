@@ -16,6 +16,8 @@
                     <label><input type="checkbox" value="book_name" checked> Boek</label>
                     <label><input type="checkbox" value="book_code" checked> Code</label>
                     <label><input type="checkbox" value="user_name" checked> Lener</label>
+                    <label><input type="checkbox" value="class_name" checked> Klas</label>
+                    <label><input type="checkbox" value="subject" checked> Vak</label>
                     <label><input type="checkbox" value="loaned_at" checked> Uitgeleend op</label>
                     <label><input type="checkbox" value="due_date" checked> Inleverdatum</label>
                     <label><input type="checkbox" value="returned_at" checked> Teruggebracht op</label>
@@ -40,6 +42,8 @@
                     <tr>
                         <th>Boek</th>
                         <th>Lener</th>
+                        <th>Klas</th>
+                        <th>Vak</th>
                         <th>Uitgeleend op</th>
                         <th>Inleverdatum</th>
                         <th>Reserveringen</th>
@@ -50,6 +54,8 @@
                         <tr>
                             <td><a href="/books/{{ loan.book_uuid }}/">{{ loan.book }}</a></td>
                             <td><a href="/members/{{ loan.user_uuid }}/">{{ loan.user }}</a></td>
+                            <td>{{ loan.class_name or '-' }}</td>
+                            <td>{{ loan.subject or '-' }}</td>
                             <td>{{ loan.loaned_at }}</td>
                             <td>
                                 {{ loan.due_date or '-' }}

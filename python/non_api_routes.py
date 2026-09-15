@@ -144,11 +144,11 @@ def book_detail(book_uuid):
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            sql.SQL("SELECT uuid, name, state, genre, code, class_name, subject FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if rows:
-            book = {"uuid": str(rows[0][0]), "name": rows[0][1], "state": rows[0][2], "genre": rows[0][3], "code": rows[0][4]}
+            book = {"uuid": str(rows[0][0]), "name": rows[0][1], "state": rows[0][2], "genre": rows[0][3], "code": rows[0][4], "class_name": rows[0][5], "subject": rows[0][6]}
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
@@ -542,6 +542,8 @@ def loans_menu():
     library = session["library"]
     loans = []
     reservations_by_book = {}
+    role = session.get("user_role")
+    my_uuid = session.get("user")
 
     try:
         expire_reservations(library, throttle_seconds=EXPIRE_THROTTLE_SECONDS)
@@ -550,19 +552,33 @@ def loans_menu():
         pass
 
     try:
-        loan_rows = sql_command(
-            sql.SQL("""SELECT b.name, {0}, l.loaned_at, l.due_date, l.book_uuid, l.user_uuid
+        if role == "leerkracht":
+            loan_query = sql.SQL("""SELECT b.name, {0}, l.loaned_at, l.due_date, l.book_uuid, l.user_uuid, l.class_name, l.subject
+                       FROM {1} l
+                       JOIN {2} b ON b.uuid = l.book_uuid
+                       JOIN {3} u ON u.uuid = l.user_uuid
+                       WHERE l.returned_at IS NULL AND l.user_uuid = %s
+                       ORDER BY l.loaned_at DESC""").format(
+                    full_name_sql(),
+                    find_table("loans", library),
+                    find_table("books", library),
+                    find_table("db_users", library),
+                )
+            params = (my_uuid,)
+        else:
+            loan_query = sql.SQL("""SELECT b.name, {0}, l.loaned_at, l.due_date, l.book_uuid, l.user_uuid, l.class_name, l.subject
                        FROM {1} l
                        JOIN {2} b ON b.uuid = l.book_uuid
                        JOIN {3} u ON u.uuid = l.user_uuid
                        WHERE l.returned_at IS NULL
                        ORDER BY l.loaned_at DESC""").format(
-                full_name_sql(),
-                find_table("loans", library),
-                find_table("books", library),
-                find_table("db_users", library),
-            )
-        )
+                    full_name_sql(),
+                    find_table("loans", library),
+                    find_table("books", library),
+                    find_table("db_users", library),
+                )
+            params = None
+        loan_rows = sql_command(loan_query, params)
         loans = [
             {
                 "book": r[0],
@@ -571,6 +587,8 @@ def loans_menu():
                 "due_date": r[3],
                 "book_uuid": str(r[4]),
                 "user_uuid": str(r[5]),
+                "class_name": r[6],
+                "subject": r[7],
                 "overdue": r[3] is not None and r[3] < date.today(),
             }
             for r in loan_rows
@@ -607,8 +625,9 @@ def _loan_form_data(library):
     users = []
     open_loans = []
     role = session.get("user_role")
+    my_uuid = session.get("user")
 
-    if role in ("super_owner", "owner", "co-owner", "admin"):
+    if role in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
         book_rows = sql_command(
             sql.SQL("""SELECT b.uuid, b.name, b.code,
                                (SELECT {0} FROM {2} u
@@ -629,27 +648,51 @@ def _loan_form_data(library):
             for r in book_rows
         ]
 
-        user_rows = sql_command(
-            sql.SQL("SELECT uuid, {0} FROM {1} ORDER BY last_name, first_name").format(
-                full_name_sql(),
-                find_table("db_users", library),
+        if role == "leerkracht":
+            user_rows = sql_command(
+                sql.SQL("SELECT uuid, {0} FROM {1} WHERE uuid = %s").format(
+                    full_name_sql(),
+                    find_table("db_users", library),
+                ),
+                (my_uuid,),
             )
-        )
+        else:
+            user_rows = sql_command(
+                sql.SQL("SELECT uuid, {0} FROM {1} ORDER BY last_name, first_name").format(
+                    full_name_sql(),
+                    find_table("db_users", library),
+                )
+            )
         users = [{"uuid": str(r[0]), "name": r[1]} for r in user_rows]
 
-        loan_rows = sql_command(
-            sql.SQL("""SELECT b.uuid, b.name, {0}, l.due_date
-                       FROM {1} l
-                       JOIN {2} b ON b.uuid = l.book_uuid
-                       JOIN {3} u ON u.uuid = l.user_uuid
-                       WHERE l.returned_at IS NULL
-                       ORDER BY b.name""").format(
-                full_name_sql(),
-                find_table("loans", library),
-                find_table("books", library),
-                find_table("db_users", library),
-            )
-        )
+        if role == "leerkracht":
+            loan_query = sql.SQL("""SELECT b.uuid, b.name, {0}, l.due_date
+                           FROM {1} l
+                           JOIN {2} b ON b.uuid = l.book_uuid
+                           JOIN {3} u ON u.uuid = l.user_uuid
+                           WHERE l.returned_at IS NULL AND l.user_uuid = %s
+                           ORDER BY b.name""").format(
+                    full_name_sql(),
+                    find_table("loans", library),
+                    find_table("books", library),
+                    find_table("db_users", library),
+                )
+            loan_params = (my_uuid,)
+        else:
+            loan_query = sql.SQL("""SELECT b.uuid, b.name, {0}, l.due_date
+                           FROM {1} l
+                           JOIN {2} b ON b.uuid = l.book_uuid
+                           JOIN {3} u ON u.uuid = l.user_uuid
+                           WHERE l.returned_at IS NULL
+                           ORDER BY b.name""").format(
+                    full_name_sql(),
+                    find_table("loans", library),
+                    find_table("books", library),
+                    find_table("db_users", library),
+                )
+            loan_params = None
+
+        loan_rows = sql_command(loan_query, loan_params)
         open_loans = [
             {
                 "book_uuid": str(r[0]),
@@ -667,7 +710,7 @@ def _loan_form_data(library):
 def loans_lend():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_allowed_to("admin"):
+    if not (is_allowed_to("admin") or session.get("user_role") == "leerkracht"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -684,7 +727,7 @@ def loans_lend():
 def loans_return():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_allowed_to("admin"):
+    if not (is_allowed_to("admin") or session.get("user_role") == "leerkracht"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -714,7 +757,7 @@ def loans_return():
 def loans_extend():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
-    if not is_allowed_to("admin"):
+    if not (is_allowed_to("admin") or session.get("user_role") == "leerkracht"):
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
@@ -867,7 +910,7 @@ def export_books():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
-    all_cols = ["code", "name", "genre", "state"]
+    all_cols = ["code", "name", "genre", "state", "class_name", "subject"]
     cols = request.args.getlist("columns") or all_cols
     cols = [c for c in cols if c in all_cols]
     if not cols:
@@ -911,7 +954,7 @@ def export_books_json():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
-    all_cols = ["code", "name", "genre", "state"]
+    all_cols = ["code", "name", "genre", "state", "class_name", "subject"]
     cols = request.args.getlist("columns") or all_cols
     cols = [c for c in cols if c in all_cols]
     if not cols:
@@ -1078,7 +1121,7 @@ def export_loans():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
-    all_cols = ["book_name", "book_code", "user_name", "loaned_at", "due_date", "returned_at"]
+    all_cols = ["book_name", "book_code", "user_name", "class_name", "subject", "loaned_at", "due_date", "returned_at"]
     cols = request.args.getlist("columns") or all_cols
     cols = [c for c in cols if c in all_cols]
     if not cols:
@@ -1102,11 +1145,14 @@ def export_loans():
         "book_name": "b.name",
         "book_code": "b.code",
         "user_name": full_name_sql(),
+        "class_name": "l.class_name",
+        "subject": "l.subject",
         "loaned_at": "l.loaned_at",
         "due_date": "l.due_date",
         "returned_at": "l.returned_at",
     }
-    col_select = ", ".join(col_map[c] for c in cols)
+    col_parts = [sql.SQL(c) if isinstance(c, str) else c for c in (col_map[c] for c in cols)]
+    col_select = sql.SQL(", ").join(col_parts)
 
     try:
         rows = sql_command(
@@ -1116,7 +1162,7 @@ def export_loans():
                        JOIN {3} u ON u.uuid = l.user_uuid
                        {4}
                        ORDER BY l.loaned_at DESC""").format(
-                sql.SQL(col_select),
+                col_select,
                 find_table("loans", library),
                 find_table("books", library),
                 find_table("db_users", library),
@@ -1132,6 +1178,8 @@ def export_loans():
         "book_name": "Boek",
         "book_code": "Code",
         "user_name": "Lener",
+        "class_name": "Klas",
+        "subject": "Vak",
         "loaned_at": "Uitgeleend op",
         "due_date": "Inleverdatum",
         "returned_at": "Teruggebracht op",
