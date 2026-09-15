@@ -26,8 +26,8 @@ SUPPORT_EMAIL = "mailto:contact@aperiolibrum.com"
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 # ROLE VARS
-roles = {"super_owner": 5, "owner": 4, "co-owner": 3, "admin": 2, "user": 1}
-ROLE_LABELS = {"super_owner": "Super-eigenaar", "owner": "Eigenaar", "co-owner": "Co-eigenaar", "admin": "Beheerder", "user": "Lener"}
+roles = {"super_owner": 5, "owner": 4, "co-owner": 3, "admin": 2, "leerkracht": 1, "user": 0}
+ROLE_LABELS = {"super_owner": "Super-eigenaar", "owner": "Eigenaar", "co-owner": "Co-eigenaar", "admin": "Beheerder", "leerkracht": "Leerkracht", "user": "Lener"}
 
 
 def csv_response(filename, header, rows):

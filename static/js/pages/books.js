@@ -40,8 +40,10 @@ function renderTable(books) {
         if (CAN_SEE_CODE) html += `<td>${b.code || '-'}</td>`;
         html += `<td>${b.name}</td>`;
         html += `<td>${b.genre || '-'}</td>`;
+        html += `<td>${b.class_name || '-'}</td>`;
+        html += `<td>${b.subject || '-'}</td>`;
         html += `<td><span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || b.state}</span></td>`;
-        if (ROLE in {'super_owner':1,'owner':1,'co-owner':1,'admin':1}) {
+        if (ROLE in {'super_owner':1,'owner':1,'co-owner':1,'admin':1,'leerkracht':1}) {
             html += '<td class="cell-actions">';
             html += `<button class="edit-book-btn primary" data-uuid="${b.uuid}">Bewerken</button> `;
             html += `<button class="delete-book-btn danger icon-btn" title="Verwijderen" data-uuid="${b.uuid}">${TRASH_SVG}</button>`;
@@ -90,7 +92,7 @@ function renderSearchDropdown(books) {
 
     resultsDiv.innerHTML = books.map(b =>
         `<div class="book-result" data-uuid="${b.uuid}">
-            <div class="book-info"><span class="book-title">${b.name}</span><span class="book-genre">${b.genre || ''} ${CAN_SEE_CODE && b.code ? '(' + b.code + ')' : ''}</span></div>
+            <div class="book-info"><span class="book-title">${b.name}</span><span class="book-genre">${b.genre || ''}${b.class_name || b.subject ? ' · ' + [b.class_name, b.subject].filter(Boolean).join(' · ') : ''} ${CAN_SEE_CODE && b.code ? '(' + b.code + ')' : ''}</span></div>
             <span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || b.state}</span>
         </div>`
     ).join("");
@@ -136,7 +138,7 @@ function filterBooks() {
     const q = document.getElementById('searchInput').value.toLowerCase();
 
     let filtered = allBooks.filter(b => {
-        if (q && !(b.name || '').toLowerCase().includes(q) && !(b.code || '').toLowerCase().includes(q) && !(b.genre || '').toLowerCase().includes(q)) return false;
+        if (q && !(b.name || '').toLowerCase().includes(q) && !(b.code || '').toLowerCase().includes(q) && !(b.genre || '').toLowerCase().includes(q) && !(b.class_name || '').toLowerCase().includes(q) && !(b.subject || '').toLowerCase().includes(q)) return false;
         return true;
     });
 
@@ -247,6 +249,8 @@ if (document.getElementById('newBookBtn')) {
     document.getElementById('newBookBtn').addEventListener('click', () => {
         document.getElementById('newBookName').value = '';
         document.getElementById('newBookGenre').value = '';
+        document.getElementById('newBookClass').value = '';
+        document.getElementById('newBookSubject').value = '';
         document.getElementById('newBookStatus').className = 'status-message';
         document.getElementById('newBookStatus').textContent = '';
         const codeWrap = document.getElementById('newBookCodeWrap');
@@ -270,7 +274,9 @@ if (document.getElementById('newBookBtn')) {
         statusEl.textContent = '';
         const payload = {
             name: document.getElementById('newBookName').value,
-            genre: document.getElementById('newBookGenre').value
+            genre: document.getElementById('newBookGenre').value,
+            class_name: document.getElementById('newBookClass') ? document.getElementById('newBookClass').value : '',
+            subject: document.getElementById('newBookSubject') ? document.getElementById('newBookSubject').value : ''
         };
         if (BOOK_CODE_SYSTEM === 'custom') {
             payload.code = document.getElementById('newBookCode').value;
@@ -298,6 +304,8 @@ if (document.getElementById('newBookBtn')) {
         document.getElementById('editBookName').value = book.name;
         document.getElementById('editBookGenre').value = book.genre || '';
         document.getElementById('editBookCode').value = book.code || '';
+        if (document.getElementById('editBookClass')) document.getElementById('editBookClass').value = book.class_name || '';
+        if (document.getElementById('editBookSubject')) document.getElementById('editBookSubject').value = book.subject || '';
         document.getElementById('editBookStatus').className = 'status-message';
         document.getElementById('editBookStatus').textContent = '';
         editBookModal.classList.remove('hidden');
@@ -318,7 +326,9 @@ if (document.getElementById('newBookBtn')) {
                 body: JSON.stringify({
                     name: document.getElementById('editBookName').value,
                     genre: document.getElementById('editBookGenre').value,
-                    code: document.getElementById('editBookCode').value
+                    code: document.getElementById('editBookCode').value,
+                    class_name: document.getElementById('editBookClass') ? document.getElementById('editBookClass').value : '',
+                    subject: document.getElementById('editBookSubject') ? document.getElementById('editBookSubject').value : ''
                 })
             });
             const data = await response.json();

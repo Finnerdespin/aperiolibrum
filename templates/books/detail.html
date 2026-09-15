@@ -7,10 +7,12 @@
 
     <h2>{{ book.name }}</h2>
     <div class="book-meta">
-        {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+        {% if role not in ('user',) %}
             <span class="book-meta-item">Code: <strong>{{ book.code or '-' }}</strong></span>
         {% endif %}
         <span class="book-meta-item">Genre: <strong>{{ book.genre or '-' }}</strong></span>
+        <span class="book-meta-item">Klas: <strong>{{ book.class_name or '-' }}</strong></span>
+        <span class="book-meta-item">Vak: <strong>{{ book.subject or '-' }}</strong></span>
         <span class="book-meta-item">Status: <span class="badge {{ book.state }}">{{ {'available': 'Beschikbaar', 'reserved': 'Gereserveerd', 'loaned': 'Uitgeleend'}[book.state] or book.state }}</span></span>
     </div>
 
@@ -33,13 +35,17 @@
         {% elif reserve_allowed %}
             <button class="reserve-btn primary" data-uuid="{{ book.uuid }}">Reserveren</button>
         {% endif %}
-        {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+        {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}
             <button class="book-edit-btn primary"
                     data-uuid="{{ book.uuid }}"
                     data-name="{{ book.name }}"
                     data-genre="{{ book.genre or '' }}"
-                    data-code="{{ book.code or '' }}">Bewerken</button>
-            <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
+                    data-code="{{ book.code or '' }}"
+                    data-class-name="{{ book.class_name or '' }}"
+                    data-subject="{{ book.subject or '' }}">Bewerken</button>
+            {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+                <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
+            {% endif %}
         {% endif %}
     </div>
 
@@ -71,7 +77,7 @@
         <p class="status-message empty-state">Geen actieve reserveringen voor dit boek.</p>
     {% endif %}
 
-    {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+    {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}
         <div id="editBookModal" class="modal-overlay hidden">
             <div class="member-edit-panel">
                 <h3>Boek bewerken</h3>
@@ -86,6 +92,10 @@
                 </select>
                 <label for="editBookCode">Code:</label>
                 <input type="text" id="editBookCode" placeholder="bijv. FVR1">
+                <label for="editBookClass">Klas:</label>
+                <input type="text" id="editBookClass" placeholder="bijv. 3H">
+                <label for="editBookSubject">Vak:</label>
+                <input type="text" id="editBookSubject" placeholder="bijv. Nederlands">
                 <div class="file-actions">
                     <button id="editBookSave" class="primary">Opslaan</button>
                     <button id="editBookCancel">Annuleren</button>

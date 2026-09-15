@@ -12,13 +12,23 @@
         </div>
         <p id="loan-book-selected" class="status-message"></p>
         <label>Lener:</label>
-        <div class="autocomplete-wrap">
-            <input type="text" id="loan-user-search" placeholder="Zoek een lener..." autocomplete="off">
-            <div id="loan-user-results" class="autocomplete-results"></div>
-        </div>
-        <p id="loan-user-selected" class="status-message"></p>
+        {% if role == 'leerkracht' %}
+            <p id="loan-user-selected" class="status-message ok">Je leent uit aan jezelf.</p>
+        {% else %}
+            <div class="autocomplete-wrap">
+                <input type="text" id="loan-user-search" placeholder="Zoek een lener..." autocomplete="off">
+                <div id="loan-user-results" class="autocomplete-results"></div>
+            </div>
+            <p id="loan-user-selected" class="status-message"></p>
+        {% endif %}
         <label for="loan-due">Inleverdatum (standaard 3 weken):</label>
         <input type="date" id="loan-due">
+        {% if role == 'leerkracht' %}
+            <label for="loan-class">Klas:</label>
+            <input type="text" id="loan-class" placeholder="bijv. 3H">
+            <label for="loan-subject">Vak:</label>
+            <input type="text" id="loan-subject" placeholder="bijv. Nederlands">
+        {% endif %}
         <div class="file-actions">
             <button id="loanSave" class="primary">Uitlenen</button>
         </div>
@@ -28,6 +38,9 @@
 
 {% block scripts %}
     <script type="application/json" id="lend-data">{"books": [{% for b in available_books %}{"uuid": {{ b.uuid | tojson }}, "name": {{ b.name | tojson }}, "code": {{ b.code | tojson }}}{{ "," if not loop.last }}{% endfor %}], "users": [{% for u in users %}{"uuid": {{ u.uuid | tojson }}, "name": {{ u.name | tojson }}}{{ "," if not loop.last }}{% endfor %}]}</script>
+    {% if role == 'leerkracht' %}
+        <script type="application/json" id="lend-self">{"uuid": {{ session.get('user') | tojson }}, "name": {{ user_name | tojson }}}</script>
+    {% endif %}
     <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pages/lend.js') }}"></script>
 {% endblock %}
