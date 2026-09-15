@@ -1,3 +1,7 @@
+function esc(str) {
+    return String(str === undefined || str === null ? '' : str).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
 function setupAutocomplete(input, resultsDiv, data, onSelect, onNoMatch) {
     let debounceTimer;
     input.addEventListener('input', () => {
@@ -21,10 +25,10 @@ function setupAutocomplete(input, resultsDiv, data, onSelect, onNoMatch) {
                 }
             } else {
                 resultsDiv.innerHTML = matches.map(m => {
-                    const nameAttr = m.name !== undefined ? ` data-name="${String(m.name).replace(/"/g, '&quot;')}"` : '';
-                    const codePart = m.code ? ' (' + m.code + ')' : '';
-                    const duePart = m.due ? ' (deadline: ' + m.due + ')' : '';
-                    return `<div class="autocomplete-item" data-uuid="${m.uuid}"${nameAttr}${m.due !== undefined && m.due ? ` data-due="${m.due}"` : ''}>${m.name}${codePart}${duePart}</div>`;
+                    const nameAttr = m.name !== undefined ? ` data-name="${esc(m.name).replace(/"/g, '&quot;')}"` : '';
+                    const codePart = m.code ? ' (' + esc(m.code) + ')' : '';
+                    const duePart = m.due ? ' (deadline: ' + esc(m.due) + ')' : '';
+                    return `<div class="autocomplete-item" data-uuid="${esc(m.uuid)}"${nameAttr}${m.due !== undefined && m.due ? ` data-due="${esc(m.due)}"` : ''}>${esc(m.name)}${codePart}${duePart}</div>`;
                 }).join('');
                 resultsDiv.querySelectorAll('.autocomplete-item[data-uuid]').forEach(el => {
                     el.addEventListener('click', () => {

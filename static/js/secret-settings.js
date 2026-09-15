@@ -9,6 +9,10 @@ if (MODE === "panel") {
     const genResult = document.getElementById("genResult");
     const genUrl = document.getElementById("genUrl");
 
+    if (!libSelect || !memberSelect || !genBtn || !genStatus) {
+        throw new Error("Panel-elementen ontbreken");
+    }
+
     fetch("/api/libraries", { credentials: "same-origin" })
         .then(r => (r.ok ? r.json() : Promise.reject()))
         .then(d => {

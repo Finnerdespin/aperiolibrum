@@ -11,6 +11,10 @@ let reserveAllowed = PAGE.dataset.reserveAllowed === 'true';
 
 const STATE_LABELS = { available: 'Beschikbaar', reserved: 'Gereserveerd', loaned: 'Uitgeleend' };
 
+function esc(str) {
+    return String(str === undefined || str === null ? '' : str).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
 function stateClass(state) {
     const s = (state || '').toLowerCase();
     if (s === 'available') return 'badge-available';
@@ -36,17 +40,19 @@ function renderTable(books) {
     countEl.textContent = `${books.length} boek${books.length !== 1 ? 'en' : ''}`;
 
     tbody.innerHTML = books.map(b => {
-        let html = `<tr data-uuid="${b.uuid}" style="cursor:pointer">`;
-        if (CAN_SEE_CODE) html += `<td>${b.code || '-'}</td>`;
-        html += `<td>${b.name}</td>`;
-        html += `<td>${b.genre || '-'}</td>`;
-        html += `<td>${b.class_name || '-'}</td>`;
-        html += `<td>${b.subject || '-'}</td>`;
-        html += `<td><span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || b.state}</span></td>`;
+        let html = `<tr data-uuid="${esc(b.uuid)}" style="cursor:pointer">`;
+        if (CAN_SEE_CODE) html += `<td>${esc(b.code) || '-'}</td>`;
+        html += `<td>${esc(b.name)}</td>`;
+        html += `<td>${esc(b.genre) || '-'}</td>`;
+        html += `<td>${esc(b.class_name) || '-'}</td>`;
+        html += `<td>${esc(b.subject) || '-'}</td>`;
+        html += `<td><span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || esc(b.state)}</span></td>`;
         if (ROLE in {'super_owner':1,'owner':1,'co-owner':1,'admin':1,'leerkracht':1}) {
             html += '<td class="cell-actions">';
-            html += `<button class="edit-book-btn primary" data-uuid="${b.uuid}">Bewerken</button> `;
-            html += `<button class="delete-book-btn danger icon-btn" title="Verwijderen" data-uuid="${b.uuid}">${TRASH_SVG}</button>`;
+            html += `<button class="edit-book-btn primary" data-uuid="${esc(b.uuid)}">Bewerken</button> `;
+            if (ROLE in {'super_owner':1,'owner':1,'co-owner':1,'admin':1}) {
+                html += `<button class="delete-book-btn danger icon-btn" title="Verwijderen" data-uuid="${esc(b.uuid)}">${TRASH_SVG}</button>`;
+            }
             html += '</td>';
         }
         html += '</tr>';
@@ -91,9 +97,9 @@ function renderSearchDropdown(books) {
     }
 
     resultsDiv.innerHTML = books.map(b =>
-        `<div class="book-result" data-uuid="${b.uuid}">
-            <div class="book-info"><span class="book-title">${b.name}</span><span class="book-genre">${b.genre || ''}${b.class_name || b.subject ? ' · ' + [b.class_name, b.subject].filter(Boolean).join(' · ') : ''} ${CAN_SEE_CODE && b.code ? '(' + b.code + ')' : ''}</span></div>
-            <span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || b.state}</span>
+        `<div class="book-result" data-uuid="${esc(b.uuid)}">
+            <div class="book-info"><span class="book-title">${esc(b.name)}</span><span class="book-genre">${esc(b.genre) || ''}${b.class_name || b.subject ? ' · ' + esc([b.class_name, b.subject].filter(Boolean).join(' · ')) : ''} ${CAN_SEE_CODE && b.code ? '(' + esc(b.code) + ')' : ''}</span></div>
+            <span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || esc(b.state)}</span>
         </div>`
     ).join("");
 
@@ -342,36 +348,38 @@ if (document.getElementById('newBookBtn')) {
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') { closeNewBookModal(); editBookModal.classList.add('hidden'); document.getElementById('exportModal').classList.add('hidden'); }
+        if (e.key === 'Escape') { closeNewBookModal(); editBookModal.classList.add('hidden'); if (document.getElementById('exportModal')) document.getElementById('exportModal').classList.add('hidden'); }
     });
 
     const exportModal = document.getElementById('exportModal');
-    document.getElementById('exportBtn').addEventListener('click', () => {
-        const select = document.getElementById('exportGenre');
-        if (select.options.length <= 1) {
-            allGenres.forEach(g => {
-                const opt = document.createElement('option');
-                opt.value = g;
-                opt.textContent = g;
-                select.appendChild(opt);
-            });
-        }
-        exportModal.classList.remove('hidden');
-    });
-    document.getElementById('exportCancel').addEventListener('click', () => exportModal.classList.add('hidden'));
-    exportModal.addEventListener('click', (e) => { if (e.target === exportModal) exportModal.classList.add('hidden'); });
+    if (exportModal && document.getElementById('exportBtn')) {
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            const select = document.getElementById('exportGenre');
+            if (select.options.length <= 1) {
+                allGenres.forEach(g => {
+                    const opt = document.createElement('option');
+                    opt.value = g;
+                    opt.textContent = g;
+                    select.appendChild(opt);
+                });
+            }
+            exportModal.classList.remove('hidden');
+        });
+        document.getElementById('exportCancel').addEventListener('click', () => exportModal.classList.add('hidden'));
+        exportModal.addEventListener('click', (e) => { if (e.target === exportModal) exportModal.classList.add('hidden'); });
 
-    function buildExportUrl(fmt) {
-        const params = new URLSearchParams();
-        document.querySelectorAll('.export-columns input:checked').forEach(cb => params.append('columns', cb.value));
-        const genre = document.getElementById('exportGenre').value;
-        const state = document.getElementById('exportState').value;
-        if (genre) params.set('genre', genre);
-        if (state) params.set('state', state);
-        return `/export/books.${fmt}?${params.toString()}`;
+        function buildExportUrl(fmt) {
+            const params = new URLSearchParams();
+            document.querySelectorAll('.export-columns input:checked').forEach(cb => params.append('columns', cb.value));
+            const genre = document.getElementById('exportGenre').value;
+            const state = document.getElementById('exportState').value;
+            if (genre) params.set('genre', genre);
+            if (state) params.set('state', state);
+            return `/export/books.${fmt}?${params.toString()}`;
+        }
+        document.getElementById('exportCsvBtn').addEventListener('click', () => { window.location.href = buildExportUrl('csv'); exportModal.classList.add('hidden'); });
+        document.getElementById('exportJsonBtn').addEventListener('click', () => { window.location.href = buildExportUrl('json'); exportModal.classList.add('hidden'); });
     }
-    document.getElementById('exportCsvBtn').addEventListener('click', () => { window.location.href = buildExportUrl('csv'); exportModal.classList.add('hidden'); });
-    document.getElementById('exportJsonBtn').addEventListener('click', () => { window.location.href = buildExportUrl('json'); exportModal.classList.add('hidden'); });
 }
 
 init();

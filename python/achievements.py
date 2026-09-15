@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 ACHIEVEMENTS = [
     {"key": "welcome", "name": "Welkom", "description": "Je hebt je account aangemaakt.", "badge": False, "icon": "smile", "xp": 10},
     {"key": "first_loan", "name": "Lener", "description": "Je hebt je eerste boek uitgeleend.", "badge": True, "icon": "book", "xp": 20},
+    {"key": "first_return", "name": "Teruggebracht", "description": "Je hebt je eerste boek teruggebracht.", "badge": True, "icon": "rotate-ccw", "xp": 20},
     {"key": "first_reservation", "name": "Reserveerder", "description": "Je hebt je eerste boek gereserveerd.", "badge": True, "icon": "calendar", "xp": 20},
     {"key": "three_loans", "name": "Vlotte start", "description": "Je hebt 3 boeken uitgeleend.", "badge": False, "icon": "book", "xp": 25},
     {"key": "five_loans", "name": "Boekenworm", "description": "Je hebt 5 boeken uitgeleend.", "badge": True, "icon": "book", "xp": 35},
