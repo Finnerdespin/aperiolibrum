@@ -552,7 +552,7 @@ def loans_menu():
         pass
 
     try:
-        if role == "leerkracht":
+        if role in ("leerkracht", "user"):
             loan_query = sql.SQL("""SELECT b.name, {0}, l.loaned_at, l.due_date, l.book_uuid, l.user_uuid, l.class_name, l.subject
                        FROM {1} l
                        JOIN {2} b ON b.uuid = l.book_uuid

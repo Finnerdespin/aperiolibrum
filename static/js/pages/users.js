@@ -37,6 +37,10 @@ function getAllowedRoles() {
     return ['user'];
 }
 
+function esc(str) {
+    return String(str === undefined || str === null ? '' : str).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
 function fullName(m) {
     return [m.first_name, m.middle_name, m.last_name].filter(Boolean).join(' ');
 }
@@ -52,26 +56,26 @@ function renderTable(members) {
     }
 
     countEl.classList.remove('hidden');
-    countEl.textContent = `${members.length} lid${members.length !== 1 ? 'leden' : ''}`;
+    countEl.textContent = `${members.length} ${members.length === 1 ? 'lid' : 'leden'}`;
 
     tbody.innerHTML = members.map(m => {
-        let html = `<tr data-uuid="${m.uuid}" style="cursor:pointer">`;
-        html += `<td>${m.code || '-'}</td>`;
+        let html = `<tr data-uuid="${esc(m.uuid)}" style="cursor:pointer">`;
+        html += `<td>${esc(m.code) || '-'}</td>`;
         const badgePills = (m.badges || []).map(b => {
             const label = BADGE_LABELS[b] || b;
-            return `<span class="badge-pill" title="Badge: ${label}">${label}</span>`;
+            return `<span class="badge-pill" title="Badge: ${esc(label)}">${esc(label)}</span>`;
         }).join('');
         const avatarHtml = m.avatar
-            ? `<span class="avatar-thumb"><img src="${m.avatar}" alt="Profielfoto van ${fullName(m)}"></span>`
+            ? `<span class="avatar-thumb"><img src="${esc(m.avatar)}" alt="Profielfoto van ${esc(fullName(m))}"></span>`
             : '';
-        html += `<td><span class="member-cell">${avatarHtml}<a href="/members/${m.uuid}/">${fullName(m)}</a></span>${badgePills ? `<div class="badge-row">${badgePills}</div>` : ''}</td>`;
-        html += `<td>${ROLE_LABELS[m.role] || m.role}</td>`;
-        if (IS_TOP_ROLE) html += `<td>${m.missed}</td>`;
+        html += `<td><span class="member-cell">${avatarHtml}<a href="/members/${esc(m.uuid)}/">${esc(fullName(m))}</a></span>${badgePills ? `<div class="badge-row">${badgePills}</div>` : ''}</td>`;
+        html += `<td>${esc(ROLE_LABELS[m.role] || m.role)}</td>`;
+        if (IS_TOP_ROLE) html += `<td>${esc(m.missed)}</td>`;
         if (ROLE in {'owner':1, 'super_owner':1, 'co-owner':1, 'admin':1}) {
             html += '<td class="cell-actions">';
-            html += `<button class="edit-member-btn primary" data-uuid="${m.uuid}">Bewerken</button> `;
+            html += `<button class="edit-member-btn primary" data-uuid="${esc(m.uuid)}">Bewerken</button> `;
             if (IS_TOP_ROLE && m.uuid !== CURRENT_USER_UUID) {
-                html += `<button class="delete-member-btn danger icon-btn" title="Verwijderen" data-uuid="${m.uuid}">${TRASH_SVG}</button>`;
+                html += `<button class="delete-member-btn danger icon-btn" title="Verwijderen" data-uuid="${esc(m.uuid)}">${TRASH_SVG}</button>`;
             }
             html += '</td>';
         }
@@ -128,8 +132,8 @@ function openSearchDropdown() {
         resultsDiv.innerHTML = '<div class="book-result empty">Geen resultaten</div>';
     } else {
         resultsDiv.innerHTML = matches.map(m =>
-            `<div class="book-result" data-uuid="${m.uuid}" style="cursor:pointer">
-                <div class="book-info"><span class="book-title">${fullName(m)}</span><span class="book-genre">${m.code ? '(' + m.code + ')' : ''} &middot; ${ROLE_LABELS[m.role] || m.role}</span></div>
+            `<div class="book-result" data-uuid="${esc(m.uuid)}" style="cursor:pointer">
+                <div class="book-info"><span class="book-title">${esc(fullName(m))}</span><span class="book-genre">${esc(m.code || '') ? '(' + esc(m.code) + ')' : ''} &middot; ${esc(ROLE_LABELS[m.role] || m.role)}</span></div>
             </div>`
         ).join('');
         resultsDiv.querySelectorAll('.book-result[data-uuid]').forEach(el => {
@@ -180,7 +184,17 @@ if (document.getElementById('newMemberBtn')) {
         document.getElementById('editMemberStatus').className = 'status-message';
         document.getElementById('editMemberStatus').textContent = '';
         populateRoleSelect('editRole');
-        document.getElementById('editRole').value = member.role;
+        const editRoleEl = document.getElementById('editRole');
+        if (allowedRoles.includes(member.role)) {
+            editRoleEl.value = member.role;
+        } else {
+            const opt = document.createElement('option');
+            opt.value = member.role;
+            opt.textContent = ROLE_LABELS[member.role] || member.role;
+            opt.disabled = true;
+            editRoleEl.appendChild(opt);
+            editRoleEl.value = member.role;
+        }
         editMemberModal.classList.remove('hidden');
         document.getElementById('editFirstName').focus();
     }

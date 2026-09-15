@@ -118,7 +118,7 @@ def save_discord_webhook():
     data = request.get_json(silent=True) or {}
     webhook_url = (data.get("webhook_url") or "").strip()
 
-    if webhook_url and not re.match(r"https://discord(?:\.api_routes)?\.com/api/webhooks/\d+/.+", webhook_url):
+    if webhook_url and not re.match(r"https://discord\.com/api/webhooks/\d+/.+", webhook_url):
         return jsonify({"status": "fail", "message": "This does not look like a valid Discord webhook URL"}), 400
 
     try:
@@ -1086,6 +1086,13 @@ def update_member_role(user_uuid):
         if current_role == "owner" and not is_allowed_to("owner"):
             return jsonify({"status": "fail", "message": "Alleen de eigenaar kan de rol van een eigenaar wijzigen"}), 403
 
+        actor_rank = roles.get(str(session.get("user_role")), 0)
+        target_rank = roles.get(str(current_role), 0)
+        if actor_rank < target_rank:
+            return jsonify({"status": "fail", "message": "Je kunt de rol van een lid met een hogere rol niet wijzigen"}), 403
+        if actor_rank < roles.get(new_role, 0):
+            return jsonify({"status": "fail", "message": "Je kunt deze rol niet toekennen"}), 403
+
         sql_execute(
             sql.SQL("UPDATE {0} SET role = %s WHERE uuid = %s").format(find_table("db_users", library)),
             (new_role, user_uuid),
@@ -1640,7 +1647,7 @@ def quick_add_user():
     if len(first_name) > 60 or len(last_name) > 60:
         return jsonify({"status": "fail", "message": "De ingevulde naam is te lang."}), 400
 
-    full_name = f"{first_name} {middle_name or ''} {last_name}".strip()
+    full_name = " ".join(part for part in (first_name, middle_name, last_name) if part)
 
     try:
         existing = sql_command(
@@ -2028,6 +2035,9 @@ def forgot_password():
     expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
 
     try:
+        sql_execute(
+            "DELETE FROM password_reset_tokens WHERE expires_at < NOW()",
+        )
         sql_execute(
             "INSERT INTO password_reset_tokens (user_uuid, library, token, expires_at) VALUES (%s, %s, %s, %s)",
             (str(user_uuid), library, token, expires_at),
@@ -2421,7 +2431,7 @@ def import_users():
                 conflicts.append(f"{first_name} {last_name}")
                 continue
 
-            full = f"{first_name} {middle_name or ''} {last_name}".strip().lower()
+            full = " ".join(part for part in (first_name, middle_name, last_name) if part).lower()
             if role not in ("user", "leerkracht", "admin", "co-owner", "owner"):
                 role = "user"
 
