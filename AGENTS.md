@@ -35,6 +35,16 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - `logged_in()` (utils.py) is `bool(session.get("library") and session.get("user"))`. `role` is injected globally via a context_processor in `app.py`.
 - Per-user auth flags (like `is_beta`) follow the same pattern: a boolean column on `db_users.<lib>` read into the session in **all three** login flows and gated server-side. Example: `can_report` (bug-melder) — set a non-`super_owner`-editable flag like this: `super_owner` toggles it in Geheime instellingen, and pages/endpoints re-check it from the DB so stale sessions can't bypass it.
 
+## Subscriptions (beta-paywall feature-gating)
+- Elke bibliotheek heeft een abonnement: `all_dbs.subscription` = `starter`, `pro` of `ultra` (DEFAULT `'starter'`). Uitzetten/verhogen kan via Supabase SQL of nieuw beheer-UI.
+- Feature-gating per tier zit in het schema **`subscriptions`**: tabellen `Starter`, `Pro`, `Ultra`, elk met één BOOLEAN-kolom per feature (`id` = 1 = de single config-rij). Kolom `true` ⇒ feature beschikbaar op dat niveau.
+- **Bij ELKE nieuwe functie vraag je de gebruiker welk minimum-abonnement vereist is**, en maak je daarna:
+  1. de feature-kolom aan op de drie tier-tabellen (`subscriptions.Starter/Pro/Ultra`),
+  2. zet je de feature op `true` voor de tiers die het mogen,
+  3. gate je de functie server-side met `subscription_allows("<feature>")` (python/utils.py) — fail-closed (zonder kolom = overal uit).
+- Bestaande feature-kolommen (initieel): `boeken`, `uitleningen`, `leden` (starter+); `reserveringen`, `statistieken`, `exports`, `e-mail_meldingen` (pro+); `discord`, `prestaties`, `geheime_instellingen` (ultra). Beide huidige bibs staan op `ultra`.
+- Migratiescript: `test/create_subscriptions.py` (gitignored, idempotent).
+
 ## Error handling contract (app.py)
 - `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either.
 

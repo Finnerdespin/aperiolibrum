@@ -29,6 +29,10 @@ EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 roles = {"super_owner": 5, "owner": 4, "co-owner": 3, "admin": 2, "leerkracht": 1, "user": 0}
 ROLE_LABELS = {"super_owner": "Super-eigenaar", "owner": "Eigenaar", "co-owner": "Co-eigenaar", "admin": "Beheerder", "leerkracht": "Leerkracht", "user": "Lener"}
 
+# SUBSCRIPTION VARS
+SUBSCRIPTION_LEVELS = {"starter": 0, "pro": 1, "ultra": 2}
+SUBSCRIPTION_TIERS = {"starter": "Starter", "pro": "Pro", "ultra": "Ultra"}
+
 
 def csv_response(filename, header, rows):
     """Geeft rijen terug als downloadbare CSV."""
@@ -104,6 +108,41 @@ def library_beta_always_on(library):
         logger.exception("Database error bij library_beta_always_on")
         return False
     return bool(rows and rows[0][0])
+
+
+def library_subscription(library):
+    """Geeft het abonnement van een bibliotheek terug ('starter', 'pro' of 'ultra')."""
+    try:
+        rows = sql_command("SELECT subscription FROM all_dbs WHERE name_db = %s", (library,))
+    except Exception:
+        logger.exception("Database error bij library_subscription")
+        return "starter"
+    value = rows[0][0] if rows and rows[0][0] else "starter"
+    return value if value in SUBSCRIPTION_LEVELS else "starter"
+
+
+def subscription_allows(feature, library=None):
+    """Zet een feature-functie aan/uit op basis van het abonnement van de bibliotheek.
+
+    Elke feature heeft een BOOLEAN-kolom in `subscriptions.<Tier>`. Bij een nieuw
+    feature MOET die kolom in de tier-tabellen (Starter/Pro/Ultra) aangemaakt worden;
+    zonder kolom is het feature op geen enkel niveau beschikbaar (fail-closed).
+    """
+    library = library or session.get("library")
+    if not library:
+        return False
+    tier = SUBSCRIPTION_TIERS.get(library_subscription(library), "Starter")
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT {0} FROM {1} WHERE id = 1").format(
+                sql.Identifier(feature),
+                sql.Identifier("subscriptions", tier),
+            )
+        )
+    except Exception:
+        logger.exception("Database error bij subscription_allows")
+        return False
+    return bool(rows and rows[0] and rows[0][0])
 
 
 def email_allowed(email, suffix):
