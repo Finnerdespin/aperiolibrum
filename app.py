@@ -20,7 +20,6 @@ from python.daily_emails import start_daily_email_scheduler
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
 app.config.update(
-    SESSION_COOKIE_SECURE=True,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
 )
@@ -46,6 +45,19 @@ def set_rls_library():
     lib = session.get("library")
     if lib:
         set_current_library(lib)
+
+
+@app.before_request
+def set_session_cookie_secure():
+    """Zet de Secure-vlag op de sessie-cookie alleen over HTTPS.
+
+    Lokaal draait de app over HTTP (zonder TTL-terminatie), waar browsers
+    een Secure-cookie weigeren — daardoor zou je na het inloggen direct
+    uitgelogd worden. Op Render (HTTPS, achter proxy) blijft de cookie
+    gewoon Secure.
+    """
+    forwarded_https = request.headers.get("X-Forwarded-Proto", "").lower().split(",")[0].strip() == "https"
+    app.config["SESSION_COOKIE_SECURE"] = bool(request.is_secure or forwarded_https)
 
 
 @app.after_request

@@ -144,11 +144,11 @@ def book_detail(book_uuid):
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code, class_name, subject FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            sql.SQL("SELECT uuid, name, state, genre, code FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if rows:
-            book = {"uuid": str(rows[0][0]), "name": rows[0][1], "state": rows[0][2], "genre": rows[0][3], "code": rows[0][4], "class_name": rows[0][5], "subject": rows[0][6]}
+            book = {"uuid": str(rows[0][0]), "name": rows[0][1], "state": rows[0][2], "genre": rows[0][3], "code": rows[0][4]}
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
@@ -910,7 +910,7 @@ def export_books():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
-    all_cols = ["code", "name", "genre", "state", "class_name", "subject"]
+    all_cols = ["code", "name", "genre", "state"]
     cols = request.args.getlist("columns") or all_cols
     cols = [c for c in cols if c in all_cols]
     if not cols:
@@ -954,7 +954,7 @@ def export_books_json():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
-    all_cols = ["code", "name", "genre", "state", "class_name", "subject"]
+    all_cols = ["code", "name", "genre", "state"]
     cols = request.args.getlist("columns") or all_cols
     cols = [c for c in cols if c in all_cols]
     if not cols:

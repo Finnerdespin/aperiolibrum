@@ -22,8 +22,6 @@
                     <label><input type="checkbox" value="name" checked> Naam</label>
                     <label><input type="checkbox" value="genre" checked> Genre</label>
                     <label><input type="checkbox" value="state" checked> Status</label>
-                    <label><input type="checkbox" value="class_name" checked> Klas</label>
-                    <label><input type="checkbox" value="subject" checked> Vak</label>
                 </div>
                 <label>Filter op genre:</label>
                 <select id="exportGenre">
@@ -66,8 +64,6 @@
                     {% if role not in ('user',) %}<th>Code</th>{% endif %}
                     <th>Titel</th>
                     <th>Genre</th>
-                    <th>Klas</th>
-                    <th>Vak</th>
                     <th>Status</th>
                     {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}<th>Acties</th>{% endif %}
                 </tr>
@@ -93,10 +89,6 @@
                     <label for="newBookCode">Code:</label>
                     <input type="text" id="newBookCode" placeholder="bijv. ISBN12345">
                 </div>
-                <label for="newBookClass">Klas:</label>
-                <input type="text" id="newBookClass" placeholder="bijv. 3H">
-                <label for="newBookSubject">Vak:</label>
-                <input type="text" id="newBookSubject" placeholder="bijv. Nederlands">
                 <div class="file-actions">
                     <button id="newBookSave" class="primary">Toevoegen</button>
                     <button id="newBookCancel">Annuleren</button>
@@ -116,10 +108,6 @@
                 </select>
                 <label for="editBookCode">Code:</label>
                 <input type="text" id="editBookCode" placeholder="bijv. FVR1">
-                <label for="editBookClass">Klas:</label>
-                <input type="text" id="editBookClass" placeholder="bijv. 3H">
-                <label for="editBookSubject">Vak:</label>
-                <input type="text" id="editBookSubject" placeholder="bijv. Nederlands">
                 <div class="file-actions">
                     <button id="editBookSave" class="primary">Opslaan</button>
                     <button id="editBookCancel">Annuleren</button>

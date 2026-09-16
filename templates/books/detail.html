@@ -11,8 +11,6 @@
             <span class="book-meta-item">Code: <strong>{{ book.code or '-' }}</strong></span>
         {% endif %}
         <span class="book-meta-item">Genre: <strong>{{ book.genre or '-' }}</strong></span>
-        <span class="book-meta-item">Klas: <strong>{{ book.class_name or '-' }}</strong></span>
-        <span class="book-meta-item">Vak: <strong>{{ book.subject or '-' }}</strong></span>
         <span class="book-meta-item">Status: <span class="badge {{ book.state }}">{{ {'available': 'Beschikbaar', 'reserved': 'Gereserveerd', 'loaned': 'Uitgeleend'}[book.state] or book.state }}</span></span>
     </div>
 
@@ -40,9 +38,7 @@
                     data-uuid="{{ book.uuid }}"
                     data-name="{{ book.name }}"
                     data-genre="{{ book.genre or '' }}"
-                    data-code="{{ book.code or '' }}"
-                    data-class-name="{{ book.class_name or '' }}"
-                    data-subject="{{ book.subject or '' }}">Bewerken</button>
+                    data-code="{{ book.code or '' }}">Bewerken</button>
             {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
             {% endif %}
@@ -92,10 +88,6 @@
                 </select>
                 <label for="editBookCode">Code:</label>
                 <input type="text" id="editBookCode" placeholder="bijv. FVR1">
-                <label for="editBookClass">Klas:</label>
-                <input type="text" id="editBookClass" placeholder="bijv. 3H">
-                <label for="editBookSubject">Vak:</label>
-                <input type="text" id="editBookSubject" placeholder="bijv. Nederlands">
                 <div class="file-actions">
                     <button id="editBookSave" class="primary">Opslaan</button>
                     <button id="editBookCancel">Annuleren</button>

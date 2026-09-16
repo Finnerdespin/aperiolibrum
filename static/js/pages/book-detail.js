@@ -35,10 +35,6 @@ if (document.getElementById('editBookModal')) {
             document.getElementById('editBookName').value = button.dataset.name;
             document.getElementById('editBookGenre').value = button.dataset.genre;
             document.getElementById('editBookCode').value = button.dataset.code;
-            const classInput = document.getElementById('editBookClass');
-            const subjectInput = document.getElementById('editBookSubject');
-            if (classInput) classInput.value = button.dataset.className || '';
-            if (subjectInput) subjectInput.value = button.dataset.subject || '';
             document.getElementById('editBookStatus').className = 'status-message';
             document.getElementById('editBookStatus').textContent = '';
             editBookModal.classList.remove('hidden');
@@ -72,9 +68,7 @@ if (document.getElementById('editBookModal')) {
                 body: JSON.stringify({
                     name: document.getElementById('editBookName').value,
                     genre: document.getElementById('editBookGenre').value,
-                    code: document.getElementById('editBookCode').value,
-                    class_name: document.getElementById('editBookClass') ? document.getElementById('editBookClass').value : '',
-                    subject: document.getElementById('editBookSubject') ? document.getElementById('editBookSubject').value : ''
+                    code: document.getElementById('editBookCode').value
                 })
             });
             const data = await response.json();
