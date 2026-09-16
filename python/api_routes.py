@@ -1701,6 +1701,9 @@ def create_loan():
     if not book_uuid or not user_uuid:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
+    if role == "leerkracht" and (not class_name or not subject):
+        return jsonify({"status": "fail", "message": "Klas en vak zijn verplicht bij het uitlenen"}), 400
+
     my_uuid = session.get("user")
     if role == "leerkracht" and str(user_uuid) != str(my_uuid):
         return jsonify({"status": "fail", "message": "Een leerkracht kan alleen aan zichzelf uitlenen"}), 403
@@ -1927,9 +1930,9 @@ def api_books_all():
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code, class_name, subject FROM {} ORDER BY name").format(find_table("books", library))
+            sql.SQL("SELECT uuid, name, state, genre, code FROM {} ORDER BY name").format(find_table("books", library))
         )
-        books = [{"uuid": str(r[0]), "name": r[1], "state": r[2], "genre": r[3], "class_name": r[5], "subject": r[6], **({"code": r[4]} if include_code else {})} for r in rows]
+        books = [{"uuid": str(r[0]), "name": r[1], "state": r[2], "genre": r[3], **({"code": r[4]} if include_code else {})} for r in rows]
     except Exception:
         logger.exception("Database error bij api_books_all (books fetch)")
         books = []
@@ -2129,8 +2132,6 @@ def create_book():
     name = (data.get("name") or "").strip()
     genre = (data.get("genre") or "").strip() or None
     code_override = (data.get("code") or "").strip() or None
-    class_name = (data.get("class_name") or "").strip() or None
-    subject = (data.get("subject") or "").strip() or None
     if not name:
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
 
@@ -2163,7 +2164,7 @@ def create_book():
     try:
         sql_transaction(
             [
-                (sql.SQL("INSERT INTO {0} (name, genre, state, code, class_name, subject) VALUES (%s, %s, 'available', %s, %s, %s)").format(find_table("books", library)), (name, genre, code, class_name, subject)),
+                (sql.SQL("INSERT INTO {0} (name, genre, state, code) VALUES (%s, %s, 'available', %s)").format(find_table("books", library)), (name, genre, code)),
                 (sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(find_table("genres", library)), (genre,)),
             ]
         )
@@ -2185,8 +2186,6 @@ def edit_book(book_uuid):
     new_name = (data.get("name") or "").strip()
     new_genre = (data.get("genre") or "").strip() or None
     code_override = (data.get("code") or "").strip() or None
-    new_class_name = (data.get("class_name") or "").strip() or None
-    new_subject = (data.get("subject") or "").strip() or None
     if not new_name:
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
 
@@ -2234,15 +2233,15 @@ def edit_book(book_uuid):
                             code = f"{prefix}{next_code(find_table('books', library), prefix)}"
 
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s, class_name = %s, subject = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_genre, code, new_class_name, new_subject, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_genre, code, book_uuid))
             )
         elif code_override is not None:
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, code = %s, class_name = %s, subject = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, code_override, new_class_name, new_subject, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, code = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, code_override, book_uuid))
             )
         else:
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, class_name = %s, subject = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_class_name, new_subject, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, book_uuid))
             )
 
         sql_transaction(queries)

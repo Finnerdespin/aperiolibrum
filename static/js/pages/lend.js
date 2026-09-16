@@ -81,8 +81,15 @@ document.getElementById('loanSave').addEventListener('click', async () => {
 
     const payload = {book_uuid: selectedBook.uuid, user_uuid: selectedUser.uuid, due_date: due.value};
     if (SELF_DATA) {
-        if (document.getElementById('loan-class')) payload.class_name = document.getElementById('loan-class').value;
-        if (document.getElementById('loan-subject')) payload.subject = document.getElementById('loan-subject').value;
+        const className = document.getElementById('loan-class') ? document.getElementById('loan-class').value.trim() : '';
+        const subject = document.getElementById('loan-subject') ? document.getElementById('loan-subject').value.trim() : '';
+        if (!className || !subject) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = 'Klas en vak zijn verplicht.';
+            return;
+        }
+        payload.class_name = className;
+        payload.subject = subject;
     }
 
     try {
