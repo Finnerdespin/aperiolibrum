@@ -127,7 +127,13 @@ def books_menu():
         logger.exception("Database error")
         pass
 
-    return render_template("books/main.html", active="books", reserve_allowed=True, book_code_system=book_code_system)
+    return render_template(
+        "books/main.html",
+        active="books",
+        reserve_allowed=True,
+        book_code_system=book_code_system,
+        google_books_allowed=subscription_allows("google_books"),
+    )
 
 
 @non_api_routes.route("/books/<book_uuid>/")
@@ -144,11 +150,21 @@ def book_detail(book_uuid):
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            sql.SQL("SELECT uuid, name, state, genre, code, author, publication_year, cover_url, isbn FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if rows:
-            book = {"uuid": str(rows[0][0]), "name": rows[0][1], "state": rows[0][2], "genre": rows[0][3], "code": rows[0][4]}
+            book = {
+                "uuid": str(rows[0][0]),
+                "name": rows[0][1],
+                "state": rows[0][2],
+                "genre": rows[0][3],
+                "code": rows[0][4],
+                "author": rows[0][5],
+                "publication_year": rows[0][6],
+                "cover_url": rows[0][7],
+                "isbn": rows[0][8],
+            }
     except psycopg.Error as e:
         logger.exception("Database error")
         pass

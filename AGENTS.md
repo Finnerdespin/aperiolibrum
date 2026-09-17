@@ -42,7 +42,7 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
   1. de feature-kolom aan op de drie tier-tabellen (`subscriptions.Starter/Pro/Ultra`),
   2. zet je de feature op `true` voor de tiers die het mogen,
   3. gate je de functie server-side met `subscription_allows("<feature>")` (python/utils.py) — fail-closed (zonder kolom = overal uit).
-- Bestaande feature-kolommen (initieel): `boeken`, `uitleningen`, `leden` (starter+); `reserveringen`, `statistieken`, `exports`, `e-mail_meldingen` (pro+); `discord`, `prestaties`, `geheime_instellingen` (ultra). Beide huidige bibs staan op `ultra`.
+- Bestaande feature-kolommen (initieel): `boeken`, `uitleningen`, `leden` (starter+); `reserveringen`, `statistieken`, `exports`, `e-mail_meldingen`, `google_books` (pro+); `discord`, `prestaties`, `geheime_instellingen` (ultra). `google_books` vult bij het toevoegen van een boek titel/auteur/jaar/ISBN/cover via de Google Books API (`/api/books/lookup`, key in `GOOGLE_BOOKS_API`); de cover wordt opgeslagen in Supabase Storage bucket `book_covers` (objectnaam = `book_uuid`), `books.<lib>.cover_url` bevat de publieke Storage-URL. Beide huidige bibs staan op `ultra`.
 - Migratiescript: `test/create_subscriptions.py` (gitignored, idempotent).
 
 ## Error handling contract (app.py)

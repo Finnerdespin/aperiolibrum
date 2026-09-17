@@ -16,6 +16,7 @@ from python.utils import _save_session_user
 from python.mail import send_email
 from python.non_api_routes import csrf
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
+from python.google_books import search_books
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.achievements import (
     ACHIEVEMENT_BY_KEY,
@@ -1930,9 +1931,19 @@ def api_books_all():
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code FROM {} ORDER BY name").format(find_table("books", library))
+            sql.SQL("SELECT uuid, name, state, genre, code, author, publication_year, cover_url, isbn FROM {} ORDER BY name").format(find_table("books", library))
         )
-        books = [{"uuid": str(r[0]), "name": r[1], "state": r[2], "genre": r[3], **({"code": r[4]} if include_code else {})} for r in rows]
+        books = [{
+            "uuid": str(r[0]),
+            "name": r[1],
+            "state": r[2],
+            "genre": r[3],
+            "author": r[5] or None,
+            "publication_year": r[6],
+            "cover_url": r[7] or None,
+            "isbn": r[8] or None,
+            **({"code": r[4]} if include_code else {}),
+        } for r in rows]
     except Exception:
         logger.exception("Database error bij api_books_all (books fetch)")
         books = []
@@ -2121,6 +2132,23 @@ def reset_password():
     return jsonify({"status": "success", "message": "Wachtwoord succesvol gewijzigd. Je kunt nu inloggen."}), 200
 
 
+@api_routes.route("/api/books/lookup")
+def api_books_lookup():
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    if not subscription_allows("google_books"):
+        return jsonify({"status": "fail", "message": "Niet beschikbaar op dit abonnement"}), 403
+
+    query = (request.args.get("q") or "").strip()
+    if not query or len(query) > 100:
+        return jsonify({"status": "fail", "message": "Geef een zoekterm op"}), 400
+
+    results = search_books(query)
+    return jsonify({"status": "success", "results": results}), 200
+
+
 @api_routes.route("/api/books", methods=["POST"])
 def create_book():
     library = session.get("library")
@@ -2132,6 +2160,14 @@ def create_book():
     name = (data.get("name") or "").strip()
     genre = (data.get("genre") or "").strip() or None
     code_override = (data.get("code") or "").strip() or None
+    author = (data.get("author") or "").strip() or None
+    isbn = (data.get("isbn") or "").strip() or None
+    cover_url = (data.get("cover_url") or "").strip() or None
+    publication_year = data.get("publication_year")
+    try:
+        publication_year = int(publication_year)
+    except (TypeError, ValueError):
+        publication_year = None
     if not name:
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
 
@@ -2161,16 +2197,32 @@ def create_book():
             if prefix:
                 code = f"{prefix}{next_code(find_table('books', library), prefix)}"
 
+    book_uuid = str(uuid4())
     try:
         sql_transaction(
             [
-                (sql.SQL("INSERT INTO {0} (name, genre, state, code) VALUES (%s, %s, 'available', %s)").format(find_table("books", library)), (name, genre, code)),
+                (sql.SQL("INSERT INTO {0} (uuid, name, genre, state, code, author, publication_year, isbn) VALUES (%s, %s, %s, 'available', %s, %s, %s, %s)").format(find_table("books", library)), (book_uuid, name, genre, code, author, publication_year, isbn)),
                 (sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(find_table("genres", library)), (genre,)),
             ]
         )
     except Exception:
         logger.exception("Database error bij create_book")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if cover_url:
+        try:
+            from python.google_books import download_cover
+            from python.storage import upload_book_cover
+            cover = download_cover(cover_url)
+            if cover:
+                img_bytes, mime = cover
+                public_url = upload_book_cover(book_uuid, img_bytes, mime)
+                sql_execute(
+                    sql.SQL("UPDATE {0} SET cover_url = %s WHERE uuid = %s").format(find_table("books", library)),
+                    (public_url, book_uuid),
+                )
+        except Exception:
+            logger.exception("Cover verwerking mislukt voor %s", book_uuid)
 
     return jsonify({"status": "success", "message": "Boek toegevoegd"}), 200
 
@@ -2278,6 +2330,12 @@ def delete_book(book_uuid):
     except Exception:
         logger.exception("Database error bij delete_book")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    try:
+        from python.storage import delete_book_cover
+        delete_book_cover(book_uuid)
+    except Exception:
+        logger.exception("Cover-opschoning mislukt bij delete_book")
 
     return jsonify({"status": "success", "message": "Boek verwijderd"}), 200
 
