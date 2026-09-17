@@ -6,11 +6,17 @@
     <p><a href="{{ url_for('non_api_routes.books_menu') }}" class="back-link">&larr; Terug naar boeken</a></p>
 
     <h2>{{ book.name }}</h2>
+    {% if book.cover_url %}
+        <img src="{{ book.cover_url }}" alt="Cover van {{ book.name }}" class="book-cover">
+    {% endif %}
     <div class="book-meta">
         {% if role not in ('user',) %}
             <span class="book-meta-item">Code: <strong>{{ book.code or '-' }}</strong></span>
         {% endif %}
         <span class="book-meta-item">Genre: <strong>{{ book.genre or '-' }}</strong></span>
+        <span class="book-meta-item">Auteur: <strong>{{ book.author or '-' }}</strong></span>
+        <span class="book-meta-item">Jaar: <strong>{{ book.publication_year or '-' }}</strong></span>
+        <span class="book-meta-item">ISBN: <strong>{{ book.isbn or '-' }}</strong></span>
         <span class="book-meta-item">Status: <span class="badge {{ book.state }}">{{ {'available': 'Beschikbaar', 'reserved': 'Gereserveerd', 'loaned': 'Uitgeleend'}[book.state] or book.state }}</span></span>
     </div>
 

@@ -42,7 +42,7 @@ function renderTable(books) {
     tbody.innerHTML = books.map(b => {
         let html = `<tr data-uuid="${esc(b.uuid)}" style="cursor:pointer">`;
         if (CAN_SEE_CODE) html += `<td>${esc(b.code) || '-'}</td>`;
-        html += `<td>${esc(b.name)}</td>`;
+        html += `<td>${esc(b.name)}${b.author ? '<span class="book-title-sub">' + esc(b.author) + '</span>' : ''}</td>`;
         html += `<td>${esc(b.genre) || '-'}</td>`;
         html += `<td><span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || esc(b.state)}</span></td>`;
         if (ROLE in {'super_owner':1,'owner':1,'co-owner':1,'admin':1,'leerkracht':1}) {
@@ -255,6 +255,25 @@ if (document.getElementById('newBookBtn')) {
         document.getElementById('newBookGenre').value = '';
         document.getElementById('newBookStatus').className = 'status-message';
         document.getElementById('newBookStatus').textContent = '';
+        clearGoogleFields();
+        const googleQuery = document.getElementById('newBookGoogleQuery');
+        if (googleQuery) googleQuery.value = '';
+        const googleResults = document.getElementById('newBookGoogleResults');
+        if (googleResults) {
+            googleResults.classList.add('hidden');
+            googleResults.innerHTML = '';
+        }
+        const googleStatus = document.getElementById('newBookGoogleStatus');
+        if (googleStatus) {
+            googleStatus.className = 'status-message';
+            googleStatus.textContent = '';
+        }
+        const authorField = document.getElementById('newBookAuthor');
+        if (authorField) authorField.value = '';
+        const yearField = document.getElementById('newBookYear');
+        if (yearField) yearField.value = '';
+        const isbnField = document.getElementById('newBookIsbn');
+        if (isbnField) isbnField.value = '';
         const codeWrap = document.getElementById('newBookCodeWrap');
         if (BOOK_CODE_SYSTEM === 'custom') {
             codeWrap.style.display = 'block';
@@ -270,6 +289,81 @@ if (document.getElementById('newBookBtn')) {
     document.getElementById('newBookCancel').addEventListener('click', closeNewBookModal);
     newBookModal.addEventListener('click', (e) => { if (e.target === newBookModal) closeNewBookModal(); });
 
+    function clearGoogleFields() {
+        const coverWrap = document.getElementById('newBookCoverWrap');
+        if (coverWrap) coverWrap.classList.add('hidden');
+        const preview = document.getElementById('newBookCoverPreview');
+        if (preview) preview.removeAttribute('src');
+        const coverUrl = document.getElementById('newBookCoverUrl');
+        if (coverUrl) coverUrl.value = '';
+    }
+
+    function fillGoogleFields(result) {
+        document.getElementById('newBookName').value = result.name || '';
+        document.getElementById('newBookAuthor').value = result.author || '';
+        document.getElementById('newBookYear').value = result.publication_year || '';
+        document.getElementById('newBookIsbn').value = result.isbn || '';
+        document.getElementById('newBookCoverUrl').value = result.cover_url || '';
+        const statusEl = document.getElementById('newBookGoogleStatus');
+        statusEl.className = 'status-message';
+        statusEl.textContent = 'Ingevuld vanuit Google Books. Genre stel je zelf in.';
+        document.getElementById('newBookGoogleResults').classList.add('hidden');
+        if (result.cover_url) {
+            document.getElementById('newBookCoverPreview').src = result.cover_url;
+            document.getElementById('newBookCoverWrap').classList.remove('hidden');
+        }
+    }
+
+    const googleSearchBtn = document.getElementById('newBookGoogleSearch');
+    if (googleSearchBtn) {
+        googleSearchBtn.addEventListener('click', async () => {
+            const statusEl = document.getElementById('newBookGoogleStatus');
+            const resultsEl = document.getElementById('newBookGoogleResults');
+            const query = document.getElementById('newBookGoogleQuery').value.trim();
+            if (!query) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = 'Geef eerst een titel op.';
+                return;
+            }
+            statusEl.className = 'status-message';
+            statusEl.textContent = 'Zoeken...';
+            resultsEl.classList.add('hidden');
+            resultsEl.innerHTML = '';
+            try {
+                const response = await fetch('/api/books/lookup?q=' + encodeURIComponent(query));
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Zoeken mislukt');
+                if (!data.results.length) {
+                    statusEl.className = 'status-message';
+                    statusEl.textContent = 'Geen resultaten gevonden. Vul de titel hieronder handmatig in.';
+                    return;
+                }
+                statusEl.textContent = '';
+                data.results.forEach(result => {
+                    const item = document.createElement('div');
+                    item.className = 'google-book-result';
+                    const meta = [result.author, result.publication_year].filter(Boolean).join(' · ');
+                    item.innerHTML = '<img src="' + esc(result.cover_url || '') + '" alt="" loading="lazy" onerror="this.style.display=\'none\'"><div class="google-book-result-info"><strong>' + esc(result.name) + '</strong>' + (meta ? '<span>' + esc(meta) + '</span>' : '') + '</div>';
+                    item.addEventListener('click', () => fillGoogleFields(result));
+                    resultsEl.appendChild(item);
+                });
+                resultsEl.classList.remove('hidden');
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = error.message;
+            }
+        });
+
+        document.getElementById('newBookGoogleQuery').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                googleSearchBtn.click();
+            }
+        });
+
+        document.getElementById('newBookClearGoogle').addEventListener('click', clearGoogleFields);
+    }
+
     document.getElementById('newBookSave').addEventListener('click', async () => {
         const statusEl = document.getElementById('newBookStatus');
         statusEl.className = 'status-message';
@@ -281,6 +375,14 @@ if (document.getElementById('newBookBtn')) {
         if (BOOK_CODE_SYSTEM === 'custom') {
             payload.code = document.getElementById('newBookCode').value;
         }
+        const authorField = document.getElementById('newBookAuthor');
+        if (authorField) payload.author = authorField.value;
+        const yearField = document.getElementById('newBookYear');
+        if (yearField) payload.publication_year = yearField.value ? Number(yearField.value) : null;
+        const isbnField = document.getElementById('newBookIsbn');
+        if (isbnField) payload.isbn = isbnField.value;
+        const coverField = document.getElementById('newBookCoverUrl');
+        if (coverField && coverField.value) payload.cover_url = coverField.value;
         try {
             const response = await fetch('/api/books', {
                 method: 'POST',

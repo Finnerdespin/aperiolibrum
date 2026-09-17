@@ -79,8 +79,36 @@
         <div id="newBookModal" class="modal-overlay hidden">
             <div class="member-edit-panel">
                 <h3>Nieuw boek toevoegen</h3>
+                {% if google_books_allowed %}
+                    <label for="newBookGoogleQuery">Zoek via Google Books:</label>
+                    <div class="google-search-row">
+                        <input type="text" id="newBookGoogleQuery" placeholder="bijv. De brief voor de koning" autocomplete="off">
+                        <button type="button" id="newBookGoogleSearch" class="primary">Zoeken</button>
+                    </div>
+                    <p id="newBookGoogleStatus" class="status-message"></p>
+                    <div id="newBookGoogleResults" class="google-book-results hidden"></div>
+                    <input type="hidden" id="newBookCoverUrl">
+                {% endif %}
                 <label for="newBookName">Titel:</label>
                 <input type="text" id="newBookName">
+                {% if google_books_allowed %}
+                    <label for="newBookAuthor">Auteur:</label>
+                    <input type="text" id="newBookAuthor" placeholder="bijv. Tonke Dragt">
+                    <div class="google-year-isbn">
+                        <div>
+                            <label for="newBookYear">Jaar:</label>
+                            <input type="number" id="newBookYear" min="1000" max="2100" placeholder="bijv. 1962">
+                        </div>
+                        <div>
+                            <label for="newBookIsbn">ISBN:</label>
+                            <input type="text" id="newBookIsbn" placeholder="bijv. 9789021614069">
+                        </div>
+                    </div>
+                    <div id="newBookCoverWrap" class="google-cover-row hidden">
+                        <img id="newBookCoverPreview" alt="Cover">
+                        <button type="button" id="newBookClearGoogle" class="secondary">Google-gegevens wissen</button>
+                    </div>
+                {% endif %}
                 <label for="newBookGenre">Genre:</label>
                 <select id="newBookGenre">
                     <option value="">Geen genre</option>
