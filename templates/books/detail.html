@@ -14,8 +14,6 @@
             <span class="book-meta-item">Code: <strong>{{ book.code or '-' }}</strong></span>
         {% endif %}
         <span class="book-meta-item">Genre: <strong>{{ book.genre or '-' }}</strong></span>
-        <span class="book-meta-item">Auteur: <strong>{{ book.author or '-' }}</strong></span>
-        <span class="book-meta-item">Jaar: <strong>{{ book.publication_year or '-' }}</strong></span>
         <span class="book-meta-item">ISBN: <strong>{{ book.isbn or '-' }}</strong></span>
         <span class="book-meta-item">Status: <span class="badge {{ book.state }}">{{ {'available': 'Beschikbaar', 'reserved': 'Gereserveerd', 'loaned': 'Uitgeleend'}[book.state] or book.state }}</span></span>
     </div>

@@ -11,6 +11,7 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 
 ## Werkmethode
 - Gebruik bij meerstaps- en ops-taken (zoals de avatar/Storage-migratie) ALTIJD **subagents** (Task-tool) voor verkenning/uitvoering en een **TODO-lijst** (todowrite) om voortgang te tracken.
+- **Vraag vóór elke taak** alle benodigde vragen én toestemmingen aan de gebruiker — ook voor systeemacties (commit, push, shutdown). Begin pas met uitvoeren nadat de gebruiker daarop akkoord heeft gegeven, tenzij de instructie de actie al expliciet goedkeurde.
 
 ## Database (python/sql_utils.py)
 - `sql_command(query, params)` does **fetchall** — SELECT only; INSERT through it raises ProgrammingError. Use `sql_execute()` for writes.
@@ -19,6 +20,7 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - Multi-tenancy = per-library schemas: every table is `schema."<library>"` (e.g. `books."Groenhout Kasteel"`). Build identifiers with `find_table("<schema>", library)` → returns `sql.Identifier(schema, library)`. Never string-interpolate table names.
 - New library tables are created manually in Supabase; one-off migration/ops scripts live in `test/`. `test/` is **gitignored** except `test/deploy.py` — the deploy script is tracked. Other scripts (e.g. `create_library.py`, `add_can_report.py`) are dev tooling, not version-controlled.
 - **Grants bij elke nieuwe bibliotheek-tabel/schema:** geef bij ELKE nieuwe tabel in een bibliotheek-schema grants aan ZOWEL `app_role` (lezen/schrijven) ALS `backup_readonly` (alleen `SELECT` op de tabel én `USAGE, SELECT` op de sequence(s), plus `ALTER DEFAULT PRIVILEGES` voor beide rollen binnen dat schema). De nachtelijke GitHub-backup draait `pg_dump` met de rol `backup_readonly`; als die geen `USAGE, SELECT` op de SERIAL-sequences heeft, faalt de backup met `permission denied`.
+- **RLS op globale `public`-tabellen:** net als per-bibliotheek tabellen hebben ook globale config/demo-tabellen (`public.all_dbs`, `public.demo_books`, `public.subscriptions`) RLS aan, met een permissieve policy `TO app_role` (`app_role` = de serverside Flask-rol). `anon`/`authenticated` krijgen NOOIT grants op deze tabellen. `postgres`, `service_role` en `backup_readonly` zijn `BYPASSRLS` en blijven dus werken (backups/dumps). Maak bij een nieuwe globale `public`-tabel dezelfde opzet: `ENABLE ROW LEVEL SECURITY` + policy `TO app_role` + grants `app_role` (nodige rechten) en `backup_readonly` (`SELECT`). Idempotent opscript: `test/enable_rls_tables.py`.
 
 ## Supabase Storage (profielfoto's)
 - Profielfoto's worden ALTIJD opgeslagen in Supabase Storage, bucket `profile_pictures`, objectnaam = `user_uuid`. Nooit base64-data in de DB: `db_users.<lib>.avatar_url` bevat alleen de publieke Storage-URL.
@@ -37,13 +39,12 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 
 ## Subscriptions (beta-paywall feature-gating)
 - Elke bibliotheek heeft een abonnement: `all_dbs.subscription` = `starter`, `pro` of `ultra` (DEFAULT `'starter'`). Uitzetten/verhogen kan via Supabase SQL of nieuw beheer-UI.
-- Feature-gating per tier zit in het schema **`subscriptions`**: tabellen `Starter`, `Pro`, `Ultra`, elk met één BOOLEAN-kolom per feature (`id` = 1 = de single config-rij). Kolom `true` ⇒ feature beschikbaar op dat niveau.
+- Feature-gating per tier zit in **één config-tabel `public.subscriptions`**: één rij per tier (`tier` PK = `starter`/`pro`/`ultra`), één `BOOLEAN`-kolom per feature. RLS staat aan (policy `subscriptions_app_access` → `TO app_role`); grants: `app_role` SELECT/UPDATE, `backup_readonly` SELECT. Kolom `true` ⇒ feature beschikbaar op dat niveau.
 - **Bij ELKE nieuwe functie vraag je de gebruiker welk minimum-abonnement vereist is**, en maak je daarna:
-  1. de feature-kolom aan op de drie tier-tabellen (`subscriptions.Starter/Pro/Ultra`),
-  2. zet je de feature op `true` voor de tiers die het mogen,
-  3. gate je de functie server-side met `subscription_allows("<feature>")` (python/utils.py) — fail-closed (zonder kolom = overal uit).
-- Bestaande feature-kolommen (initieel): `boeken`, `uitleningen`, `leden` (starter+); `reserveringen`, `statistieken`, `exports`, `e-mail_meldingen`, `google_books` (pro+); `discord`, `prestaties`, `geheime_instellingen` (ultra). `google_books` vult bij het toevoegen van een boek titel/auteur/jaar/ISBN/cover via de Google Books API (`/api/books/lookup`, key in `GOOGLE_BOOKS_API`); de cover wordt opgeslagen in Supabase Storage bucket `book_covers` (objectnaam = `book_uuid`), `books.<lib>.cover_url` bevat de publieke Storage-URL. Beide huidige bibs staan op `ultra`.
-- Migratiescript: `test/create_subscriptions.py` (gitignored, idempotent).
+  1. `ALTER TABLE public.subscriptions ADD COLUMN <feature> BOOLEAN NOT NULL DEFAULT FALSE` + `UPDATE` naar `true` voor de tiers die het mogen (idempotent via `test/create_subscriptions_one_table.py`),
+  2. gate je de functie server-side met `subscription_allows("<feature>")` (python/utils.py) — fail-closed (zonder kolom = overal uit).
+- Bestaande feature-kolommen (initieel): `boeken`, `uitleningen`, `leden` (starter+); `reserveringen`, `statistieken`, `exports`, `e-mail_meldingen` (pro+); `discord`, `prestaties`, `geheime_instellingen` (ultra). Let op: `geheime_instellingen` staat in de live-DB op `true` voor starter én pro. Boek-covers worden bij het aanmaken van een boek als **bestands-upload** toegevoegd; de cover wordt opgeslagen in Supabase Storage bucket `book_covers` (objectnaam = `book_uuid`), `books.<lib>.cover_url` bevat de publieke Storage-URL. Beide huidige bibs staan op `ultra`.
+- Migratiescript: `test/create_subscriptions_one_table.py` (gitignored, idempotent). De oude drie-tier-tabellen zijn vervangen door `public.subscriptions`; `--drop-old` verwijdert na deploys de oude tabellen.
 
 ## Error handling contract (app.py)
 - `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either.
