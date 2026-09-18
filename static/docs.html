@@ -228,7 +228,7 @@ static/
         <tr><td><code>all_dbs</code></td><td>Register van alle bibliotheken: naam, instellingen (book_code_system, email_suffix, discord_webhook)</td></tr>
         <tr><td><code>library_sessions</code></td><td>Sessietokens uit loginstap 1 (bibliotheek ontgrendelen), max. 30 dagen geldig</td></tr>
         <tr><td><code>db_users.&lt;library&gt;</code></td><td>Leden: uuid, naam, rol, code, e-mail, hashed_password, use_password, missed, login_code(+ip/expiry). <code>avatar_url</code> is de <strong>publieke Supabase Storage-URL</strong>; de foto zelf ligt in bucket <code>profile_pictures</code> (objectnaam = <code>user_uuid</code>).</td></tr>
-        <tr><td><code>books.&lt;library&gt;</code></td><td>Boeken: uuid, name, genre, state (available/loaned/reserved), code, author, publication_year, cover_url, isbn. <code>cover_url</code> is altijd een <strong>publieke Supabase Storage-URL</strong> (bucket <code>book_covers</code>, objectnaam = <code>book_uuid</code>); de cover wordt bij toevoegen vanaf Google Books gedownload.</td></tr>
+        <tr><td><code>books.&lt;library&gt;</code></td><td>Boeken: uuid, name, genre, state (available/loaned/reserved), code, cover_url, isbn. <code>cover_url</code> is altijd een <strong>publieke Supabase Storage-URL</strong> (bucket <code>book_covers</code>, objectnaam = <code>book_uuid</code>); de cover wordt bij het aanmaken van een boek als bestand ge&uuml;pload.</td></tr>
         <tr><td><code>loans.&lt;library&gt;</code></td><td>Uitleningen: book_uuid, user_uuid, uitgifte- en retourdatum</td></tr>
         <tr><td><code>genres.&lt;library&gt;</code></td><td>Genres met afgekorte code die als boekcode-prefix dient</td></tr>
         <tr><td><code>reservations.&lt;library&gt;</code></td><td>Reserveringen met status en missed-teller</td></tr>
@@ -356,8 +356,8 @@ ConnectionPool(
     </ul>
     <h3>Uitlenen</h3>
     <p><code>POST /api/loans</code> controleert dat het boek <code>available</code> is (eventueel na expiratie) en de lener bestaat, zet de staat op <code>loaned</code> en maakt de lening aan &mdash; alles in &eacute;&eacute;n transactie. Terugbrengen en verlengen werken vergelijkbaar; bij terugbrengen wordt een eventuele wachtende reservering gepromoveerd en gemaild.</p>
-    <h3>Google Books (bij toevoegen)</h3>
-    <p>De nieuw-boek-modal kan via <code>GET /api/books/lookup?q=</code> (feature <code>google_books</code>, Pro en hoger, leerkracht+) boeken zoeken op de Google Books API. Een resultaat vult de titel, auteur, jaar, ISBN en cover in; alleen het genre blijft handmatig. Bij opslaan wordt de cover server-side gedownload (alleen Google-domeinen, max 5 MB via <code>download_cover()</code>) en ge&uuml;pload naar Supabase Storage-bucket <code>book_covers</code> (objectnaam = <code>book_uuid</code>); <code>books.cover_url</code> bevat dan de publieke Storage-URL. De API-key staat in <code>GOOGLE_BOOKS_API</code> (optioneel). Verwijderen van een boek wist ook de cover uit Storage (<code>delete_book_cover</code>).</p>
+    <h3>Boek-covers (bestands-upload)</h3>
+    <p>Bij het aanmaken van een boek kan een cover-afbeelding worden gekozen (bestands-upload). De cover wordt ge&uuml;pload naar Supabase Storage-bucket <code>book_covers</code> (objectnaam = <code>book_uuid</code>, max 5 MB via <code>upload_book_cover()</code>); <code>books.cover_url</code> bevat de publieke Storage-URL. Verwijderen van een boek wist ook de cover uit Storage (<code>delete_book_cover</code>).</p>
     <h3>Importeren (CSV/JSON)</h3>
     <p>De drie import-endpoints (<code>/api/import/{books,users,genres}</code>) parsen het bestand server-side, lossen code-conflicten op en schrijven alles via <code>sql_transaction_bulk</code> in &eacute;&eacute;n transactie. Conflicten worden in het antwoord teruggegeven en in de UI getoond.</p>
     <h3>Exports</h3>
@@ -450,8 +450,7 @@ ConnectionPool(
     <table>
         <tr><th>Endpoint</th><th>Doel</th></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/books/all</code></td><td>Alle boeken + genres + reserveringsstatus (gedrosseerd)</td></tr>
-        <tr><td><span class="tag tag-get">GET</span><code>/api/books/lookup?q=</code></td><td>Google Books-opzoek (feature <code>google_books</code>, leerkracht+)</td></tr>
-        <tr><td><span class="tag tag-post">POST</span><code>/api/books</code></td><td>Boek toevoegen (admin+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/books</code></td><td>Boek toevoegen (multipart: name, genre, isbn, optioneel bestand <code>cover</code>; leerkracht+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek bewerken (admin+)</td></tr>
         <tr><td><span class="tag tag-del">DEL</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek verwijderen (admin+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;/reserve</code></td><td>Reserveren (POST) / annuleren (DELETE)</td></tr>

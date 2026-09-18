@@ -31,7 +31,6 @@ ROLE_LABELS = {"super_owner": "Super-eigenaar", "owner": "Eigenaar", "co-owner":
 
 # SUBSCRIPTION VARS
 SUBSCRIPTION_LEVELS = {"starter": 0, "pro": 1, "ultra": 2}
-SUBSCRIPTION_TIERS = {"starter": "Starter", "pro": "Pro", "ultra": "Ultra"}
 
 
 def csv_response(filename, header, rows):
@@ -124,20 +123,20 @@ def library_subscription(library):
 def subscription_allows(feature, library=None):
     """Zet een feature-functie aan/uit op basis van het abonnement van de bibliotheek.
 
-    Elke feature heeft een BOOLEAN-kolom in `subscriptions.<Tier>`. Bij een nieuw
-    feature MOET die kolom in de tier-tabellen (Starter/Pro/Ultra) aangemaakt worden;
-    zonder kolom is het feature op geen enkel niveau beschikbaar (fail-closed).
+    Elke feature heeft een BOOLEAN-kolom in `public.subscriptions` (één rij per tier:
+    starter/pro/ultra). Bij een nieuw feature MOET die kolom toegevoegd worden; zonder
+    kolom is het feature op geen enkel niveau beschikbaar (fail-closed).
     """
     library = library or session.get("library")
     if not library:
         return False
-    tier = SUBSCRIPTION_TIERS.get(library_subscription(library), "Starter")
+    tier = library_subscription(library)
     try:
         rows = sql_command(
-            sql.SQL("SELECT {0} FROM {1} WHERE id = 1").format(
-                sql.Identifier(feature),
-                sql.Identifier("subscriptions", tier),
-            )
+            sql.SQL("SELECT {0} FROM public.subscriptions WHERE tier = %s").format(
+                sql.Identifier(feature)
+            ),
+            (tier,),
         )
     except Exception:
         logger.exception("Database error bij subscription_allows")
