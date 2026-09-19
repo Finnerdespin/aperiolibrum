@@ -6,7 +6,7 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 ## Never do
 - **Never commit or push to `main`** — it's a broken stub. Work happens on `development`.
 - Never build SQL table names by string interpolation. Multi-tenancy = per-library schemas (`db_users."Groenhout Kasteel"`, `books.…`, `genres.…`, `loans.…`). Always use `find_table("<schema>", library)` (psycopg `sql.SQL` composition).
-- Never commit `.env` (DATABASE_URL, SECRET_KEY, DISCORD_WEBHOOK_URL, RESEND_API_KEY, BASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).
+- Never commit `.env` (DATABASE_URL, SECRET_KEY, DISCORD_WEBHOOK_URL, BREVO_API_KEY, BASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).
 - **Never work on a issue without the Opencode label**
 
 ## Werkmethode
@@ -43,8 +43,10 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - **Bij ELKE nieuwe functie vraag je de gebruiker welk minimum-abonnement vereist is**, en maak je daarna:
   1. `ALTER TABLE public.subscriptions ADD COLUMN <feature> BOOLEAN NOT NULL DEFAULT FALSE` + `UPDATE` naar `true` voor de tiers die het mogen (idempotent via `test/create_subscriptions_one_table.py`),
   2. gate je de functie server-side met `subscription_allows("<feature>")` (python/utils.py) — fail-closed (zonder kolom = overal uit).
-- Bestaande feature-kolommen (initieel): `boeken`, `uitleningen`, `leden` (starter+); `reserveringen`, `statistieken`, `exports`, `e-mail_meldingen` (pro+); `discord`, `prestaties`, `geheime_instellingen` (ultra). Let op: `geheime_instellingen` staat in de live-DB op `true` voor starter én pro. Boek-covers worden bij het aanmaken van een boek als **bestands-upload** toegevoegd; de cover wordt opgeslagen in Supabase Storage bucket `book_covers` (objectnaam = `book_uuid`), `books.<lib>.cover_url` bevat de publieke Storage-URL. Beide huidige bibs staan op `ultra`.
+- Bestaande feature-kolommen (initieel): `boeken`, `uitleningen`, `leden` (starter+); `reserveringen`, `statistieken`, `exports`, `e-mail_meldingen` (pro+); `discord`, `prestaties` (ultra). Boek-covers worden bij het aanmaken van een boek als **bestands-upload** toegevoegd; de cover wordt opgeslagen in Supabase Storage bucket `book_covers` (objectnaam = `book_uuid`), `books.<lib>.cover_url` bevat de publieke Storage-URL. Beide huidige bibs staan op `ultra`.
+- **`/secret_settings/` (Geheime instellingen) is géén subscription-feature meer:** de kolom `geheime_instellingen` is uit `public.subscriptions` verwijderd en wordt dus nooit gated — toegang is voor super_eigenaars altijd toegelaten (alleen de rol `super_owner` bepaalt de toegang, niet een abonnementstier).
 - Migratiescript: `test/create_subscriptions_one_table.py` (gitignored, idempotent). De oude drie-tier-tabellen zijn vervangen door `public.subscriptions`; `--drop-old` verwijdert na deploys de oude tabellen.
+- **Display names:** elke kolom van `public.subscriptions` heeft een NL-beschrijvende naam, opgeslagen in `public.subscription_features` (feature → `display_name`, RLS aan + policy `TO app_role`) én als `COMMENT ON COLUMN`. Helper: `subscription_labels()` in python/utils.py retourneert `{feature: display_name}`. Opscript: `test/add_subscription_labels.py` (idempotent; voeg bij een nieuwe feature-kolom ook een display name toe).
 
 ## Error handling contract (app.py)
 - `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either.

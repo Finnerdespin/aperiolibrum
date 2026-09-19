@@ -48,7 +48,7 @@ Jouw prestaties, XP en level vind je op de pagina **Prestaties** (`/achievements
 | Database-driver | psycopg 3 |
 | Profielfoto-opslag | Supabase Storage (bucket `profile_pictures`, objectnaam = `user_uuid`) |
 | Frontend | Jinja2 + HTML/CSS + vanilla JavaScript |
-| E-mail | Resend |
+| E-mail | Brevo |
 | Foutmeldingen | Discord webhook |
 | Hosting | Render + gunicorn |
 
@@ -65,7 +65,7 @@ python/
   sql_utils.py             PostgreSQL-verbindingspool en queryhelpers
   sql_commands.py          Gedeelde database-operaties
   loan_notifications.py    Automatische leenherinneringen
-  mail.py                  Resend-integratie
+  mail.py                  Brevo-integratie (templates uit templates/emails/)
   discord.py               Discord-foutmeldingen
 static/
   style.css                Globale styling
@@ -124,7 +124,7 @@ Stel vervolgens de vereiste environment variables in, waaronder:
 ```text
 DATABASE_URL
 SECRET_KEY
-RESEND_API_KEY
+BREVO_API_KEY
 DISCORD_WEBHOOK_URL
 BASE_URL
 SUPABASE_URL

@@ -144,6 +144,65 @@ def subscription_allows(feature, library=None):
     return bool(rows and rows[0] and rows[0][0])
 
 
+def subscription_labels():
+    """Geeft {feature: display_name} terug voor alle kolommen van public.subscriptions."""
+    try:
+        rows = sql_command(
+            "SELECT feature, display_name FROM public.subscription_features ORDER BY feature"
+        )
+        return {r[0]: r[1] for r in rows}
+    except Exception:
+        logger.exception("Database error bij subscription_labels")
+        return {}
+
+
+def subscription_plans():
+    """Geeft alle abonnementsplannen terug, live gelezen uit public.subscriptions.
+
+    Per tier een dict met: tier, display_name, monthly_pricing, yearly_pricing,
+    features (alle features die op dit niveau aan staan, met display_name) en
+    new_features (alleen de features die óp dit niveau nieuw zijn t.o.v. de
+    lagere tier, voor een 'Alles van starter + ...'-presentatie).
+    """
+    try:
+        col_rows = sql_command(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = 'subscriptions' "
+            "ORDER BY ordinal_position"
+        )
+        colnames = [r[0] for r in col_rows]
+        rows = sql_command("SELECT * FROM public.subscriptions ORDER BY tier")
+    except Exception:
+        logger.exception("Database error bij subscription_plans")
+        return []
+
+    meta = {"tier", "monthly_pricing", "yearly_pricing"}
+    feature_cols = [c for c in colnames if c not in meta]
+    labels = subscription_labels()
+    plans = {}
+    for row in rows:
+        data = dict(zip(colnames, row))
+        tier = data.get("tier")
+        enabled = [c for c in feature_cols if data.get(c)]
+        plans[tier] = {
+            "tier": tier,
+            "display_name": labels.get(tier, (tier or "").capitalize()),
+            "monthly_pricing": float(data.get("monthly_pricing") or 0),
+            "yearly_pricing": float(data.get("yearly_pricing") or 0),
+            "features": [labels.get(c, c.replace("_", " ")) for c in enabled],
+        }
+
+    ordered = [t for t in ("starter", "pro", "ultra") if t in plans]
+    for i, tier in enumerate(ordered):
+        if i == 0:
+            plans[tier]["new_features"] = list(plans[tier]["features"])
+        else:
+            prev = set(plans[ordered[i - 1]]["features"])
+            plans[tier]["new_features"] = [f for f in plans[tier]["features"] if f not in prev]
+
+    return [plans[t] for t in ordered]
+
+
 def email_allowed(email, suffix):
     """Controleert of het e-mailadres eindigt op de suffix (hoofdletterongevoelig)."""
     if not suffix:

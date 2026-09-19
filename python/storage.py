@@ -118,13 +118,29 @@ def book_cover_public_url(book_uuid):
 
 
 def upload_book_cover(book_uuid, img_bytes, mime):
-    """Uploadt de cover (objectnaam = book_uuid) en geeft de publieke URL terug."""
+    """Uploadt de cover (objectnaam = book_uuid) en geeft de publieke URL terug.
+
+    Overschrijven van een bestaande objectnaam gebeurt via 409-afhandeling: de
+    oude cover wordt eerst verwijderd en daarna opnieuw geplaatst.
+    """
     ensure_bucket(COVER_BUCKET)
-    _request(
-        "POST", f"/storage/v1/object/{COVER_BUCKET}/{book_uuid}?upsert=true",
-        content_type=mime,
-        body=img_bytes,
-    )
+    try:
+        _request(
+            "POST", f"/storage/v1/object/{COVER_BUCKET}/{book_uuid}?upsert=true",
+            content_type=mime,
+            body=img_bytes,
+        )
+    except urllib.error.HTTPError as e:
+        body = getattr(e, "body", "") or ""
+        if e.code == 400 and "KeyAlreadyExists" in body:
+            delete_book_cover(book_uuid)
+            _request(
+                "POST", f"/storage/v1/object/{COVER_BUCKET}/{book_uuid}?upsert=true",
+                content_type=mime,
+                body=img_bytes,
+            )
+        else:
+            raise
     return book_cover_public_url(book_uuid)
 
 
