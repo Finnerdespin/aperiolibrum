@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hoi{% if first_name %} {{ first_name }}{% endif %},</p>
+<p>Goed nieuws! Het boek <strong>&ldquo;{{ book }}&rdquo;</strong> is beschikbaar voor je bij {{ library_name }}.</p>
+<p style="text-align:center;margin:26px 0;">
+    <a href="{{ reservation_link }}" style="background:#2f6a52;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font-weight:600;display:inline-block;">Reservering bekijken</a>
+</p>
+<p>Haal je reservering op v&oacute;&oacute;r hij weer vervalt.</p>
+{% endblock %}

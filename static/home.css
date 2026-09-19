@@ -432,7 +432,269 @@ body {
     flex-shrink: 0;
 }
 
-/* ── CTA Section ── */
+/* ── Pricing Section ── */
+.pricing-section {
+    padding: 80px 40px;
+    text-align: center;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+}
+
+.pricing-section h2 {
+    font-size: 32px;
+    color: var(--text-main);
+    margin-bottom: 10px;
+    letter-spacing: -0.5px;
+}
+
+.billing-toggle {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--bg-main);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px;
+    margin-bottom: 34px;
+}
+
+.billing-btn {
+    padding: 9px 22px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    font-family: inherit;
+}
+
+.billing-btn.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(47, 106, 82, 0.3);
+}
+
+.pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 24px;
+    max-width: 960px;
+    margin: 0 auto;
+}
+
+.pricing-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 32px 26px 28px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    transition: box-shadow 0.2s, transform 0.2s, border-color 0.2s;
+}
+
+.pricing-card:hover {
+    box-shadow: 0 10px 30px rgba(47, 106, 82, 0.14);
+    transform: translateY(-3px);
+    border-color: var(--brand-dark);
+}
+
+.pricing-card[data-tier="pro"] {
+    border-color: var(--accent);
+    box-shadow: 0 8px 28px rgba(47, 106, 82, 0.18);
+}
+
+.pricing-name {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 12px;
+}
+
+.pricing-price {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--accent);
+    margin-bottom: 4px;
+    letter-spacing: -0.5px;
+}
+
+.price-option {
+    grid-column: 1;
+    grid-row: 1;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    white-space: nowrap;
+}
+
+.price-option.active {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.pricing-price .price-period {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--muted-2);
+    letter-spacing: 0;
+}
+
+.pricing-features {
+    list-style: none;
+    margin: 20px 0 24px;
+    padding: 0;
+    flex: 1;
+}
+
+.pricing-features li {
+    padding: 7px 0 7px 26px;
+    position: relative;
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.4;
+}
+
+.pricing-features li::before {
+    content: "✓";
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.pricing-features li strong {
+    color: var(--text-main);
+}
+
+.pricing-pay {
+    display: block;
+    width: 100%;
+    text-align: center;
+}
+
+/* ── Contactmodal (prijspagina) ── */
+.contact-modal {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 28px 26px 24px;
+    width: 100%;
+    max-width: 440px;
+    margin: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+}
+
+.contact-modal-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 999px;
+    background: var(--bg-main);
+    color: var(--muted);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.15s, transform 0.15s;
+}
+
+.contact-modal-close:hover {
+    color: var(--accent);
+    transform: scale(1.1);
+}
+
+.contact-modal h3 {
+    font-size: 22px;
+    margin: 0 0 6px;
+    color: var(--text-main);
+}
+
+.contact-modal-summary {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    margin: 0 0 18px;
+}
+
+.contact-modal .contact-field {
+    margin-bottom: 14px;
+}
+
+.contact-modal label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 6px;
+}
+
+.contact-modal .contact-optional {
+    font-weight: 400;
+    color: var(--muted-2);
+}
+
+.contact-modal input,
+.contact-modal textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 14px;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--text-main);
+    background: var(--bg-main);
+    border: 2px solid var(--brand-dark);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.contact-modal input:focus,
+.contact-modal textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(192, 221, 207, 0.7);
+}
+
+.contact-modal textarea {
+    resize: vertical;
+}
+
+.contact-submit {
+    width: 100%;
+    text-align: center;
+    margin-top: 6px;
+}
+
+.contact-submit:disabled {
+    opacity: 0.6;
+    cursor: wait;
+    transform: none;
+}
+
+.hidden { display: none !important; }
+
+[data-theme="dark"] .pricing-section {
+    background: var(--surface);
+}
+
+[data-theme="dark"] .pricing-card {
+    background: var(--bg-main);
+}
+
+[data-theme="dark"] .billing-toggle {
+    background: var(--bg-main);
+}
+
 .cta-section {
     padding: 80px 40px;
     text-align: center;

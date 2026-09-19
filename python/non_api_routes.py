@@ -18,7 +18,7 @@ csrf = CSRFProtect()
 
 @non_api_routes.route("/")
 def home():
-    return render_template("main.html")
+    return render_template("main.html", pricing_plans=subscription_plans())
 
 
 @non_api_routes.route("/ping")

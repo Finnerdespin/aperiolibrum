@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hoi{% if first_name %} {{ first_name }}{% endif %},</p>
+<p>Herinnering: <strong>&ldquo;{{ book }}&rdquo;</strong> moet over <strong>{{ remaining_days }} {{ 'dag' if remaining_days == 1 else 'dagen' }}</strong> terug zijn bij {{ library_name }}.</p>
+<p>Zorg dat je het boek op tijd terugbrengt of verlengt, dan blijft alles soepel draaien.</p>
+{% endblock %}

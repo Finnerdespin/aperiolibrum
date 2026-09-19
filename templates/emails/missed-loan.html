@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hoi{% if first_name %} {{ first_name }}{% endif %},</p>
+<p>Het boek <strong>&ldquo;{{ book }}&rdquo;</strong> is inmiddels te laat teruggebracht bij {{ library_name }}.</p>
+<p>Je hebt nu <strong>{{ missed_loans }} te late lening{{ '' if missed_loans == 1 else 'en' }}</strong> lopen.</p>
+<p>Breng het boek zo snel mogelijk terug, dan is dit zo weer geregeld.</p>
+{% endblock %}

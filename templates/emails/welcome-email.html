@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hoi{% if first_name %} {{ first_name }}{% endif %},</p>
+<p>Je account voor de bibliotheek <strong>{{ library_name }}</strong> is klaar! Je kunt nu direct aan de slag met boeken, leden en uitleningen.</p>
+<p style="text-align:center;margin:26px 0;">
+    <a href="{{ login_url }}" style="background:#2f6a52;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:999px;font-weight:600;display:inline-block;">Inloggen bij AperioLibrum</a>
+</p>
+<p>Veel plezier met je bibliotheek!<br>Heb je vragen? Stuur gerust een <a href="mailto:contact@aperiolibrum.com" style="color:#2f6a52;">e-mail</a>.</p>
+{% endblock %}

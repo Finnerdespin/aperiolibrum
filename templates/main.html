@@ -110,6 +110,48 @@
         </div>
     </section>
 
+    <section class="pricing-section" id="prijzen">
+        <h2>Kies jouw abonnement</h2>
+        <p class="section-sub">Eén bibliotheek per abonnement. Betaal maandelijks of jaarlijks &mdash; en schakel elk moment.</p>
+        <div class="billing-toggle" role="group" aria-label="Betaalperiode">
+            <button type="button" class="billing-btn active" data-period="monthly" aria-pressed="true">Maandelijks</button>
+            <button type="button" class="billing-btn" data-period="yearly" aria-pressed="false">Jaarlijks</button>
+        </div>
+        <div class="pricing-grid">
+            {% for plan in pricing_plans %}
+                <div class="pricing-card" data-tier="{{ plan.tier }}">
+                    <h3 class="pricing-name">{{ plan.display_name }}</h3>
+                    <p class="pricing-price">
+                        <span class="price-option price-option-monthly active">
+                            &euro; {{ "%.2f"|format(plan.monthly_pricing) }} <span class="price-period">/maand</span>
+                        </span>
+                        <span class="price-option price-option-yearly">
+                            &euro; {{ "%.2f"|format(plan.yearly_pricing) }} <span class="price-period">/jaar</span>
+                        </span>
+                    </p>
+                    {% if plan.tier == 'starter' %}
+                        <ul class="pricing-features">
+                            {% for feature in plan.features %}
+                                <li>{{ feature }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <ul class="pricing-features">
+                            <li><strong>Alles van {{ pricing_plans[loop.index0 - 1].display_name }} + de volgende extra&rsquo;s:</strong></li>
+                            {% for feature in plan.new_features %}
+                                <li>{{ feature }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                    <button type="button" class="btn-cta pricing-pay"
+                            data-plan="{{ plan.display_name }}" data-tier="{{ plan.tier }}">
+                        Betaal
+                    </button>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+
     <section class="cta-section">
         <h2>Klaar om te beginnen?</h2>
         <p>Log in en ontdek hoe simpel een bibliotheek kan zijn.</p>
@@ -124,7 +166,36 @@
         <p><a href="/static/documents/privacybeleid.pdf" target="_blank" rel="noopener" class="privacy-link">Privacybeleid (PDF)</a></p>
     </footer>
 
+    <div class="modal-overlay hidden" id="contactModal" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
+        <div class="contact-modal">
+            <button type="button" class="contact-modal-close" id="contactModalClose" aria-label="Sluiten">&times;</button>
+            <h3 id="contactModalTitle">Abonnement aanvragen</h3>
+            <p class="contact-modal-summary" id="contactModalSummary"></p>
+            <form id="contactForm" novalidate>
+                <div class="contact-field">
+                    <label for="contactName">Naam contactpersoon</label>
+                    <input type="text" id="contactName" name="name" required autocomplete="name" placeholder="Voor- en achternaam">
+                </div>
+                <div class="contact-field">
+                    <label for="contactEmail">E-mailadres</label>
+                    <input type="email" id="contactEmail" name="email" required autocomplete="email" placeholder="naam@voorbeeld.nl">
+                </div>
+                <div class="contact-field">
+                    <label for="contactLibrary">Naam bibliotheek</label>
+                    <input type="text" id="contactLibrary" name="library" required placeholder="Bijv. Groenhout Kasteel">
+                </div>
+                <div class="contact-field">
+                    <label for="contactMessage">Opmerking <span class="contact-optional">(optioneel)</span></label>
+                    <textarea id="contactMessage" name="message" rows="3" placeholder="Vragen of opmerkingen..."></textarea>
+                </div>
+                <button type="submit" class="btn-cta contact-submit">Verstuur aanvraag</button>
+                <p id="contactStatus" class="status-message"></p>
+            </form>
+        </div>
+    </div>
+
     <script src="../static/js/theme.js"></script>
+    <script src="../static/js/pricing.js"></script>
     <script src="../static/js/pwa.js"></script>
 
 </body>

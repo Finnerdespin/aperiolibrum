@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hoi{% if name %} {{ name }}{% endif %},</p>
+<p>Bedankt voor je aanvraag! We hebben je keuze voor <strong>{{ plan }}</strong> ({{ period }}) goed ontvangen voor <strong>{{ library }}</strong>.</p>
+<p>We nemen zo spoedig mogelijk contact met je op om de betaling en de start van je abonnement te regelen.</p>
+<p>Tot snel!<br>Team AperioLibrum</p>
+{% endblock %}

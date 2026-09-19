@@ -307,6 +307,8 @@ if (document.getElementById('newBookBtn')) {
         if (!book) return;
         editingBookUuid = uuid;
         document.getElementById('editBookName').value = book.name;
+        document.getElementById('editBookIsbn').value = book.isbn || '';
+        document.getElementById('editBookCover').value = '';
         document.getElementById('editBookGenre').value = book.genre || '';
         document.getElementById('editBookCode').value = book.code || '';
         document.getElementById('editBookStatus').className = 'status-message';
@@ -322,15 +324,19 @@ if (document.getElementById('newBookBtn')) {
         const statusEl = document.getElementById('editBookStatus');
         statusEl.className = 'status-message';
         statusEl.textContent = '';
+        const formData = new FormData();
+        formData.append('name', document.getElementById('editBookName').value);
+        formData.append('genre', document.getElementById('editBookGenre').value);
+        formData.append('code', document.getElementById('editBookCode').value);
+        formData.append('isbn', document.getElementById('editBookIsbn').value);
+        const coverInput = document.getElementById('editBookCover');
+        if (coverInput && coverInput.files && coverInput.files[0]) {
+            formData.append('cover', coverInput.files[0]);
+        }
         try {
             const response = await fetch(`/api/books/${editingBookUuid}`, {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    name: document.getElementById('editBookName').value,
-                    genre: document.getElementById('editBookGenre').value,
-                    code: document.getElementById('editBookCode').value
-                })
+                body: formData
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');

@@ -8,5 +8,5 @@ psycopg
 psycopg_pool
 werkzeug
 fpdf2
-resend
+brevo-python
 pygithub

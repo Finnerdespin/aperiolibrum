@@ -2,7 +2,6 @@ import hmac
 import bcrypt
 import secrets
 from uuid import uuid4
-import resend
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask import Blueprint, jsonify
@@ -13,7 +12,7 @@ import dotenv
 from python.sql_utils import *
 from python.utils import *
 from python.utils import _save_session_user
-from python.mail import send_email
+from python.mail import send_email, send_contact_message
 from python.non_api_routes import csrf
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
@@ -65,9 +64,6 @@ FIRST_LOGIN_CODE_SENDER_NAME = "AperioLibrum | Eerste login"
 SUPPORT_EMAIL = "mailto:contact@aperiolibrum.com"
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 VERIFY_LINK_EXPIRY_DAYS = 7
-INBOUND_FORWARD_TO = os.environ.get("INBOUND_FORWARD_TO", "finn.rijnhout@gmail.com")
-INBOUND_SENDER_NAME = "AperioLibrum | Doorstuur"
-INBOUND_SENDER_EMAIL = "forward@aperiolibrum.com"
 
 
 # GITHUB VARS
@@ -2207,9 +2203,11 @@ def edit_book(book_uuid):
     if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True) or request.form or {}
+    cover_file = request.files.get("cover")
     new_name = (data.get("name") or "").strip()
     new_genre = (data.get("genre") or "").strip() or None
+    new_isbn = (data.get("isbn") or "").strip() or None
     code_override = (data.get("code") or "").strip() or None
     if not new_name:
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
@@ -2258,21 +2256,35 @@ def edit_book(book_uuid):
                             code = f"{prefix}{next_code(find_table('books', library), prefix)}"
 
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_genre, code, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s, isbn = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_genre, code, new_isbn, book_uuid))
             )
         elif code_override is not None:
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, code = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, code_override, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, code = %s, isbn = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, code_override, new_isbn, book_uuid))
             )
         else:
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, isbn = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_isbn, book_uuid))
             )
 
         sql_transaction(queries)
     except Exception:
         logger.exception("Database error bij edit_book")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if cover_file and cover_file.filename:
+        try:
+            from python.storage import upload_book_cover
+            img_bytes = cover_file.read()
+            mime = cover_file.mimetype or "image/jpeg"
+            if img_bytes and (mime or "").lower().startswith("image/"):
+                public_url = upload_book_cover(book_uuid, img_bytes, mime)
+                sql_execute(
+                    sql.SQL("UPDATE {0} SET cover_url = %s WHERE uuid = %s").format(find_table("books", library)),
+                    (public_url, book_uuid),
+                )
+        except Exception:
+            logger.exception("Cover verwerking mislukt voor %s", book_uuid)
 
     return jsonify({"status": "success", "message": "Boek bewerkt"}), 200
 
@@ -2655,74 +2667,27 @@ def handle_webhook():
 
 
 @csrf.exempt
-@limiter.limit("60 per minute")
-@api_routes.route("/webhook/inbound", methods=["POST"])
-def handle_inbound_email():
-    """Resend inbound-webhook: stuurt mail naar elk @aperiolibrum.com-adres door."""
-    secret = os.environ.get("RESEND_WEBHOOK_SECRET")
-    if not secret:
-        logger.error("Inbound-webhook ontvangen, maar RESEND_WEBHOOK_SECRET ontbreekt.")
-        return jsonify({"status": "error", "message": "Niet geconfigureerd"}), 500
+@limiter.limit("3 per 10 minutes")
+@api_routes.route("/api/contact/subscription", methods=["POST"])
+def contact_subscription():
+    """Verstuurt een abonnement-aanvraag van de prijspagina naar het team én een bevestiging naar de invuller."""
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    email = normalize_email(data.get("email"))
+    library = (data.get("library") or "").strip()
+    plan = (data.get("plan") or "").strip()
+    period = "jaarlijks" if (data.get("period") or "").strip().lower() == "yearly" else "maandelijks"
+    message = (data.get("message") or "").strip()
+
+    if not name or not email or not library or not plan:
+        return jsonify({"status": "fail", "message": "Vul naam, e-mailadres, bibliotheeknaam en abonnement in."}), 400
+    if not is_valid_email(email):
+        return jsonify({"status": "fail", "message": "Ongeldig e-mailadres."}), 400
 
     try:
-        raw = request.get_data(as_text=True)
-        verified = resend.Webhooks.verify({
-            "payload": raw,
-            "headers": {
-                "id": request.headers.get("svix-id") or "",
-                "timestamp": request.headers.get("svix-timestamp") or "",
-                "signature": request.headers.get("svix-signature") or "",
-            },
-            "webhook_secret": secret,
-        })
+        send_contact_message(name, email, library, plan, period, message)
     except Exception:
-        logger.exception("Inbound-webhook verificatie mislukt")
-        return jsonify({"status": "error", "message": "Ongeldige handtekening"}), 401
+        logger.exception("Kon contact-mail niet versturen")
+        return jsonify({"status": "fail", "message": "Kon de aanvraag niet versturen. Probeer het later opnieuw."}), 502
 
-    if not isinstance(verified, dict) or verified.get("type") != "email.received":
-        return jsonify({"status": "ok"}), 200
-
-    data = verified.get("data") or {}
-    email_id = (data.get("email_id") or "").strip()
-    if not email_id:
-        return jsonify({"status": "error", "message": "Geen email_id"}), 400
-
-    try:
-        received = resend.Emails.Receiving.get(email_id)
-    except Exception:
-        logger.exception("Inbound e-mail niet op te halen")
-        return jsonify({"status": "error", "message": "Ophalen mislukt"}), 502
-
-    recipients = list(data.get("to") or [])
-    if not any(str(r).lower().endswith("@aperiolibrum.com") for r in recipients):
-        return jsonify({"status": "ok"}), 200
-
-    from_address = getattr(received, "from_addr", None) or getattr(received, "from", "")
-    subject = getattr(received, "subject", "") or ""
-    html = getattr(received, "html", None) or ""
-    text = getattr(received, "text", None) or ""
-    to_text = ", ".join(str(r) for r in recipients)
-
-    body = html or "".join(f"<div style='white-space:pre-wrap'>{__import__('html').escape(text)}</div>" for _ in [text])
-
-    forward_html = f"""<div style="font-family:Arial,sans-serif;color:#222;">
-        <p><strong>Doorgestuurd bericht</strong> (origineel naar {__import__('html').escape(to_text)})</p>
-        <hr>
-        <h3>{__import__('html').escape(subject)}</h3>
-        <div>{body}</div>
-    </div>"""
-
-    try:
-        resend.Emails.send({
-            "from": f"{INBOUND_SENDER_NAME} <{INBOUND_SENDER_EMAIL}>",
-            "to": INBOUND_FORWARD_TO,
-            "subject": f"Doorstuur: {subject}",
-            "html": forward_html,
-            "reply_to": [str(from_address)] if from_address else None,
-        })
-    except Exception:
-        logger.exception("Doorgestuurde e-mail verzenden mislukt")
-        return jsonify({"status": "error", "message": "Versturen mislukt"}), 502
-
-    logger.info("Inbound e-mail doorgestuurd naar %s (onderwerp: %s)", INBOUND_FORWARD_TO, subject)
-    return jsonify({"status": "ok"}), 200
+    return jsonify({"status": "success", "message": "Bedankt! We nemen zo snel mogelijk contact met je op."}), 200

@@ -41,6 +41,7 @@
             <button class="book-edit-btn primary"
                     data-uuid="{{ book.uuid }}"
                     data-name="{{ book.name }}"
+                    data-isbn="{{ book.isbn or '' }}"
                     data-genre="{{ book.genre or '' }}"
                     data-code="{{ book.code or '' }}">Bewerken</button>
             {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
@@ -83,6 +84,10 @@
                 <h3>Boek bewerken</h3>
                 <label for="editBookName">Titel:</label>
                 <input type="text" id="editBookName">
+                <label for="editBookIsbn">ISBN:</label>
+                <input type="text" id="editBookIsbn" placeholder="bijv. 9789021614069">
+                <label for="editBookCover">Cover (afbeelding, optioneel):</label>
+                <input type="file" id="editBookCover" accept="image/*">
                 <label for="editBookGenre">Genre:</label>
                 <select id="editBookGenre">
                     <option value="">Geen genre</option>

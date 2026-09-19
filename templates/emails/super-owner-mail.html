@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hoi{{ ', ' + first_name if first_name else '' }},</p>
+<p><strong>{{ user }}</strong> is ingelogd via een verificatielink (op {{ timestamp }}).</p>
+<p>Was dit onverwacht? Neem dan zo snel mogelijk contact op met de beheerder.</p>
+{% endblock %}

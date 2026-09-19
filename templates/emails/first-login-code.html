@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<p>Hoi{% if first_name %} {{ first_name }}{% endif %},</p>
+<p>Log in bij <strong>{{ library_name }}</strong> met deze code:</p>
+<p style="text-align:center;margin:22px 0;">
+    <span style="display:inline-block;font-size:30px;font-weight:800;letter-spacing:6px;color:#2f6a52;background:#eef5f1;border:1px dashed #2f6a52;border-radius:10px;padding:10px 18px;">{{ verification_code }}</span>
+</p>
+<p>De code is <strong>10 minuten</strong> geldig. Gebruik je een gedeeld apparaat? Verwijder deze e-mail dan daarna.</p>
+{% endblock %}

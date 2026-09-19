@@ -161,7 +161,7 @@ footer.end { color: var(--muted); font-size: .88rem; text-align: center; margin-
         <li><strong>Backend</strong>: Python + Flask, opgedeeld in twee blueprints (<code>non_api_routes</code> voor pagina's en exports, <code>api_routes</code> voor de JSON-API).</li>
         <li><strong>Database</strong>: PostgreSQL bij Supabase, benaderd via de Supavisor transaction pooler met <code>psycopg</code> 3 en een verbindingspool.</li>
         <li><strong>Frontend</strong>: Server-side gerenderde Jinja2-templates met vanilla JavaScript per pagina (geen framework, geen build-stap).</li>
-        <li><strong>E-mail</strong>: Resend (verificatiecodes, wachtwoordherstel, leenherinneringen).</li>
+        <li><strong>E-mail</strong>: Brevo (verificatiecodes, wachtwoordherstel, leenherinneringen, abonnement-aanvragen).</li>
         <li><strong>Foutafhandeling</strong>: onverwerkte fouten (HTTP &ge; 400) gaan automatisch naar een Discord-webhook.</li>
         <li><strong>Hosting</strong>: Render (gunicorn), database bij Supabase.</li>
     </ul>
@@ -181,7 +181,7 @@ Render (gunicorn → Flask app.py)
    │   sql_utils.ConnectionPool ──► Supavisor pooler (:6543) ──► PostgreSQL
    │
    ├── loan_notifications.start_scheduler()  (achtergrondthread, dagelijkse mails)
-   ├── mail.py            (Resend API)
+   ├── mail.py            (Brevo API, templates uit templates/emails/)
    └── discord.py         (foutmeldingen → Discord-webhook)</pre>
     <h3>Request-flow van een pagina</h3>
     <ol class="clean">
@@ -203,7 +203,7 @@ python/
   sql_utils.py             Verbindingspool + generieke query-hulpfuncties
   sql_commands.py          Gedeelde SQL-operaties (reserveringen laten vervallen)
   loan_notifications.py    Dagelijkse herinneringen + achtergrondthread
-  mail.py                  Resend-integratie (send_email)
+  mail.py                  Brevo-integratie (send_email, templates uit templates/emails/)
   discord.py               Foutpayload's + verzenden naar Discord-webhook
 add_indexes.py             Idempotent index-script (handmatig draaien tegen productie-DB)
 templates/
@@ -237,6 +237,7 @@ static/
         <tr><td><code>xp_boosts.&lt;library&gt;</code></td><td>Actieve XP-boost per lid: &eacute;&eacute;n rij per user_uuid (uniek) met (multiplier, source, expires_at). RLS-policy per bibliotheek; zie <code>add_xp_boost()</code>/<code>get_xp_multiplier()</code></td></tr>
         <tr><td><code>public.demo_books</code></td><td>Publieke demogegevens voor de zoekfunctie op de landingspagina</td></tr>
         <tr><td><code>public.verify_links</code></td><td>Eenmalige verificatielinks: token, bibliotheek, user_uuid, used_at, expires_at</td></tr>
+        <tr><td><code>public.subscriptions</code></td><td>Abonnementstiers: &eacute;&eacute;n rij per tier (starter/pro/ultra) met per feature een BOOLEAN-kolom plus <code>monthly_pricing</code>/<code>yearly_pricing</code> (NUMERIC). De prijspagina-sectie op de landingspagina leest hier live uit via <code>subscription_plans()</code>; display-namen staan in <code>public.subscription_features</code></td></tr>
     </table>
     <p>Bibliotheekcodesystemen worden bepaald door <code>all_dbs.book_code_system</code>: <code>genre</code> (genrecode + volgnummer), <code>initials</code> (initialen + volgnummer), <code>custom_prefix</code> of <code>custom</code> (vrij veld).</p>
 </section>
@@ -372,7 +373,7 @@ ConnectionPool(
 <!-- ══════════════ 9. NOTIFICATIES ══════════════ -->
 <section class="card" id="notificaties">
     <h2 class="sec">9. Notificaties</h2>
-    <h3>Dagelijkse mails (Resend)</h3>
+    <h3>Dagelijkse mails (Brevo)</h3>
     <p><code>start_scheduler()</code> start een daemon-thread die elke dag om <code>NOTIFY_HOUR = 8</code> (lokale servertijd) over alle bibliotheken loopt:</p>
     <ul class="clean">
         <li><code>notify_due_loans</code> &mdash; herinnering: boek moet binnenkort terug</li>
@@ -527,18 +528,19 @@ ConnectionPool(
         <tr><th>Variabele</th><th>Gebruikt in</th><th>Doel</th></tr>
         <tr><td><code>DATABASE_URL</code></td><td>sql_utils.py</td><td>PostgreSQL-connectiestring (Supavisor pooler, poort 6543)</td></tr>
         <tr><td><code>SECRET_KEY</code></td><td>app.py</td><td>Ondertekenen van de Flask-sessiecookie</td></tr>
-        <tr><td><code>RESEND_API_KEY</code></td><td>mail.py</td><td>Versturen van alle e-mails</td></tr>
-        <tr><td><code>RESEND_WEBHOOK_SECRET</code></td><td>api_routes.py</td><td>Svix-handtekening van de inbound-webhook verifi&euml;ren (begint met <code>whsec_</code>)</td></tr>
-        <tr><td><code>INBOUND_FORWARD_TO</code></td><td>api_routes.py</td><td>Doeladres voor doorgestuurde inbound-mail (default <code>finn.rijnhout@gmail.com</code>)</td></tr>
+        <tr><td><code>BREVO_API_KEY</code></td><td>mail.py</td><td>Versturen van alle e-mails (begint met <code>xkeysib-</code>)</td></tr>
         <tr><td><code>DISCORD_WEBHOOK_URL</code></td><td>discord.py</td><td>Globale foutalerts</td></tr>
         <tr><td><code>BASE_URL</code></td><td>loan_notifications.py</td><td>Basis-URL in mail-links</td></tr>
     </table>
     <p>Lokaal staan deze in <code>.env</code> (geladen met python-dotenv); op Render in de dashboard-omgevingsvariabelen.</p>
-    <h3>Inbound-mail doorsturen</h3>
+    <h3>E-mailtemplates</h3>
     <ul class="clean">
-        <li>Resend ontvangt mail die naar elk <code>@aperiolibrum.com</code>-adres wordt gestuurd (MX-records op de domeininstellingen van Resend). Het webhook-event <code>email.received</code> komt binnen op <code>POST /webhook/inbound</code>.</li>
-        <li>De route verifieert de Svix-handtekening (<code>svix-id</code>, <code>svix-timestamp</code>, <code>svix-signature</code>) met <code>RESEND_WEBHOOK_SECRET</code>, haalt de volledige mail op via <code>resend.Emails.Receiving.get(email_id)</code> en stuurt die door naar <code>INBOUND_FORWARD_TO</code> (onderwerp-voorvoegsel "Doorstuur:", <code>reply_to</code> = originele afzender).</li>
-        <li>Alleen mail waarbij een <code>to</code>-adres op <code>@aperiolibrum.com</code> eindigt, wordt doorgestuurd.</li>
+        <li>Alle mails worden als <strong>Jinja2-templates</strong> in <code>templates/emails/</code> gebouwd met een gedeelde <code>base.html</code>-shell. De <code>send_email(template_id, sender_name, sender_email, recipient_email, **variables)</code>-signature kiest het bestand <code>&lt;template_id&gt;.html</code> en rendert daarin de meegegeven variabelen.</li>
+    </ul>
+    <h3>Contactformulier (prijspagina)</h3>
+    <ul class="clean">
+        <li>Op de landingspagina opent <code>Betaal</code> een modal (<code>#contactModal</code>) met naam, e-mail, bibliotheeknaam en een optioneel bericht; plan en periode worden vooringevuld.</li>
+        <li><code>POST /api/contact/subscription</code> roept <code>send_contact_message()</code> aan: de aanvraag gaat naar <code>subscriptions@aperiolibrum.com</code> (met <code>reply-to</code> = de aanvrager) én de invuller krijgt een bevestigingsmail terug.</li>
     </ul>
 </section>
 
