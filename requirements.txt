@@ -5,6 +5,7 @@ gunicorn
 python-dotenv
 bcrypt
 psycopg
+psycopg-binary
 psycopg_pool
 werkzeug
 fpdf2
