@@ -143,10 +143,11 @@
                             {% endfor %}
                         </ul>
                     {% endif %}
-                    <button type="button" class="btn-cta pricing-pay"
-                            data-plan="{{ plan.display_name }}" data-tier="{{ plan.tier }}">
+                    <a class="btn-cta pricing-pay"
+                       href="mailto:subscriptions@aperiolibrum.com?subject={{ ('Aanvraag abonnement: ' ~ plan.display_name) | urlencode }}"
+                       title="Mail naar subscriptions@aperiolibrum.com">
                         Betaal
-                    </button>
+                    </a>
                 </div>
             {% endfor %}
         </div>
@@ -165,34 +166,6 @@
         <p>Gemaakt door Finn Rijnhout &hearts;</p>
         <p><a href="/static/documents/privacybeleid.pdf" target="_blank" rel="noopener" class="privacy-link">Privacybeleid (PDF)</a></p>
     </footer>
-
-    <div class="modal-overlay hidden" id="contactModal" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
-        <div class="contact-modal">
-            <button type="button" class="contact-modal-close" id="contactModalClose" aria-label="Sluiten">&times;</button>
-            <h3 id="contactModalTitle">Abonnement aanvragen</h3>
-            <p class="contact-modal-summary" id="contactModalSummary"></p>
-            <form id="contactForm" novalidate>
-                <div class="contact-field">
-                    <label for="contactName">Naam contactpersoon</label>
-                    <input type="text" id="contactName" name="name" required autocomplete="name" placeholder="Voor- en achternaam">
-                </div>
-                <div class="contact-field">
-                    <label for="contactEmail">E-mailadres</label>
-                    <input type="email" id="contactEmail" name="email" required autocomplete="email" placeholder="naam@voorbeeld.nl">
-                </div>
-                <div class="contact-field">
-                    <label for="contactLibrary">Naam bibliotheek</label>
-                    <input type="text" id="contactLibrary" name="library" required placeholder="Bijv. Groenhout Kasteel">
-                </div>
-                <div class="contact-field">
-                    <label for="contactMessage">Opmerking <span class="contact-optional">(optioneel)</span></label>
-                    <textarea id="contactMessage" name="message" rows="3" placeholder="Vragen of opmerkingen..."></textarea>
-                </div>
-                <button type="submit" class="btn-cta contact-submit">Verstuur aanvraag</button>
-                <p id="contactStatus" class="status-message"></p>
-            </form>
-        </div>
-    </div>
 
     <script src="../static/js/theme.js"></script>
     <script src="../static/js/pricing.js"></script>

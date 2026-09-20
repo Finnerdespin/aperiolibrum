@@ -537,10 +537,9 @@ ConnectionPool(
     <ul class="clean">
         <li>Alle mails worden als <strong>Jinja2-templates</strong> in <code>templates/emails/</code> gebouwd met een gedeelde <code>base.html</code>-shell. De <code>send_email(template_id, sender_name, sender_email, recipient_email, **variables)</code>-signature kiest het bestand <code>&lt;template_id&gt;.html</code> en rendert daarin de meegegeven variabelen.</li>
     </ul>
-    <h3>Contactformulier (prijspagina)</h3>
+    <h3>Abonnement-aanvragen (prijspagina)</h3>
     <ul class="clean">
-        <li>Op de landingspagina opent <code>Betaal</code> een modal (<code>#contactModal</code>) met naam, e-mail, bibliotheeknaam en een optioneel bericht; plan en periode worden vooringevuld.</li>
-        <li><code>POST /api/contact/subscription</code> roept <code>send_contact_message()</code> aan: de aanvraag gaat naar <code>subscriptions@aperiolibrum.com</code> (met <code>reply-to</code> = de aanvrager) én de invuller krijgt een bevestigingsmail terug.</li>
+        <li>De <code>Betaal</code>-knop op de landingspagina is een <code>mailto:</code>-link naar <code>subscriptions@aperiolibrum.com</code> (onderwerp vooraf gevuld met het gekozen plan).</li>
     </ul>
 </section>
 

@@ -11,12 +11,6 @@ EMAIL_TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates" / "em
 
 SUPPORT_EMAIL = "mailto:contact@aperiolibrum.com"
 
-# Contactformulier (prijspagina)
-CONTACT_SUBSCRIPTIONS_EMAIL = "subscriptions@aperiolibrum.com"
-CONTACT_TEAM_SENDER_NAME = "AperioLibrum | Nieuwe aanvraag"
-CONTACT_TEAM_SENDER_EMAIL = "notifications@aperiolibrum.com"
-CONTACT_SENDER_NAME = "AperioLibrum | Abonnementen"
-
 ALERT_SENDER_EMAIL = "register@aperiolibrum.com"
 ALERT_SENDER_NAME = "AperioLibrum | Beveiliging"
 
@@ -29,8 +23,6 @@ _SUBJECT_TEMPLATES = {
     "missed-loan": 'Te laat: \u201c{{ book }}\u201d moet terug',
     "reservation-available-book": 'Goed nieuws: \u201c{{ book }}\u201d is beschikbaar!',
     "reservation-loaned-book": 'Je staat op de wachtlijst voor \u201c{{ book }}\u201d',
-    "contact-team": "Nieuwe abonnement-aanvraag: {{ plan }} ({{ period }})",
-    "contact-confirmation": "We hebben je aanvraag voor {{ plan }} ontvangen",
 }
 
 _env = None
@@ -105,31 +97,3 @@ def send_email(template_id, sender_name, sender_email, recipient_email, reply_to
 def send_plain_email(subject, html_body, recipient_email):
     """Stuurt een gewone (niet-template) Brevo-e-mail."""
     return _send(ALERT_SENDER_NAME, ALERT_SENDER_EMAIL, recipient_email, subject, html_body)
-
-
-def send_contact_message(name, email, library, plan, period, message=""):
-    """Verstuurt een abonnement-aanvraag naar het team én een bevestiging naar de invuller."""
-    send_email(
-        "contact-team",
-        CONTACT_TEAM_SENDER_NAME,
-        CONTACT_TEAM_SENDER_EMAIL,
-        CONTACT_SUBSCRIPTIONS_EMAIL,
-        reply_to=email,
-        name=name,
-        email=email,
-        library=library,
-        plan=plan,
-        period=period,
-        message=message,
-    )
-    send_email(
-        "contact-confirmation",
-        CONTACT_SENDER_NAME,
-        CONTACT_SUBSCRIPTIONS_EMAIL,
-        email,
-        reply_to=CONTACT_SUBSCRIPTIONS_EMAIL,
-        name=name,
-        library=library,
-        plan=plan,
-        period=period,
-    )
