@@ -12,7 +12,7 @@ import dotenv
 from python.sql_utils import *
 from python.utils import *
 from python.utils import _save_session_user
-from python.mail import send_email, send_contact_message
+from python.mail import send_email
 from python.non_api_routes import csrf
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
@@ -2664,30 +2664,3 @@ def handle_webhook():
     except Exception as e:
         logger.exception("Webhook fout")
         return jsonify({"status": "error", "message": "Er is een fout opgetreden bij het aanmaken van het issue."}), 500
-
-
-@csrf.exempt
-@limiter.limit("3 per 10 minutes")
-@api_routes.route("/api/contact/subscription", methods=["POST"])
-def contact_subscription():
-    """Verstuurt een abonnement-aanvraag van de prijspagina naar het team én een bevestiging naar de invuller."""
-    data = request.get_json(silent=True) or {}
-    name = (data.get("name") or "").strip()
-    email = normalize_email(data.get("email"))
-    library = (data.get("library") or "").strip()
-    plan = (data.get("plan") or "").strip()
-    period = "jaarlijks" if (data.get("period") or "").strip().lower() == "yearly" else "maandelijks"
-    message = (data.get("message") or "").strip()
-
-    if not name or not email or not library or not plan:
-        return jsonify({"status": "fail", "message": "Vul naam, e-mailadres, bibliotheeknaam en abonnement in."}), 400
-    if not is_valid_email(email):
-        return jsonify({"status": "fail", "message": "Ongeldig e-mailadres."}), 400
-
-    try:
-        send_contact_message(name, email, library, plan, period, message)
-    except Exception:
-        logger.exception("Kon contact-mail niet versturen")
-        return jsonify({"status": "fail", "message": "Kon de aanvraag niet versturen. Probeer het later opnieuw."}), 502
-
-    return jsonify({"status": "success", "message": "Bedankt! We nemen zo snel mogelijk contact met je op."}), 200
