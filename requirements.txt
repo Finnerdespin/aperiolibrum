@@ -5,8 +5,10 @@ gunicorn
 python-dotenv
 bcrypt
 psycopg
+psycopg-binary
 psycopg_pool
 werkzeug
+pillow
 fpdf2
 brevo-python
 pygithub

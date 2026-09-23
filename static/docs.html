@@ -307,7 +307,7 @@ ConnectionPool(
     <table>
         <tr><th>Rol</th><th>Kan o.a.</th></tr>
         <tr><td><code>user</code></td><td>Boeken bekijken, zoeken, reserveren, eigen reserveringen annuleren, eigen wachtwoord wijzigen</td></tr>
-        <tr><td><code>leerkracht</code></td><td>+ boeken toevoegen/bewerken (met klas &amp; vak), uitlenen/terugbrengen/verlengen aan eigen naam (met klas &amp; vak), eigen uitleningen bekijken. Zie "Leerkrachten" hieronder.</td></tr>
+        <tr><td><code>leerkracht</code></td><td>+ boeken toevoegen/bewerken, uitlenen/terugbrengen/verlengen aan eigen naam (met klas &amp; vak bij uitlenen), eigen uitleningen bekijken. Zie "Leerkrachten" hieronder.</td></tr>
         <tr><td><code>admin</code></td><td>+ boeken/genres beheren, uitlenen/terugbrengen/verlengen, leden toevoegen/bewerken, historie en exports</td></tr>
         <tr><td><code>co-owner</code></td><td>+ instellingen (webhook, codesysteem, e-mailsuffix), importeren</td></tr>
         <tr><td><code>owner</code></td><td>+ rollen wijzigen, leden verwijderen, gemiste reserveringen resetten</td></tr>
@@ -316,7 +316,7 @@ ConnectionPool(
     <h3>Leerkrachten</h3>
     <ul class="clean">
         <li>De rol <code>leerkracht</code> zit tussen <code>user</code> en <code>admin</code> en is toewijsbaar door <code>admin</code>, <code>co-owner</code>, <code>owner</code> en <code>super_owner</code> (via ledenpagina of import).</li>
-        <li>Leerkrachten kunnen boeken aanmaken en bewerken met een klas (<code>class_name</code>) en vak (<code>subject</code>). Die velden zitten op <code>books</code>, <code>loans</code> en <code>reservations</code> van elk bibliotheekschema (nullable).</li>
+        <li>Leerkrachten kunnen boeken toevoegen en bewerken; klas (<code>class_name</code>) en vak (<code>subject</code>) zijn daarbij niet langer van toepassing (die velden zijn uit de boeken-flow gehaald, de kolommen op <code>books</code> zijn achtergebleven als legacy). De klas- en vak-velden leven nu op <code>loans</code> per bibliotheekschema.</li>
         <li>Uitlenen/terugbrengen/verlengen is voor leerkrachten beperkt tot hun <b>eigen</b> account: de lener is automatisch "zelf" (bepaald door <code>_loan_form_data</code>), en de acties <code>create_loan</code>/<code>return_loan</code>/<code>extend_loan</code> checken dat <code>user_uuid == session["user"]</code>. Bij uitlenen kunnen ze klas en vak invullen.</li>
         <li>Leerkracht-uitleningen worden in de uitleningenlijst (<code>/loans/</code>) gefilterd op de eigen uitleningen, en ook geëxporteerd met klas/vak-kolommen.</li>
         <li>Leerkrachten zien de boeken-code (net als admin+), maar géén dashboard/historie/lidbeheer.</li>
@@ -408,6 +408,12 @@ ConnectionPool(
     </ul>
     <h3>Vernieuwen zonder reload</h3>
     <p>De vernieuw-knop roept <code>handleRefresh()</code> aan. Bestaat er een globaal <code>refreshPageData(callback)</code> (nu op de boekenpagina), dan worden alleen de data versgehaald inclusief localStorage-cache (<code>aperioBooks_&lt;library&gt;</code>, 5 min TTL); anders volgt een <code>location.reload()</code>.</p>
+    <h3>Mobiele sidebar (off-canvas drawer)</h3>
+    <ul class="clean">
+        <li>Onder <code>768px</code> wordt de zijbalk een drawer: hij staat uit het zicht en schuift van links in via een hamburger-knop (<code>.mobile-menu-btn</code>) in de <code>.content-header</code> (base.html).</li>
+        <li>Sluiten gebeurt via de dimmer (<code>.sidebar-backdrop</code>), een navigatieklik, de Escape-toets of terugschalen naar desktop (<code>base.js</code>).</li>
+        <li>De drawer is puur CSS/JS (<code>body.sidebar-open</code>); de desktop-collapse (<code>body.sidebar-collapsed</code>, alleen beta) wordt op mobiel genegeerd.</li>
+    </ul>
 </section>
 
 <!-- ══════════════ 11. API ══════════════ -->
