@@ -1004,7 +1004,65 @@ def export_books_json():
     return json_response("boeken.json", data)
 
 
-@non_api_routes.route("/export/members.csv")
+@non_api_routes.route("/export/books.pdf")
+def export_books_pdf():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("admin"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    all_cols = ["code", "name", "genre", "state"]
+    cols = request.args.getlist("columns") or all_cols
+    cols = [c for c in cols if c in all_cols]
+    if not cols:
+        cols = all_cols
+
+    genre_filter = request.args.get("genre", "").strip()
+    state_filter = request.args.get("state", "").strip()
+
+    conditions = []
+    params = []
+    if genre_filter:
+        conditions.append("genre = %s")
+        params.append(genre_filter)
+    if state_filter:
+        conditions.append("state = %s")
+        params.append(state_filter)
+
+    where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    col_select = ", ".join(cols)
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT {0} FROM {1}{2} ORDER BY name").format(
+                sql.SQL(col_select),
+                find_table("books", library),
+                sql.SQL(where),
+            ),
+            tuple(params) if params else None,
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        rows = []
+
+    display_cols = {
+        "code": "Code",
+        "name": "Titel",
+        "genre": "Genre",
+        "state": "Status",
+    }
+    state_labels = {"available": "Beschikbaar", "reserved": "Gereserveerd", "loaned": "Uitgeleend"}
+    pdf_rows = [
+        tuple(state_labels.get(c, cell) if c == "state" else cell for c, cell in zip(cols, row))
+        for row in rows
+    ]
+    return pdf_response(
+        "boeken.pdf",
+        f"Boekenoverzicht - {library}",
+        [display_cols[c] for c in cols],
+        pdf_rows,
+    )
 def export_members():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
@@ -1085,7 +1143,62 @@ def export_members_json():
     return json_response("leden.json", data)
 
 
-@non_api_routes.route("/export/genres.csv")
+@non_api_routes.route("/export/members.pdf")
+def export_members_pdf():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("admin"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    all_cols = ["code", "first_name", "middle_name", "last_name", "role", "email"]
+    cols = request.args.getlist("columns") or all_cols
+    cols = [c for c in cols if c in all_cols]
+    if not cols:
+        cols = all_cols
+
+    role_filter = request.args.get("role", "").strip()
+
+    conditions = []
+    params = []
+    if role_filter:
+        conditions.append("role = %s")
+        params.append(role_filter)
+
+    where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    col_select = ", ".join(cols)
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT {0} FROM {1}{2} ORDER BY last_name, first_name").format(
+                sql.SQL(col_select),
+                find_table("db_users", library),
+                sql.SQL(where),
+            ),
+            tuple(params) if params else None,
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        rows = []
+
+    display_cols = {
+        "code": "Code",
+        "first_name": "Voornaam",
+        "middle_name": "Tussenvoegsel",
+        "last_name": "Achternaam",
+        "role": "Rol",
+        "email": "E-mailadres",
+    }
+    pdf_rows = [
+        tuple(ROLE_LABELS.get(c, cell) if c == "role" else cell for c, cell in zip(cols, row))
+        for row in rows
+    ]
+    return pdf_response(
+        "leden.pdf",
+        f"Ledenoverzicht - {library}",
+        [display_cols[c] for c in cols],
+        pdf_rows,
+    )
 def export_genres():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
@@ -1199,6 +1312,85 @@ def export_loans():
     }
     return csv_response(
         "uitleningen.csv",
+        [display_cols[c] for c in cols],
+        rows,
+    )
+
+
+@non_api_routes.route("/export/loans.pdf")
+def export_loans_pdf():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("admin"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    all_cols = ["book_name", "book_code", "user_name", "class_name", "subject", "loaned_at", "due_date", "returned_at"]
+    cols = request.args.getlist("columns") or all_cols
+    cols = [c for c in cols if c in all_cols]
+    if not cols:
+        cols = all_cols
+
+    date_from = request.args.get("from", "").strip()
+    date_to = request.args.get("to", "").strip()
+
+    conditions = []
+    params = []
+    if date_from:
+        conditions.append("l.loaned_at::date >= %s")
+        params.append(date_from)
+    if date_to:
+        conditions.append("l.loaned_at::date <= %s")
+        params.append(date_to)
+
+    where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+
+    col_map = {
+        "book_name": "b.name",
+        "book_code": "b.code",
+        "user_name": full_name_sql(),
+        "class_name": "l.class_name",
+        "subject": "l.subject",
+        "loaned_at": "l.loaned_at",
+        "due_date": "l.due_date",
+        "returned_at": "l.returned_at",
+    }
+    col_parts = [sql.SQL(c) if isinstance(c, str) else c for c in (col_map[c] for c in cols)]
+    col_select = sql.SQL(", ").join(col_parts)
+
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT {0}
+                       FROM {1} l
+                       JOIN {2} b ON b.uuid = l.book_uuid
+                       JOIN {3} u ON u.uuid = l.user_uuid
+                       {4}
+                       ORDER BY l.loaned_at DESC""").format(
+                col_select,
+                find_table("loans", library),
+                find_table("books", library),
+                find_table("db_users", library),
+                sql.SQL(where),
+            ),
+            tuple(params) if params else None,
+        )
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        rows = []
+
+    display_cols = {
+        "book_name": "Boek",
+        "book_code": "Code",
+        "user_name": "Lener",
+        "class_name": "Klas",
+        "subject": "Vak",
+        "loaned_at": "Uitgeleend op",
+        "due_date": "Inleverdatum",
+        "returned_at": "Teruggebracht op",
+    }
+    return pdf_response(
+        "uitleningen.pdf",
+        f"Uitleningenoverzicht - {library}",
         [display_cols[c] for c in cols],
         rows,
     )
