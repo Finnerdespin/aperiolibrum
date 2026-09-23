@@ -408,6 +408,12 @@ ConnectionPool(
     </ul>
     <h3>Vernieuwen zonder reload</h3>
     <p>De vernieuw-knop roept <code>handleRefresh()</code> aan. Bestaat er een globaal <code>refreshPageData(callback)</code> (nu op de boekenpagina), dan worden alleen de data versgehaald inclusief localStorage-cache (<code>aperioBooks_&lt;library&gt;</code>, 5 min TTL); anders volgt een <code>location.reload()</code>.</p>
+    <h3>Mobiele sidebar (off-canvas drawer)</h3>
+    <ul class="clean">
+        <li>Onder <code>768px</code> wordt de zijbalk een drawer: hij staat uit het zicht en schuift van links in via een hamburger-knop (<code>.mobile-menu-btn</code>) in de <code>.content-header</code> (base.html).</li>
+        <li>Sluiten gebeurt via de dimmer (<code>.sidebar-backdrop</code>), een navigatieklik, de Escape-toets of terugschalen naar desktop (<code>base.js</code>).</li>
+        <li>De drawer is puur CSS/JS (<code>body.sidebar-open</code>); de desktop-collapse (<code>body.sidebar-collapsed</code>, alleen beta) wordt op mobiel genegeerd.</li>
+    </ul>
 </section>
 
 <!-- ══════════════ 11. API ══════════════ -->

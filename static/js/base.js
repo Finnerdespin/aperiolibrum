@@ -133,3 +133,42 @@ function handleRefresh() {
         setCollapsed(collapsed);
     });
 })();
+
+(function() {
+    // Mobiele off-canvas sidebarger: hamburger-knop + backdrop.
+    const btn = document.getElementById('mobileMenuBtn');
+    if (!btn) return;
+
+    const backdrop = document.getElementById('sidebarBackdrop');
+    const openClass = 'sidebar-open';
+
+    function setOpen(open) {
+        document.body.classList.toggle(openClass, open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.setAttribute('aria-label', open ? 'Menu sluiten' : 'Menu openen');
+        // Voorkom scrollen van de hoofdpagina achter de drawer.
+        document.body.style.overflow = open ? 'hidden' : '';
+    }
+
+    btn.addEventListener('click', () => {
+        setOpen(!document.body.classList.contains(openClass));
+    });
+
+    if (backdrop) {
+        backdrop.addEventListener('click', () => setOpen(false));
+    }
+
+    // Sluit bij navigatie binnen de drawer.
+    document.querySelectorAll('.sidebar .nav-btn').forEach(link => {
+        link.addEventListener('click', () => setOpen(false));
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') setOpen(false);
+    });
+
+    // Terug naar desktop: drawer-forceer altijd dicht.
+    window.addEventListener('resize', () => {
+        if (window.innerWidth > 768) setOpen(false);
+    });
+})();

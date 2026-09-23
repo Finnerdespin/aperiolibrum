@@ -126,9 +126,13 @@
                 </a>
             </div>
         </aside>
+        <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
         <main class="content">
             <div class="content-header">
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu openen" aria-expanded="false">
+                    {{ icons.icon('menu', 22, 22) }}
+                </button>
                 <h2>Bibliotheek: {{ library }}</h2>
                 {% if active != 'dashboard' %}
                     <button class="refresh-btn" onclick="handleRefresh()" title="Vernieuwen">
