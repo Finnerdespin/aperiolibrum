@@ -51,6 +51,100 @@ def json_response(filename, data):
     return resp
 
 
+def pdf_response(filename, title, header, rows):
+    """Geeft rijen terug als downloadbare PDF (A4 staand, tabel met NL-koppen)."""
+    from fpdf import FPDF
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(0, 10, title, new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(4)
+
+    safe_rows = [(tuple(str(c) if c is not None else "" for c in r)) for r in rows]
+    widths = _pdf_column_widths(pdf, [str(h) for h in header], safe_rows)
+
+    pdf.set_fill_color(220, 220, 220)
+    _pdf_draw_row(pdf, widths, [str(h) for h in header], bold=True)
+    pdf.ln(1)
+
+    for row in safe_rows:
+        _pdf_draw_row(pdf, widths, list(row))
+
+    buf = io.BytesIO()
+    pdf.output(buf)
+    buf.seek(0)
+    resp = Response(buf.getvalue(), mimetype="application/pdf")
+    resp.headers["Content-Disposition"] = f"attachment; filename={filename}"
+    return resp
+
+
+def _pdf_draw_row(pdf, widths, cells, bold=False):
+    """Tekent een tabelrij, regel voor regel, met paginabreuk voor lange rijen."""
+    line_h = 5
+    pdf.set_font("Helvetica", "B" if bold else "", 9)
+    wrapped = [_pdf_wrap(pdf, w, c) for w, c in zip(widths, cells)]
+    max_lines = max((len(lines) for lines in wrapped), default=1)
+    y0 = pdf.get_y()
+    if y0 + max_lines * line_h > pdf.page_break_trigger:
+        pdf.add_page()
+        y0 = pdf.get_y()
+    for line_idx in range(max_lines):
+        y = y0 + line_idx * line_h
+        for i, w in enumerate(widths):
+            text = wrapped[i][line_idx] if line_idx < len(wrapped[i]) else ""
+            pdf.set_xy(int(sum(widths[:i])) + pdf.l_margin, y)
+            pdf.cell(w, line_h, text, border=1, fill=bold, align="L")
+    pdf.set_y(y0 + max_lines * line_h)
+
+
+def _pdf_column_widths(pdf, header, rows):
+    """Bepaalt kolombreedtes zodat koppen en celtekst passen (totaal = A4 breedte minus marges)."""
+    page_width = pdf.w - pdf.l_margin - pdf.r_margin
+    n = len(header)
+    pdf.set_font("Helvetica", "B", 9)
+    header_w = [pdf.get_string_width(h) + 6 for h in header]
+    pdf.set_font("Helvetica", "", 9)
+    data_w = []
+    for row in rows:
+        for i, cell in enumerate(row):
+            width = pdf.get_string_width(cell) + 6
+            if len(data_w) <= i:
+                data_w.append(width)
+            else:
+                data_w[i] = max(data_w[i], width)
+    widths = [max(header_w[i], data_w[i]) if i < len(data_w) else header_w[i] for i in range(n)]
+
+    # Max 40% van de paginabreedte per kolom, rest wordt gewrapt.
+    cap = page_width * 0.4
+    widths = [min(w, cap) for w in widths]
+    total = sum(widths)
+    scale = min(1.0, page_width / total)
+    widths = [w * scale for w in widths]
+    total = sum(widths)
+    widths[0] += page_width - total
+    return widths
+
+
+def _pdf_wrap(pdf, width, text):
+    """Breekt een celtekst over meerdere regels op basis van de kolombreedte (actief font)."""
+    words = str(text).split()
+    lines = []
+    current = ""
+    for word in words:
+        trial = (current + " " + word).strip()
+        if pdf.get_string_width(trial) <= width - 3:
+            current = trial
+        else:
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines or [""]
+
+
 def full_name_sql():
     """SQL expressie die de volledige naam van een gebruiker opbouwt."""
     return sql.SQL("trim(concat_ws(' ', first_name, middle_name, last_name))")
