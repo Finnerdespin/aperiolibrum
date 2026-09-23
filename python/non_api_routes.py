@@ -837,6 +837,54 @@ def reservations_menu():
     )
 
 
+@non_api_routes.route("/book-requests/")
+def book_requests_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("boek_aanvragen"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    user_uuid = session.get("user")
+    requests = []
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT r.uuid, r.title, r.author, r.status, r.created_at,
+                               r.requested_by, COUNT(v.id), 
+                               EXISTS(SELECT 1 FROM {1} mv WHERE mv.request_uuid = r.uuid AND mv.user_uuid = %s) AS voted
+                        FROM {0} r
+                        LEFT JOIN {1} v ON v.request_uuid = r.uuid
+                        GROUP BY r.uuid, r.title, r.author, r.status, r.created_at, r.requested_by
+                        ORDER BY (r.status = 'open') DESC, COUNT(v.id) DESC, r.created_at ASC""").format(
+                find_table("book_requests", library),
+                find_table("book_request_votes", library),
+            ),
+            (user_uuid,),
+        )
+        requests = [
+            {
+                "uuid": str(r[0]),
+                "title": r[1],
+                "author": r[2] or "",
+                "status": r[3],
+                "created_at": r[4].date() if r[4] else None,
+                "created_by": str(r[5]),
+                "votes": int(r[6] or 0),
+                "voted": bool(r[7]),
+            }
+            for r in rows
+        ]
+    except psycopg.Error:
+        logger.exception("Database error bij book_requests_menu")
+
+    return render_template(
+        "book_requests/main.html",
+        requests=requests,
+        is_admin=is_allowed_to("admin"),
+        active="book_requests",
+    )
+
+
 @non_api_routes.route("/logout/")
 def logout():
     session.clear()
