@@ -244,6 +244,39 @@ body {
     background: rgba(255, 255, 255, 0.1);
 }
 
+/* ── Mobilenavigatie (off-canvas drawer) ──
+   Op desktop onzichtbaar; op mobiel hamburger-knop + overlay. */
+.mobile-menu-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    cursor: pointer;
+    color: var(--text-main);
+    background: var(--refresh-bg);
+    transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+.mobile-menu-btn:hover {
+    background: var(--refresh-hover);
+    box-shadow: 0 2px 8px rgba(8, 64, 102, 0.12);
+    transform: translateY(-1px);
+}
+
+.mobile-menu-btn svg {
+    display: block;
+}
+
+.sidebar-backdrop {
+    display: none;
+}
+
 /* ── Ingeklapte zijbalk (icon-rail) ── */
 body.sidebar-collapsed .sidebar {
     width: 78px;
@@ -2185,124 +2218,154 @@ button#backToUsersFromCodeBtn:hover {
 /* ── Responsive ── */
 @media (max-width: 768px) {
     .layout {
-        flex-direction: column;
+        display: block;
+        height: 100vh;
     }
 
+    /* Zijbalk: overal vainheshell af, vanaf links ingeschoven. */
     .sidebar {
-        position: relative;
-        width: 100%;
-        height: auto;
-        padding: 12px 14px;
-        flex-direction: row;
-        flex-wrap: wrap;
-        gap: 4px;
-        overflow-y: visible;
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(300px, 86vw);
+        height: 100%;
+        padding: 24px 16px;
+        flex-direction: column;
+        overflow-y: auto;
+        transform: translateX(-105%);
+        transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), background-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+        z-index: 1100;
+    }
+
+    body.sidebar-open .sidebar {
+        transform: translateX(0);
+    }
+
+    body.sidebar-open .sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        z-index: 1090;
+    }
+
+    .mobile-menu-btn {
+        display: flex;
     }
 
     .sidebar .brand {
         width: 100%;
         flex-direction: row;
-        justify-content: center;
-        gap: 8px;
-        margin: 0 0 8px;
+        justify-content: flex-start;
+        gap: 12px;
+        margin: 0 0 20px;
     }
 
     .brand-logo {
-        width: 100px;
-        height: 100px;
-        border-radius: 6px;
+        width: 48px;
+        height: 48px;
+        border-radius: 10px;
     }
 
     .sidebar h1 {
-        font-size: 18px;
-    }
-
-    .sidebar-divider {
-        margin: 4px 0;
+        font-size: 20px;
+        text-align: left;
     }
 
     .sidebar-toggle {
         display: none;
     }
 
-    body.sidebar-collapsed .sidebar {
+    .nav-btn {
         width: 100%;
-        padding: 12px 14px;
+        justify-content: flex-start;
+        gap: 12px;
+        padding: 10px 12px;
+        font-size: 15px;
+        margin: 2px 0;
+    }
+
+    .nav-btn span {
+        display: inline;
+        opacity: 1;
+        width: auto;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .nav-btn svg {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+    }
+
+    body.sidebar-collapsed .sidebar {
+        width: min(300px, 86vw);
+        padding: 24px 16px;
     }
 
     body.sidebar-collapsed .sidebar .brand {
         width: 100%;
         flex-direction: row;
-        justify-content: center;
-        gap: 8px;
-        margin: 0 0 8px;
+        justify-content: flex-start;
+        gap: 12px;
+        margin: 0 0 20px;
     }
 
     body.sidebar-collapsed .brand-logo {
-        width: 100px;
-        height: 100px;
-        border-radius: 6px;
+        width: 48px;
+        height: 48px;
+        border-radius: 10px;
     }
 
     body.sidebar-collapsed .sidebar h1 {
         display: inline;
-        font-size: 18px;
+        font-size: 20px;
+        text-align: left;
     }
 
     body.sidebar-collapsed .nav-btn {
         justify-content: flex-start;
-        padding: 8px 12px;
+        padding: 10px 12px;
     }
 
     body.sidebar-collapsed .nav-btn span {
         display: inline;
-    }
-
-    .nav-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
+        opacity: 1;
         width: auto;
-        padding: 8px 12px;
-        font-size: 13px;
-        margin: 2px;
-    }
-
-    .nav-btn svg {
-        width: 14px;
-        height: 14px;
-    }
-
-    .nav-btn:hover {
-        transform: none;
     }
 
     .sidebar-divider {
-        display: none;
+        display: block;
+        margin: 6px 0;
     }
 
     .sidebar > div {
-        margin-top: 0 !important;
+        margin-top: auto !important;
         width: 100%;
         display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
+        flex-direction: column;
+        gap: 2px;
     }
 
     .content {
-        height: auto;
-        min-height: calc(100vh - 120px);
+        height: 100vh;
+        min-height: 100vh;
         padding: 16px;
     }
 
     .content-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 8px;
+        align-items: center;
+        gap: 10px;
+        padding-bottom: 12px;
+        margin-bottom: 10px;
     }
 
     .content-header h2 {
         font-size: 18px;
+        margin: 0; /* telefoon 480 ... */
     }
 
     .table-wrap {
