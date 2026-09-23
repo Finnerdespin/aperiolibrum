@@ -54,6 +54,10 @@
                 {{ icons.icon('trophy') }}
                 <span>Prestaties</span>
             </a>
+            <a href="/book-requests/" class="nav-btn {{ 'active' if active == 'book_requests' }}">
+                {{ icons.icon('plus-circle') }}
+                <span>Boek aanvragen</span>
+            </a>
             {%- if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
                 <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">
