@@ -32,6 +32,11 @@ def clear_current_library():
 
 def _set_rls_context(cur):
     """Voert SET ROLE + SET LOCAL app.current_library uit voor RLS."""
+    conn = cur.connection
+    if getattr(conn, "prepare_threshold", None) is not None:
+        # Server-side prepared statements (psycopg3) kunnen bij pool-hergebruik
+        # met SET ROLE leiden tot DuplicatePreparedStatement; hou ze uit.
+        conn.prepare_threshold = None
     lib = _current_library.get()
     if lib:
         cur.execute("SET ROLE app_role")
