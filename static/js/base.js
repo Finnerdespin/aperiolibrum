@@ -49,10 +49,19 @@
 (function() {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
     if (!csrfToken) return;
+    function isSameOrigin(u) {
+        if (u instanceof URL) u = u.href;
+        if (typeof u !== 'string') return true;
+        try {
+            return new URL(u, window.location.href).origin === window.location.origin;
+        } catch (e) {
+            return false;
+        }
+    }
     const originalFetch = window.fetch;
     window.fetch = function(url, opts = {}) {
         const method = (opts.method || 'GET').toUpperCase();
-        if (method !== 'GET' && method !== 'HEAD') {
+        if (method !== 'GET' && method !== 'HEAD' && isSameOrigin(url)) {
             opts.headers = opts.headers || {};
             if (opts.headers instanceof Headers) {
                 if (!opts.headers.has('X-CSRFToken')) {
