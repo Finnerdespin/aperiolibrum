@@ -50,6 +50,45 @@
         {% endif %}
     </div>
 
+    {% if copies|length > 1 %}
+        <h3>Kopieën ({{ copies|length }})</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        {% if role not in ('user',) %}<th>Code</th>{% endif %}
+                        <th>Titel</th>
+                        <th>Status</th>
+                        <th>Actie</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for copy in copies %}
+                        <tr>
+                            {% if role not in ('user',) %}
+                                <td>{{ copy.code or '-' }}</td>
+                            {% endif %}
+                            <td>
+                                <a href="/books/{{ copy.uuid }}/">{{ copy.name }}</a>
+                                {% if copy.uuid == book.uuid %}<em> (deze kopie)</em>{% endif %}
+                            </td>
+                            <td><span class="badge {{ copy.state }}">{{ {'available': 'Beschikbaar', 'reserved': 'Gereserveerd', 'loaned': 'Uitgeleend'}[copy.state] or copy.state }}</span></td>
+                            <td>
+                                {% if copy.reserved_by_me %}
+                                    <button class="reserve-cancel-btn danger" data-uuid="{{ copy.uuid }}">Reservering annuleren</button>
+                                {% elif reserve_allowed %}
+                                    <button class="reserve-btn primary" data-uuid="{{ copy.uuid }}">Reserveren</button>
+                                {% else %}
+                                    <span class="text-muted">–</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
     <h3>Reserveringswachtrij</h3>
     {% if reservers %}
         <div class="table-wrap">

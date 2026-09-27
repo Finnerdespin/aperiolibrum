@@ -207,6 +207,39 @@ def book_detail(book_uuid):
 
     reserved_by_me = any(r["uuid"] == user_uuid for r in reservers)
 
+    copies = []
+    my_reserved = set()
+    try:
+        crow = sql_command(
+            sql.SQL("""SELECT uuid, name, state, genre, code, cover_url, isbn
+                       FROM {0}
+                       WHERE LOWER(TRIM(name)) = LOWER(TRIM(%s))
+                       ORDER BY (state = 'available') DESC, name""").format(find_table("books", library)),
+            (book["name"],),
+        )
+        copies = [
+            {
+                "uuid": str(r[0]),
+                "name": r[1],
+                "state": r[2],
+                "genre": r[3],
+                "code": r[4],
+                "cover_url": r[5],
+                "isbn": r[6],
+            }
+            for r in crow
+        ]
+        mrows = sql_command(
+            sql.SQL("SELECT book_uuid FROM {0} WHERE user_uuid = %s AND status = 'active'").format(find_table("reservations", library)),
+            (user_uuid,),
+        )
+        my_reserved = {str(r[0]) for r in mrows}
+    except psycopg.Error as e:
+        logger.exception("Database error bij ophalen kopieën")
+
+    for copy in copies:
+        copy["reserved_by_me"] = copy["uuid"] in my_reserved
+
     try:
         count_rows = sql_command(
             sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active'").format(
@@ -229,6 +262,7 @@ def book_detail(book_uuid):
     return render_template(
         "books/detail.html",
         book=book,
+        copies=copies,
         reservers=reservers,
         reserved_by_me=reserved_by_me,
         reserve_allowed=reserve_allowed,
