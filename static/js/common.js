@@ -77,7 +77,7 @@ function showToast(message, type) {
                 if (done || timeout) {
                     clearInterval(timer);
                     setTimeout(function () {
-                        if (!document.hidden && btn.isConnected && !btn.dataset.keepLoading) {
+                        if (!document.hidden && btn.isConnected) {
                             setButtonLoading(btn, false);
                         }
                     }, done ? 250 : 0);
