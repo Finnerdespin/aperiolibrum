@@ -9,7 +9,7 @@ let selectedUser = null;
 const due = document.getElementById('loan-due');
 const d = new Date();
 d.setDate(d.getDate() + 21);
-due.value = d.toISOString().split('T')[0];
+due.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 if (SELF_DATA) {
     selectedUser = {uuid: SELF_DATA.uuid, name: SELF_DATA.name};
