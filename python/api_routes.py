@@ -1841,6 +1841,16 @@ def create_genre():
         return jsonify({"status": "fail", "message": "Naam is verplicht"}), 400
 
     try:
+        existing = sql_command(
+            sql.SQL("SELECT name FROM {0} WHERE LOWER(TRIM(name)) = LOWER(%s)").format(find_table("genres", library)),
+            (name,),
+        )
+    except Exception:
+        existing = []
+    if existing:
+        return jsonify({"status": "fail", "message": f"Dit genre bestaat al ({existing[0][0]})"}), 409
+
+    try:
         sql_execute(
             sql.SQL("INSERT INTO {0} (name, number_of_books, code) VALUES (%s, 0, %s)").format(find_table("genres", library)),
             (name, code),
@@ -1866,6 +1876,16 @@ def rename_genre():
     new_code = normalize_code(data.get("code"))
     if not old_name or not new_name:
         return jsonify({"status": "fail", "message": "Naam is verplicht"}), 400
+
+    try:
+        existing = sql_command(
+            sql.SQL("SELECT name FROM {0} WHERE LOWER(TRIM(name)) = LOWER(%s) AND name <> %s").format(find_table("genres", library)),
+            (new_name, old_name),
+        )
+    except Exception:
+        existing = []
+    if existing:
+        return jsonify({"status": "fail", "message": f"Dit genre bestaat al ({existing[0][0]})"}), 409
 
     try:
         queries = [
@@ -2375,19 +2395,27 @@ def import_books():
             new_items.append((name, genre))
             existing_map[name.lower()] = None
 
-        prefixes = {normalize_code(genre) for _n, genre in new_items if genre}
-        prefixes.discard(None)
-        counters = next_code_counters(find_table("books", library), prefixes)
+        prefix_cache = {}
+        prepared = []
+        for _n, genre in new_items:
+            prefix = None
+            if genre:
+                prefix = genre_codes.get(genre)
+                if not prefix:
+                    if genre not in prefix_cache:
+                        prefix_cache[genre] = genre_code_prefix(library, genre)
+                    prefix = prefix_cache[genre]
+            prepared.append(prefix)
+
+        counters = next_code_counters(find_table("books", library), [p for p in prepared if p])
 
         inserts = []
         genre_increments = {}
-        for name, genre in new_items:
+        for (name, genre), prefix in zip(new_items, prepared):
             code = None
-            if genre:
-                prefix = genre_codes.get(genre) or normalize_code(genre)
-                if prefix:
-                    code = bump_code_counter(counters, prefix)
-                    genre_increments[genre] = genre_increments.get(genre, 0) + 1
+            if prefix:
+                code = bump_code_counter(counters, prefix)
+                genre_increments[genre] = genre_increments.get(genre, 0) + 1
             inserts.append((name, genre, code))
 
         steps = []
