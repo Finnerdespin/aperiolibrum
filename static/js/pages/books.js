@@ -22,13 +22,43 @@ function stateClass(state) {
     return 'badge-reserved';
 }
 
-function renderTable(books) {
+function groupBooks(books) {
+    const map = new Map();
+    for (const b of books) {
+        const key = (b.name || '').trim().toLowerCase();
+        if (!map.has(key)) {
+            map.set(key, {key, name: b.name, genre: b.genre, members: [], states: {available: 0, reserved: 0, loaned: 0}});
+        }
+        const g = map.get(key);
+        g.members.push(b);
+        const s = (b.state || '').toLowerCase();
+        if (s in g.states) g.states[s] += 1;
+    }
+    const groups = [];
+    for (const g of map.values()) {
+        g.members.sort((a, b) => (b.state === 'available' ? 1 : 0) - (a.state === 'available' ? 1 : 0));
+        g.primary = g.members.find(m => m.state === 'available') || g.members[0];
+        g.total = g.members.length;
+        groups.push(g);
+    }
+    return groups;
+}
+
+function groupStatusHtml(g) {
+    const parts = [];
+    if (g.states.available) parts.push(`<span class="badge badge-available">${g.states.available} beschikbaar</span>`);
+    if (g.states.reserved) parts.push(`<span class="badge badge-reserved">${g.states.reserved} gereserveerd</span>`);
+    if (g.states.loaned) parts.push(`<span class="badge badge-loaned">${g.states.loaned} uitgeleend</span>`);
+    if (!parts.length) parts.push(`<span class="badge ${stateClass(g.primary.state)}">${STATE_LABELS[g.primary.state] || esc(g.primary.state)}</span>`);
+    return parts.join(' ');
+}
+
+function renderTable(groups) {
     const tbody = document.getElementById('booksBody');
     const countEl = document.getElementById('bookCount');
-    const searchVal = document.getElementById('searchInput').value.trim();
     const empty = document.getElementById('noBooks');
 
-    if (books.length === 0) {
+    if (groups.length === 0) {
         tbody.innerHTML = '';
         empty.classList.remove('hidden');
         countEl.classList.add('hidden');
@@ -37,19 +67,24 @@ function renderTable(books) {
 
     empty.classList.add('hidden');
     countEl.classList.remove('hidden');
-    countEl.textContent = `${books.length} boek${books.length !== 1 ? 'en' : ''}`;
+    const totalCopies = groups.reduce((n, g) => n + g.total, 0);
+    countEl.textContent = `${groups.length} titel${groups.length !== 1 ? 's' : ''} · ${totalCopies} boek${totalCopies !== 1 ? 'en' : ''}`;
 
-    tbody.innerHTML = books.map(b => {
-        let html = `<tr data-uuid="${esc(b.uuid)}" style="cursor:pointer">`;
-        if (CAN_SEE_CODE) html += `<td>${esc(b.code) || '-'}</td>`;
-        html += `<td>${esc(b.name)}</td>`;
-        html += `<td>${esc(b.genre) || '-'}</td>`;
-        html += `<td><span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || esc(b.state)}</span></td>`;
+    tbody.innerHTML = groups.map(g => {
+        const p = g.primary;
+        let html = `<tr data-primary="${esc(p.uuid)}" style="cursor:pointer">`;
+        if (CAN_SEE_CODE) {
+            const codes = [...new Set(g.members.map(m => m.code || null))].filter(Boolean);
+            html += `<td>${codes.length ? esc(codes.join(', ')) : '-'}</td>`;
+        }
+        html += `<td>${esc(g.name)}${g.total > 1 ? ` <span class="badge">${g.total} kopieën</span>` : ''}</td>`;
+        html += `<td>${esc(g.genre) || '-'}</td>`;
+        html += `<td>${groupStatusHtml(g)}</td>`;
         if (ROLE in {'super_owner':1,'owner':1,'co-owner':1,'admin':1,'leerkracht':1}) {
             html += '<td class="cell-actions">';
-            html += `<button class="edit-book-btn primary" data-uuid="${esc(b.uuid)}">Bewerken</button> `;
+            html += `<button class="edit-book-btn primary" data-uuid="${esc(p.uuid)}">Bewerken</button> `;
             if (ROLE in {'super_owner':1,'owner':1,'co-owner':1,'admin':1}) {
-                html += `<button class="delete-book-btn danger icon-btn" title="Verwijderen" data-uuid="${esc(b.uuid)}">${TRASH_SVG}</button>`;
+                html += `<button class="delete-book-btn danger icon-btn" title="Verwijderen" data-uuid="${esc(p.uuid)}">${TRASH_SVG}</button>`;
             }
             html += '</td>';
         }
@@ -57,10 +92,10 @@ function renderTable(books) {
         return html;
     }).join('');
 
-    tbody.querySelectorAll('tr[data-uuid]').forEach(row => {
+    tbody.querySelectorAll('tr[data-primary]').forEach(row => {
         row.addEventListener('click', (e) => {
             if (e.target.closest('.edit-book-btn') || e.target.closest('.delete-book-btn')) return;
-            window.location.href = `/books/${row.dataset.uuid}/`;
+            window.location.href = `/books/${row.dataset.primary}/`;
         });
     });
 
@@ -84,22 +119,24 @@ function renderTable(books) {
     });
 }
 
-function renderSearchDropdown(books) {
+function renderSearchDropdown(groups) {
     const resultsDiv = document.getElementById('bookResults');
     const searchVal = document.getElementById('searchInput').value.trim();
 
-    if (books.length === 0) {
+    if (groups.length === 0) {
         resultsDiv.innerHTML = '<div class="book-result empty">Geen boeken gevonden...</div>';
         resultsDiv.classList.add('visible');
         return;
     }
 
-    resultsDiv.innerHTML = books.map(b =>
-        `<div class="book-result" data-uuid="${esc(b.uuid)}">
-            <div class="book-info"><span class="book-title">${esc(b.name)}</span><span class="book-genre">${esc(b.genre) || ''} ${CAN_SEE_CODE && b.code ? '(' + esc(b.code) + ')' : ''}</span></div>
-            <span class="badge ${stateClass(b.state)}">${STATE_LABELS[b.state] || esc(b.state)}</span>
-        </div>`
-    ).join("");
+    resultsDiv.innerHTML = groups.map(g => {
+        const p = g.primary;
+        const stateLabel = g.total > 1 ? `${g.total} kopieën · ${STATE_LABELS[p.state] || p.state}` : (STATE_LABELS[p.state] || p.state);
+        return `<div class="book-result" data-primary="${esc(p.uuid)}">
+            <div class="book-info"><span class="book-title">${esc(g.name)}${g.total > 1 ? ` <span class="badge">×${g.total}</span>` : ''}</span><span class="book-genre">${esc(g.genre) || ''} ${CAN_SEE_CODE && p.code ? '(' + esc(p.code) + ')' : ''}</span></div>
+            <span class="badge ${stateClass(p.state)}">${esc(stateLabel)}</span>
+        </div>`;
+    }).join("");
 
     if (searchVal.length > 0) {
         resultsDiv.classList.add('visible');
@@ -107,9 +144,9 @@ function renderSearchDropdown(books) {
         resultsDiv.classList.remove('visible');
     }
 
-    resultsDiv.querySelectorAll('.book-result[data-uuid]').forEach(el => {
+    resultsDiv.querySelectorAll('.book-result[data-primary]').forEach(el => {
         el.addEventListener('click', () => {
-            window.location.href = `/books/${el.dataset.uuid}/`;
+            window.location.href = `/books/${el.dataset.primary}/`;
         });
     });
 }
@@ -146,8 +183,9 @@ function filterBooks() {
         return true;
     });
 
-    renderSearchDropdown(filtered);
-    renderTable(filtered);
+    const groups = groupBooks(filtered);
+    renderSearchDropdown(groups);
+    renderTable(groups);
 }
 
 function updateReserveWarning(myActive, missed) {

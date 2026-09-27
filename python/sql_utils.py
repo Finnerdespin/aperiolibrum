@@ -173,14 +173,19 @@ def initials_code(first_name, last_name):
 
 
 def next_code(table_ident, prefix):
-    """Geeft het volgende volgnummer voor een code met het gegeven voorvoegsel."""
+    """Geeft het laagste vrije volgnummer voor een code met het gegeven voorvoegsel."""
     rows = sql_command(
-        sql.SQL("SELECT COALESCE(MAX(SUBSTRING(code FROM '[0-9]+$')::int), 0) FROM {0} WHERE code ILIKE %s").format(
-            table_ident
-        ),
+        sql.SQL("""SELECT SUBSTRING(code FROM '[0-9]+$')
+                   FROM {0}
+                   WHERE code ILIKE %s
+                     AND SUBSTRING(code FROM '[0-9]+$') ~ '[0-9]+$'""").format(table_ident),
         (prefix + "%",),
     )
-    return (rows[0][0] if rows and rows[0][0] else 0) + 1
+    used = {int(r[0]) for r in rows if r[0]}
+    n = 1
+    while n in used:
+        n += 1
+    return n
 
 
 def next_code_counters(table_ident, prefixes):
@@ -214,6 +219,12 @@ def normalize_code(value):
     return code or None
 
 
+def genre_code_part(genre_name):
+    """Haalt het codegedeelte uit een genrenaam. 'NFG (Non Fictie Geschiedenis)' -> 'NFG', anders None."""
+    match = re.match(r"^([A-Za-z0-9]+)\s*\(", (genre_name or "").strip())
+    return match.group(1) if match else None
+
+
 def genre_code_prefix(library, genre_name):
     """Geeft het codevoorvoegsel voor een genre: de eigen code, of afgeleid van de naam."""
     if not genre_name:
@@ -228,4 +239,5 @@ def genre_code_prefix(library, genre_name):
         rows = []
     if rows and rows[0][0]:
         return rows[0][0]
-    return normalize_code(genre_name)
+    token = genre_code_part(genre_name)
+    return normalize_code(token if token else genre_name)
