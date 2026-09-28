@@ -1,5 +1,6 @@
 import hmac
 import bcrypt
+import json
 import secrets
 from uuid import uuid4
 from flask_limiter import Limiter
@@ -1191,7 +1192,7 @@ def gdpr_export_my_data():
 
     try:
         user_rows = sql_command(
-            sql.SQL("SELECT first_name, middle_name, last_name, role, email, code, created_at FROM {0} WHERE uuid = %s").format(
+            sql.SQL("SELECT first_name, middle_name, last_name, role, email, code, created_at, bio, favorite_book FROM {0} WHERE uuid = %s").format(
                 find_table("db_users", library)
             ),
             (user_uuid,),
@@ -1200,11 +1201,14 @@ def gdpr_export_my_data():
             return jsonify({"status": "fail", "message": "Gebruiker niet gevonden"}), 404
 
         u = user_rows[0]
+        from python.google_books import parse_stored_favorite
         user_data = {
             "uuid": user_uuid,
             "first_name": u[0], "middle_name": u[1], "last_name": u[2],
             "role": u[3], "email": u[4], "code": u[5],
             "created_at": str(u[6]) if u[6] else None,
+            "bio": u[7],
+            "favorite_book": parse_stored_favorite(u[8]),
         }
 
         loan_rows = sql_command(
@@ -1273,7 +1277,8 @@ def gdpr_delete_my_data():
                 email = NULL, code = NULL, hashed_password = NULL, use_password = FALSE,
                 login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL,
                 failed_login_attempts = NULL, locked_until = NULL,
-                role = 'user', can_report = FALSE, is_beta_tester = FALSE, avatar_url = NULL
+                role = 'user', can_report = FALSE, is_beta_tester = FALSE, avatar_url = NULL,
+                bio = NULL, favorite_book = NULL
                 WHERE uuid = %s""").format(find_table("db_users", library)), (user_uuid,)),
         ]
         sql_transaction(queries)
@@ -1415,6 +1420,68 @@ def update_my_settings():
     return jsonify({"status": "success", "message": "Instellingen opgeslagen."}), 200
 
 
+@limiter.limit("30 per minute")
+@api_routes.route("/api/books/search", methods=["GET"])
+def search_books_google():
+    """Server-side zoekproxy naar Google Books, gebruikt voor het favoriete boek op het profiel."""
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    query = (request.args.get("q") or "").strip()
+    if not query:
+        return jsonify({"status": "fail", "message": "Geef een zoekterm op."}), 400
+    if len(query) > 100:
+        query = query[:100]
+
+    from python.google_books import search_books, GoogleBooksError, GoogleBooksRateLimit
+    try:
+        items = search_books(query)
+    except GoogleBooksRateLimit:
+        return jsonify({"status": "fail", "message": "Google Books-quota is tijdelijk bereikt. Probeer het later opnieuw."}), 429
+    except GoogleBooksError:
+        return jsonify({"status": "fail", "message": "Google Books is nu niet bereikbaar. Probeer het straks opnieuw."}), 502
+    return jsonify({"status": "success", "items": items}), 200
+
+
+@csrf.exempt
+@limiter.limit("20 per minute")
+@api_routes.route("/api/me/profile", methods=["POST"])
+def update_my_profile():
+    """Slaat de persoonlijke profielgegevens op: bio en favoriete boek (via Google Books)."""
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    bio = (data.get("bio") or "").strip()
+    if len(bio) > 600:
+        return jsonify({"status": "fail", "message": "De bio mag maximaal 600 tekens bevatten."}), 400
+
+    from python.google_books import serialize_favorite
+    favorite = None
+    if data.get("favorite_book"):
+        favorite = serialize_favorite(data.get("favorite_book"))
+        if favorite is None:
+            return jsonify({"status": "fail", "message": "Ongeldige boekgegevens."}), 400
+    favorite_json = json.dumps(favorite, ensure_ascii=False) if favorite else None
+
+    try:
+        sql_execute(
+            sql.SQL("UPDATE {0} SET bio = %s, favorite_book = %s WHERE uuid = %s").format(find_table("db_users", library)),
+            (bio or None, favorite_json, user_uuid),
+        )
+    except Exception:
+        logger.exception("Database error bij update_my_profile")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    from python.audit import log_event
+    log_event("profile_changed", library=library, user_uuid=user_uuid, user_name=session.get("user_name"))
+    return jsonify({"status": "success", "message": "Profiel opgeslagen."}), 200
+
+
 # ---------------------------------------------------------------------------
 # GDPR – Anonymisatie (eigenaar beheert)
 # ---------------------------------------------------------------------------
@@ -1446,7 +1513,7 @@ def anonymize_member(user_uuid):
                 login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL,
                 failed_login_attempts = NULL, locked_until = NULL,
                 role = 'user', can_report = FALSE, is_beta_tester = FALSE, missed_reservations = 0,
-                avatar_url = NULL
+                avatar_url = NULL, bio = NULL, favorite_book = NULL
                 WHERE uuid = %s""").format(find_table("db_users", library)), (user_uuid,)),
         ]
         sql_transaction(queries)
