@@ -357,19 +357,22 @@ def member_menu(user_uuid):
 
     try:
         mrows = sql_command(
-            sql.SQL("SELECT uuid, {0}, role, code, avatar_url FROM {1} WHERE uuid = %s").format(
+            sql.SQL("SELECT uuid, {0}, role, code, avatar_url, bio, favorite_book FROM {1} WHERE uuid = %s").format(
                 full_name_sql(),
                 find_table("db_users", library),
             ),
             (user_uuid,),
         )
         if mrows:
+            from python.google_books import parse_stored_favorite
             member = {
                 "uuid": str(mrows[0][0]),
                 "name": mrows[0][1],
                 "role": mrows[0][2],
                 "code": mrows[0][3],
                 "avatar": mrows[0][4] or "",
+                "bio": (mrows[0][5] or "").strip(),
+                "favorite_book": parse_stored_favorite(mrows[0][6]),
             }
 
         if member:
@@ -440,7 +443,7 @@ def profile_menu():
     member = None
     try:
         mrows = sql_command(
-            sql.SQL("""SELECT uuid, {0}, role, code, email, avatar_url, email_notifications, created_at
+            sql.SQL("""SELECT uuid, {0}, role, code, email, avatar_url, email_notifications, created_at, bio, favorite_book
                        FROM {1} WHERE uuid = %s""").format(
                 full_name_sql(),
                 find_table("db_users", library),
@@ -448,6 +451,7 @@ def profile_menu():
             (user_uuid,),
         )
         if mrows:
+            from python.google_books import parse_stored_favorite
             member = {
                 "uuid": str(mrows[0][0]),
                 "name": mrows[0][1],
@@ -457,6 +461,8 @@ def profile_menu():
                 "avatar": mrows[0][5] or "",
                 "email_notifications": bool(mrows[0][6]),
                 "created_at": mrows[0][7],
+                "bio": (mrows[0][8] or "").strip(),
+                "favorite_book": parse_stored_favorite(mrows[0][9]),
             }
     except psycopg.Error as e:
         logger.exception("Database error bij profile_menu")
