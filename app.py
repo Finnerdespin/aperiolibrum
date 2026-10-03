@@ -30,11 +30,27 @@ app.register_blueprint(api_routes)
 
 @app.context_processor
 def inject_session_context():
+    # can_report (bug melden via Jira) rechtstreeks uit de database verversen,
+    # zodat ook bestaande sessies na een wissel in Geheime instellingen direct
+    # de actuele toestemming tonen zonder opnieuw te hoeven inloggen.
+    can_report = bool(session.get("can_report"))
+    if session.get("library") and session.get("user"):
+        try:
+            rows = sql_command(
+                sql.SQL("SELECT can_report FROM {0} WHERE uuid = %s").format(find_table("db_users", session["library"])),
+                (session["user"],),
+            )
+            if rows:
+                can_report = bool(rows[0][0])
+                session["can_report"] = can_report
+        except Exception:
+            app.logger.exception("Database fout bij het verversen van can_report")
     return {
         "library": session.get("library"),
         "role": session.get("user_role"),
         "user_name": session.get("user_name"),
         "user_uuid": session.get("user"),
+        "can_report": can_report,
     }
 
 

@@ -7,7 +7,6 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask import Blueprint, jsonify
 
-import github
 import dotenv
 
 from python.sql_utils import *
@@ -65,12 +64,6 @@ FIRST_LOGIN_CODE_SENDER_NAME = "AperioLibrum | Eerste login"
 SUPPORT_EMAIL = "mailto:contact@aperiolibrum.com"
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 VERIFY_LINK_EXPIRY_DAYS = 7
-
-
-# GITHUB VARS
-GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
-g = github.Github(GITHUB_TOKEN)
-REPO_NAME = "Finnerdespin/aperiolibrum"
 
 @api_routes.route("/robots.txt")
 def robot_rules():
@@ -2856,50 +2849,3 @@ def delete_book_request(request_uuid):
     except Exception:
         logger.exception("Database error bij delete_book_request")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
-
-
-@csrf.exempt
-@api_routes.route("/webhook/create-issue", methods=["POST"])
-def handle_webhook():
-    try:
-        # Loginverificatie: alleen ingelogde gebruikers mogen bugs melden.
-        if not logged_in():
-            return jsonify({"status": "error", "message": "Je moet ingelogd zijn om een bug te melden."}), 401
-
-        # can_report rechtstreeks uit de database, zodat ook bestaande sessies
-        # (zonder can_report in de sessie) de juiste toestemming krijgen.
-        can_report = bool(session.get("can_report"))
-        try:
-            rows = sql_command(
-                sql.SQL("SELECT can_report FROM {0} WHERE uuid = %s").format(find_table("db_users", session["library"])),
-                (session["user"],),
-            )
-            if rows:
-                can_report = bool(rows[0][0])
-        except Exception:
-            logger.exception("Database fout bij het ophalen van can_report")
-        if not can_report:
-            return jsonify({"status": "error", "message": "Bug melden is uitgeschakeld voor jouw account."}), 403
-
-        # Haal de JSON-data uit het binnenkomende verzoek
-        payload = request.get_json()
-
-        # Controleer of er geldige JSON is meegestuurd
-        if not payload:
-            return jsonify({"status": "error", "message": "Ongeldige of ontbrekende JSON payload"}), 400
-
-        # Haal de velden uit de payload
-        title = payload.get("title", "Automatisch aangemaakt issue (Flask)")
-        body = payload.get("body", "Geen beschrijving meegegeven.")
-
-        # Issue wordt bewust ZONDER labels aangemaakt.
-        reporter = "{} ({} in {})".format(session.get("user_name") or "onbekend", session.get("user_role") or "?", session.get("library") or "?")
-        full_body = "{}\n\n---\nGerapporteerd door: {}".format(body, reporter)
-        repo = g.get_repo(REPO_NAME)
-        issue = repo.create_issue(title=title, body=full_body)
-
-        return jsonify({"status": "success", "issue_url": issue.html_url}), 200
-
-    except Exception as e:
-        logger.exception("Webhook fout")
-        return jsonify({"status": "error", "message": "Er is een fout opgetreden bij het aanmaken van het issue."}), 500
