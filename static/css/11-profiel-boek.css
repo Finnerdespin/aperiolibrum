@@ -1,0 +1,114 @@
+/* 11-profiel-boek.css - Detailcover, profielbio en favoriet boek
+   Onderdeel van de AperioLibrum-stylesheet. Alle 13 bestanden laden in deze
+   volgorde via templates/_stylesheets.html: de volgorde is de cascade, dus niet
+   herschikken en geen bestand hernoemen zonder de linktemplate mee te nemen. */
+/* ── Persoonlijk profiel: bio + favoriete boek (Google Books) ── */
+.fav-book-results {
+    background: var(--card-bg, var(--dropdown-bg));
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-top: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    transition: max-height 0.25s, opacity 0.15s;
+    z-index: 50;
+}
+
+.fav-book-results.visible {
+    max-height: 320px;
+    opacity: 1;
+    overflow-y: auto;
+}
+
+.fav-book-result {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    font-size: 14px;
+    transition: background 0.1s;
+}
+
+.fav-book-result:last-child {
+    border-bottom: none;
+}
+
+.fav-book-result:hover {
+    background: var(--dropdown-hover);
+}
+
+.fav-book-result.empty {
+    color: var(--text-muted);
+    cursor: default;
+    text-align: center;
+    justify-content: center;
+}
+
+.fav-book-result.empty:hover {
+    background: transparent;
+}
+
+.fav-book-thumb {
+    width: 26px;
+    height: 38px;
+    object-fit: cover;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.fav-book-current {
+    margin-bottom: 4px;
+}
+
+.fav-book-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card-bg);
+}
+
+.fav-book-cover {
+    width: 54px;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.fav-book-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.fav-book-info a {
+    color: var(--accent, inherit);
+    text-decoration: none;
+}
+
+.fav-book-info a:hover {
+    text-decoration: underline;
+}
+
+.fav-book-info span {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.member-bio {
+    white-space: pre-line;
+    color: var(--text-main);
+    line-height: 1.6;
+    margin: 0 0 12px;
+}
+
