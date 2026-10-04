@@ -250,13 +250,29 @@ def subscription_labels():
         return {}
 
 
-def subscription_plans():
-    """Geeft alle abonnementsplannen terug, live gelezen uit public.subscriptions.
+# Feature-groepen voor de vergelijkings tabel op de landingspagina. De volgorde
+# hier is de volgorde in de tabel. Een feature-kolom die hier niet bij staat komt
+# in een 'Overig'-groep onderaan (met een warning in de log), zodat een nieuwe
+# DB-kolom nooit stilletjes uit de tabel verdwijnt.
+SUBSCRIPTION_FEATURE_GROUPS = (
+    ("Boeken & leden", ("boeken", "uitleningen", "leden", "boek_aanvragen")),
+    ("Reserveringen & overzichten", ("reserveringen", "statistieken", "exports")),
+    ("Meldingen & prestaties", ("e-mail_meldingen", "discord", "prestaties")),
+)
 
-    Per tier een dict met: tier, display_name, monthly_pricing, yearly_pricing,
-    features (alle features die op dit niveau aan staan, met display_name) en
-    new_features (alleen de features die óp dit niveau nieuw zijn t.o.v. de
-    lagere tier, voor een 'Alles van starter + ...'-presentatie).
+# Welke tier de uitgelichte kolom krijgt in de vergelijkingstabel.
+SUBSCRIPTION_HIGHLIGHTED_TIER = "pro"
+
+SUBSCRIPTION_TIER_ORDER = ("starter", "pro", "ultra")
+
+
+def _subscription_matrix():
+    """Leest de feature-matrix uit public.subscriptions.
+
+    Geeft (feature_cols, matrix, pricing) terug: matrix[tier] is {feature: bool}
+    en pricing[tier] is (monthly, yearly). Bij een databasefout lege waarden, zodat
+    callers zelf beslissen wat ze tonen (de tabel wil niets tonen, de paywall wil
+    fail-closed).
     """
     try:
         col_rows = sql_command(
@@ -267,26 +283,48 @@ def subscription_plans():
         colnames = [r[0] for r in col_rows]
         rows = sql_command("SELECT * FROM public.subscriptions ORDER BY tier")
     except Exception:
-        logger.exception("Database error bij subscription_plans")
-        return []
+        logger.exception("Database error bij subscription-matrix")
+        return [], {}, {}
 
     meta = {"tier", "monthly_pricing", "yearly_pricing"}
     feature_cols = [c for c in colnames if c not in meta]
-    labels = subscription_labels()
-    plans = {}
+    matrix, pricing = {}, {}
     for row in rows:
         data = dict(zip(colnames, row))
         tier = data.get("tier")
-        enabled = [c for c in feature_cols if data.get(c)]
+        if not tier:
+            continue
+        matrix[tier] = {c: bool(data.get(c)) for c in feature_cols}
+        pricing[tier] = (
+            float(data.get("monthly_pricing") or 0),
+            float(data.get("yearly_pricing") or 0),
+        )
+    return feature_cols, matrix, pricing
+
+
+def subscription_plans():
+    """Geeft alle abonnementsplannen terug, live gelezen uit public.subscriptions.
+
+    Per tier een dict met: tier, display_name, monthly_pricing, yearly_pricing,
+    features (alle features die op dit niveau aan staan, met display_name) en
+    new_features (alleen de features die óp dit niveau nieuw zijn t.o.v. de
+    lagere tier, voor een 'Alles van starter + ...'-presentatie).
+    """
+    feature_cols, matrix, pricing = _subscription_matrix()
+    labels = subscription_labels()
+    plans = {}
+    for tier, features in matrix.items():
         plans[tier] = {
             "tier": tier,
             "display_name": labels.get(tier, (tier or "").capitalize()),
-            "monthly_pricing": float(data.get("monthly_pricing") or 0),
-            "yearly_pricing": float(data.get("yearly_pricing") or 0),
-            "features": [labels.get(c, c.replace("_", " ")) for c in enabled],
+            "monthly_pricing": pricing[tier][0],
+            "yearly_pricing": pricing[tier][1],
+            "features": [
+                labels.get(c, c.replace("_", " ")) for c in feature_cols if features.get(c)
+            ],
         }
 
-    ordered = [t for t in ("starter", "pro", "ultra") if t in plans]
+    ordered = [t for t in SUBSCRIPTION_TIER_ORDER if t in plans]
     for i, tier in enumerate(ordered):
         if i == 0:
             plans[tier]["new_features"] = list(plans[tier]["features"])
@@ -295,6 +333,53 @@ def subscription_plans():
             plans[tier]["new_features"] = [f for f in plans[tier]["features"] if f not in prev]
 
     return [plans[t] for t in ordered]
+
+
+def subscription_comparison():
+    """Voor de vergelijkings tabel op de landingspagina; live uit de DB.
+
+    Geeft {"groups": [...], "plans": [...]} terug. Elke groep is
+    {"section": str, "features": [{"key", "label"}, ...]} in de volgorde van
+    SUBSCRIPTION_FEATURE_GROUPS; elk plan heeft de prijzen, een "highlighted"-vlag
+    en de volledige {feature: bool}-matrix, zodat de template per cel een vinkje of
+    een kruis kan tonen in plaats van een afgeleide bulletlijst.
+    """
+    feature_cols, matrix, pricing = _subscription_matrix()
+    labels = subscription_labels()
+
+    grouped = {f for _, features in SUBSCRIPTION_FEATURE_GROUPS for f in features}
+    unmapped = [c for c in feature_cols if c not in grouped]
+    if unmapped:
+        logger.warning(
+            "Subscription-features zonder groep, in 'Overig' gezet: %s", unmapped
+        )
+
+    def as_feature(key):
+        return {"key": key, "label": labels.get(key, key.replace("_", " "))}
+
+    groups = [
+        {
+            "section": section,
+            "features": [as_feature(f) for f in features if f in feature_cols],
+        }
+        for section, features in SUBSCRIPTION_FEATURE_GROUPS
+    ]
+    if unmapped:
+        groups.append({"section": "Overig", "features": [as_feature(f) for f in unmapped]})
+
+    plans = [
+        {
+            "tier": tier,
+            "display_name": labels.get(tier, (tier or "").capitalize()),
+            "monthly_pricing": pricing[tier][0],
+            "yearly_pricing": pricing[tier][1],
+            "highlighted": tier == SUBSCRIPTION_HIGHLIGHTED_TIER,
+            "features": matrix[tier],
+        }
+        for tier in SUBSCRIPTION_TIER_ORDER
+        if tier in matrix
+    ]
+    return {"groups": [g for g in groups if g["features"]], "plans": plans}
 
 
 def email_allowed(email, suffix):

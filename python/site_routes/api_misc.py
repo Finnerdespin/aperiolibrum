@@ -1,0 +1,194 @@
+"""Openbare en beheerafhankelijke endpoints: robots.txt, demoboeken,
+bibliotheeklijst, bibliotheekinstellingen en de retentie-opruiming.
+
+Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
+"""
+
+import hmac
+import bcrypt
+import json
+import secrets
+from uuid import uuid4
+from flask import jsonify
+
+from python.sql_utils import *
+from python.utils import *
+from python.utils import _save_session_user
+from python.mail import send_email
+from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
+from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
+from python.bug_reports import build_issue_body, clean_text, resolve_labels
+from python.achievements import (
+    ACHIEVEMENT_BY_KEY,
+    award_welcome,
+    award_after_lending,
+    award_after_reservation,
+    award_after_return,
+    sync_badge_achievement,
+    award,
+    revoke,
+    add_xp_log,
+    total_xp,
+    get_level_progress,
+    add_xp_boost,
+    get_active_boost,
+    roll_login_boost,
+    award_loan_xp,
+)
+
+from ._shared import api_routes, csrf, limiter, logger
+from ._constants import *
+
+
+@api_routes.route("/robots.txt")
+def robot_rules():
+    rules = "User-agent: *\nDisallow: /api/"
+    return rules, 200, {"Content-Type": "text/plain"}
+
+@csrf.exempt
+@api_routes.route("/api/demo/books")
+def demo_books():
+    q = request.args.get("q", "").strip()
+    if not q:
+        return jsonify({"status": "success", "books": []})
+    try:
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = 'SELECT name, genre, state FROM public.demo_books WHERE name ILIKE %s ESCAPE \'\\\' ORDER BY name LIMIT 15'
+        rows = sql_command(query, ("%" + escaped + "%",))
+        books = [{"name": r[0], "genre": r[1], "state": r[2]} for r in rows]
+    except Exception:
+        logger.exception("Database error bij demo_books")
+        books = []
+    return jsonify({"status": "success", "books": books})
+
+@csrf.exempt
+@api_routes.route("/api/libraries", methods=["GET"])
+def list_libraries():
+    try:
+        rows = sql_command("SELECT name_db FROM all_dbs WHERE COALESCE(hidden, FALSE) = FALSE ORDER BY name_db")
+        return jsonify({"status": "success", "libraries": [r[0] for r in rows]}), 200
+    except Exception:
+        logger.exception("Database error bij list_libraries")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+@api_routes.route("/api/settings/discord-webhook", methods=["POST"])
+def save_discord_webhook():
+    library = session.get("library")
+    if not library or not is_allowed_to("co-owner"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    webhook_url = (data.get("webhook_url") or "").strip()
+
+    if webhook_url and not re.match(r"https://discord\.com/api/webhooks/\d+/.+", webhook_url):
+        return jsonify({"status": "fail", "message": "This does not look like a valid Discord webhook URL"}), 400
+
+    try:
+        sql_execute(
+            "UPDATE all_dbs SET discord_webhook = %s WHERE name_db = %s",
+            (webhook_url or None, library),
+        )
+        return jsonify({"status": "success", "message": "Settings saved"}), 200
+    except Exception:
+        logger.exception("Database error bij save_discord_webhook")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+@api_routes.route("/api/settings/book-code-system", methods=["POST"])
+def save_book_code_system():
+    library = session.get("library")
+    if not library or not is_allowed_to("co-owner"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    code_system = (data.get("code_system") or "genre").strip()
+    custom_prefix = (data.get("custom_prefix") or "").strip() or None
+
+    if code_system not in ("genre", "initials", "custom_prefix", "custom"):
+        return jsonify({"status": "fail", "message": "Ongeldig codesysteem"}), 400
+
+    try:
+        sql_execute(
+            "UPDATE all_dbs SET book_code_system = %s, book_code_custom_prefix = %s WHERE name_db = %s",
+            (code_system, custom_prefix, library),
+        )
+        return jsonify({"status": "success", "message": "Codesysteem opgeslagen"}), 200
+    except Exception:
+        logger.exception("Database error bij save_book_code_system")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+@api_routes.route("/api/settings/email-suffix", methods=["POST"])
+def save_email_suffix():
+    library = session.get("library")
+    if not library or not is_allowed_to("co-owner"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    suffix = (data.get("email_suffix") or "").strip().lower().lstrip("@")
+
+    if suffix and (" " in suffix or "@" in suffix or "." not in suffix):
+        return jsonify({"status": "fail", "message": "Ongeldige suffix. Gebruik bijv. so.antwerpen.be of laat leeg voor geen beperking."}), 400
+
+    try:
+        sql_execute(
+            "UPDATE all_dbs SET email_suffix = %s WHERE name_db = %s",
+            (suffix or None, library),
+        )
+        return jsonify({"status": "success", "message": "E-mailsuffix opgeslagen"}), 200
+    except Exception:
+        logger.exception("Database error bij save_email_suffix")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+@api_routes.route("/api/admin/retention", methods=["POST"])
+def run_retention_cleanup():
+    """Verwijder verlopen leningen en reservaties ouder dan de bewaartermijn.
+    Alleen voor owners/super_owners."""
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("owner", "super_owner"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        old_loans = sql_command(
+            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE returned_at IS NOT NULL AND returned_at < now() - make_interval(days => %s)").format(
+                find_table("loans", library)
+            ),
+            (RETENTION_LOANS_DAYS,),
+        )
+        loan_count = old_loans[0][0] if old_loans and old_loans[0][0] else 0
+        if loan_count > 0:
+            sql_execute(
+                sql.SQL("DELETE FROM {0} WHERE returned_at IS NOT NULL AND returned_at < now() - make_interval(days => %s)").format(
+                    find_table("loans", library)
+                ),
+                (RETENTION_LOANS_DAYS,),
+            )
+
+        old_res = sql_command(
+            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE status IN ('expired','cancelled','fulfilled') AND reserved_at < now() - make_interval(days => %s)").format(
+                find_table("reservations", library)
+            ),
+            (RETENTION_RESERVATIONS_DAYS,),
+        )
+        res_count = old_res[0][0] if old_res and old_res[0][0] else 0
+        if res_count > 0:
+            sql_execute(
+                sql.SQL("DELETE FROM {0} WHERE status IN ('expired','cancelled','fulfilled') AND reserved_at < now() - make_interval(days => %s)").format(
+                    find_table("reservations", library)
+                ),
+                (RETENTION_RESERVATIONS_DAYS,),
+            )
+    except Exception:
+        logger.exception("Retentie-opruiming fout")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    from python.audit import log_event
+    log_event("retention_cleanup", library=library, user_uuid=session.get("user"),
+              user_name=session.get("user_name"),
+              detail=f"loans={loan_count}, reservations={res_count}")
+
+    return jsonify({
+        "status": "success",
+        "message": f"{loan_count} leningen en {res_count} reservaties opgeruimd.",
+        "loans_deleted": loan_count,
+        "reservations_deleted": res_count,
+    }), 200

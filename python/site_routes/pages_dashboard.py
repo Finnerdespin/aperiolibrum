@@ -1,0 +1,271 @@
+"""Dashboard, reserveringen, boek-aanvragen, bibliotheeksinstellingen
+en historie.
+
+Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
+"""
+
+from datetime import date, datetime, timezone
+from flask import render_template, redirect, url_for, send_from_directory, current_app
+
+from python.sql_commands import *
+from python.sql_utils import *
+from python.utils import *
+from python.achievements import get_achievements, get_user_badges, badges_for_users, total_xp, get_level_progress, get_active_boost
+from python.bug_reports import load_allowed_labels
+
+from ._shared import non_api_routes, logger
+from ._constants import *
+
+
+@non_api_routes.route("/home/")
+def dashboard_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("admin"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    stats = {"total_books": 0, "loaned_books": 0, "members": 0, "genres": 0, "overdue": 0}
+    recent_loans = []
+    genre_counts = []
+    loans_per_month = []
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT
+                           (SELECT COUNT(*)::int FROM {0}),
+                           (SELECT COUNT(*)::int FROM {0} WHERE state = 'loaned'),
+                           (SELECT COUNT(*)::int FROM {1}),
+                           (SELECT COUNT(*)::int FROM {2}),
+                           (SELECT COUNT(*)::int FROM {3} WHERE returned_at IS NULL AND due_date < CURRENT_DATE)""").format(
+                find_table("books", library),
+                find_table("db_users", library),
+                find_table("genres", library),
+                find_table("loans", library),
+            )
+        )
+        stats["total_books"], stats["loaned_books"], stats["members"], stats["genres"], stats["overdue"] = rows[0]
+
+        loan_rows = sql_command(
+            sql.SQL("""SELECT b.name, {0}, l.due_date, l.loaned_at
+                       FROM {1} l
+                       JOIN {2} b ON b.uuid = l.book_uuid
+                       JOIN {3} u ON u.uuid = l.user_uuid
+                       WHERE l.returned_at IS NULL
+                       ORDER BY l.loaned_at DESC
+                       LIMIT 10""").format(
+                full_name_sql(),
+                find_table("loans", library),
+                find_table("books", library),
+                find_table("db_users", library),
+            )
+        )
+        recent_loans = [
+            {
+                "book": r[0],
+                "user": r[1],
+                "due_date": r[2],
+                "loaned_at": r[3].date() if r[3] else None,
+                "overdue": r[2] is not None and r[2] < date.today(),
+            }
+            for r in loan_rows
+        ]
+
+        genre_rows = sql_command(
+            sql.SQL("SELECT genre, COUNT(*)::int FROM {0} GROUP BY genre ORDER BY 2 DESC, 1").format(
+                find_table("books", library)
+            )
+        )
+        genre_counts = [{"label": r[0] or "Geen genre", "count": r[1]} for r in genre_rows]
+
+        month_rows = sql_command(
+            sql.SQL("""SELECT to_char(date_trunc('month', loaned_at), 'YYYY-MM'), COUNT(*)::int
+                       FROM {0}
+                       WHERE loaned_at >= date_trunc('month', now()) - interval '11 months'
+                       GROUP BY 1 ORDER BY 1""").format(find_table("loans", library))
+        )
+        loans_per_month = [{"month": r[0], "count": r[1]} for r in month_rows]
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass
+
+    return render_template(
+        "home/main.html",
+        stats=stats,
+        recent_loans=recent_loans,
+        genre_counts=genre_counts,
+        loans_per_month=loans_per_month,
+        active="dashboard",
+    )
+
+@non_api_routes.route("/reservations/")
+def reservations_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+
+    library = session["library"]
+    user_uuid = session.get("user")
+    reservations = []
+    missed = 0
+    try:
+        expire_reservations(library, throttle_seconds=EXPIRE_THROTTLE_SECONDS)
+
+        rows = sql_command(
+            sql.SQL("""SELECT b.name, b.code, b.state, r.status, r.expires_at, r.reserved_at, r.book_uuid
+                       FROM {0} r
+                       JOIN {1} b ON b.uuid = r.book_uuid
+                       WHERE r.user_uuid = %s
+                       ORDER BY r.reserved_at DESC""").format(
+                find_table("reservations", library),
+                find_table("books", library),
+            ),
+            (user_uuid,),
+        )
+        reservations = [
+            {
+                "book": r[0],
+                "code": r[1],
+                "book_state": r[2],
+                "status": r[3],
+                "expires_at": r[4].date() if r[4] else None,
+                "reserved_at": r[5].date() if r[5] else None,
+                "book_uuid": str(r[6]),
+            }
+            for r in rows
+        ]
+
+        strike_rows = sql_command(
+            sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
+            (user_uuid,),
+        )
+        missed = strike_rows[0][0] if strike_rows and strike_rows[0][0] else 0
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass
+
+    return render_template(
+        "reservations/main.html",
+        reservations=reservations,
+        missed=missed,
+        max_missed=RESERVATION_MAX_MISSED,
+        max_active=RESERVATION_MAX_ACTIVE,
+        active="reservations",
+    )
+
+@non_api_routes.route("/book-requests/")
+def book_requests_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("boek_aanvragen"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    user_uuid = session.get("user")
+    requests = []
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT r.uuid, r.title, r.author, r.status, r.created_at,
+                               r.requested_by, COUNT(v.id), 
+                               EXISTS(SELECT 1 FROM {1} mv WHERE mv.request_uuid = r.uuid AND mv.user_uuid = %s) AS voted
+                        FROM {0} r
+                        LEFT JOIN {1} v ON v.request_uuid = r.uuid
+                        GROUP BY r.uuid, r.title, r.author, r.status, r.created_at, r.requested_by
+                        ORDER BY (r.status = 'open') DESC, COUNT(v.id) DESC, r.created_at ASC""").format(
+                find_table("book_requests", library),
+                find_table("book_request_votes", library),
+            ),
+            (user_uuid,),
+        )
+        requests = [
+            {
+                "uuid": str(r[0]),
+                "title": r[1],
+                "author": r[2] or "",
+                "status": r[3],
+                "created_at": r[4].date() if r[4] else None,
+                "created_by": str(r[5]),
+                "votes": int(r[6] or 0),
+                "voted": bool(r[7]),
+            }
+            for r in rows
+        ]
+    except psycopg.Error:
+        logger.exception("Database error bij book_requests_menu")
+
+    return render_template(
+        "book_requests/main.html",
+        requests=requests,
+        is_admin=is_allowed_to("admin"),
+        active="book_requests",
+    )
+
+@non_api_routes.route("/owner_settings/")
+def owner_settings_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("admin"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    discord_webhook = ""
+    book_code_system = "genre"
+    book_code_custom_prefix = ""
+    email_suffix = ""
+    try:
+        rows = sql_command("SELECT discord_webhook FROM all_dbs WHERE name_db = %s", (library,))
+        if rows and rows[0][0]:
+            discord_webhook = rows[0][0]
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass
+    try:
+        rows = sql_command("SELECT book_code_system, book_code_custom_prefix, email_suffix FROM all_dbs WHERE name_db = %s", (library,))
+        if rows and rows[0][0]:
+            book_code_system = rows[0][0]
+            book_code_custom_prefix = rows[0][1] or ""
+            email_suffix = (rows[0][2] or "").lstrip("@")
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass
+
+    return render_template("settings/main.html", discord_webhook=discord_webhook, book_code_system=book_code_system, book_code_custom_prefix=book_code_custom_prefix, email_suffix=email_suffix, active="settings")
+
+@non_api_routes.route("/history/")
+def history_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("admin"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    history = []
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT b.name, b.code, {0}, l.loaned_at, l.due_date, l.returned_at, b.uuid
+                       FROM {1} l
+                       JOIN {2} b ON b.uuid = l.book_uuid
+                       JOIN {3} u ON u.uuid = l.user_uuid
+                       ORDER BY l.loaned_at DESC
+                       LIMIT 200""").format(
+                full_name_sql(),
+                find_table("loans", library),
+                find_table("books", library),
+                find_table("db_users", library),
+            )
+        )
+        history = [
+            {
+                "book": r[0],
+                "code": r[1],
+                "user": r[2],
+                "loaned_at": r[3].date() if r[3] else None,
+                "due_date": r[4],
+                "returned_at": r[5].date() if r[5] else None,
+                "book_uuid": str(r[6]),
+            }
+            for r in rows
+        ]
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass
+
+    return render_template("history/main.html", history=history, active="history")
