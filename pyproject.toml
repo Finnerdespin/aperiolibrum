@@ -1,0 +1,25 @@
+[project]
+name = "aperiolibrum"
+version = "1.1.0"
+description = "AperioLibrum - De bib, maar dan simpel."
+readme = "README.md"
+requires-python = ">=3.10"
+keywords = ["bibliotheek", "flask", "supabase"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Framework :: Flask",
+    "Natural Language :: Dutch",
+    "Environment :: Web Environment",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://aperiolibrum.com"
+Source = "https://github.com/Finnerdespin/aperiolibrum"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
