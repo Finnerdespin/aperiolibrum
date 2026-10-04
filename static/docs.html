@@ -461,8 +461,9 @@ ConnectionPool(
     <table>
         <tr><th>Endpoint</th><th>Doel</th></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/books/all</code></td><td>Alle boeken + genres + reserveringsstatus (gedrosseerd)</td></tr>
-        <tr><td><span class="tag tag-post">POST</span><code>/api/books</code></td><td>Boek toevoegen (multipart: name, genre, isbn, optioneel bestand <code>cover</code>; leerkracht+)</td></tr>
-        <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek bewerken (admin+)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/books/suggest-code</code></td><td>Voorgestelde boekcode o.b.v. <code>?name=</code> en <code>?genre=</code> (leerkracht+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/books</code></td><td>Boek toevoegen (multipart: name, genre, isbn, <code>code</code> (optioneel, anders voorgesteld), optioneel bestand <code>cover</code>; leerkracht+). Eigen code wordt gevalideerd op uniekheid binnen de bibliotheek (409 bij conflict)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek bewerken (admin+). <code>code</code> wordt gevalideerd op uniekheid, het boek zelf uitgezonderd</td></tr>
         <tr><td><span class="tag tag-del">DEL</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek verwijderen (admin+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;/reserve</code></td><td>Reserveren (POST) / annuleren (DELETE)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/genres</code></td><td>Genre aanmaken</td></tr>

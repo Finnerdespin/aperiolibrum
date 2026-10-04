@@ -90,9 +90,10 @@
                 <select id="newBookGenre">
                     <option value="">Geen genre</option>
                 </select>
-                <div id="newBookCodeWrap" style="display:none">
-                    <label for="newBookCode">Code:</label>
-                    <input type="text" id="newBookCode" placeholder="bijv. ISBN12345">
+                <div id="newBookCodeWrap">
+                    <label for="newBookCode">Code (voorgesteld, bewerkbaar):</label>
+                    <input type="text" id="newBookCode" placeholder="bijv. FVR1">
+                    <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">De code wordt automatisch voorgesteld. Pas hem aan als je een eigen code wilt.</p>
                 </div>
                 <div class="file-actions">
                     <button id="newBookSave" class="primary">Toevoegen</button>
