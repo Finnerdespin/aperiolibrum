@@ -3,8 +3,7 @@
    gezet (data-theme op <html>) vóór de eerste paint, om een witte flits
    te voorkomen. Dit bestand injecteert een zwevend snelmenu rechtsonder
    op elke pagina: een instellingen-knop (stripes) die bij hover uitvouwt
-   naar "Donker thema" en — alleen voor can_report-gebruikers — "Bug
-   melden", dat de Jira issuecollector-dialoog opent. */
+   naar "Donker thema" en "Bug melden". */
 (function () {
     var KEY = 'aperioTheme';
 
@@ -94,47 +93,21 @@
             apply(current() === 'dark' ? 'light' : 'dark');
         });
 
-        /* Actie: bug melden via de Jira issuecollector.
-           Alleen voor ingelogde gebruikers met can_report (server-side
-           gezet op <body data-can-report="1">). De samplecode van Jira
-           vraagt jQuery, dus we slaan de dialoog-opener met een vanilla
-           triggerFunction op en laden het collecterscript dynamisch. */
-        if (document.body.getAttribute('data-can-report') === '1') {
-            var bugAction = document.createElement('button');
-            bugAction.type = 'button';
-            bugAction.className = 'float-action';
-            bugAction.setAttribute('aria-label', 'Bug melden');
-            bugAction.innerHTML =
-                svg('0 0 24 24',
-                    '<circle cx="12" cy="12" r="9"></circle>' +
-                    '<line x1="12" y1="8" x2="12" y2="12"></line>' +
-                    '<circle cx="12" cy="15" r="0.5" fill="currentColor"></circle>',
-                    'icon-bug');
-            bugAction.appendChild(span('Bug melden'));
-
-            window.ATL_JQ_PAGE_PROPS = {
-                triggerFunction: function (showCollectorDialog) {
-                    window._openJiraCollector = showCollectorDialog;
-                }
-            };
-            var collectorScript = document.createElement('script');
-            collectorScript.type = 'text/javascript';
-            collectorScript.src = 'https://aperiolibrum.atlassian.net/s/d41d8cd98f00b204e9800998ecf8427e-T/qtw0ha/b/1/c95134bc67d3a521bb3f4331beb9b804/_/download/batch/com.atlassian.jira.collector.plugin.jira-issue-collector-plugin:issuecollector/com.atlassian.jira.collector.plugin.jira-issue-collector-plugin:issuecollector.js?locale=nl-NL&collectorId=28bc80de';
-            document.head.appendChild(collectorScript);
-
-            bugAction.addEventListener('click', function (e) {
-                e.preventDefault();
-                if (typeof window._openJiraCollector === 'function') {
-                    window._openJiraCollector();
-                } else if (typeof showToast === 'function') {
-                    showToast('Het feedbackformulier is nog niet geladen. Probeer het opnieuw.', 'error');
-                }
-            });
-
-            cluster.appendChild(bugAction);
-        }
+        /* Actie: bug melden */
+        var bugAction = document.createElement('a');
+        bugAction.href = '/report-bug';
+        bugAction.className = 'float-action';
+        bugAction.setAttribute('aria-label', 'Bug melden');
+        bugAction.innerHTML =
+            svg('0 0 24 24',
+                '<circle cx="12" cy="12" r="9"></circle>' +
+                '<line x1="12" y1="8" x2="12" y2="12"></line>' +
+                '<circle cx="12" cy="15" r="0.5" fill="currentColor"></circle>',
+                'icon-bug');
+        bugAction.appendChild(span('Bug melden'));
 
         cluster.appendChild(themeAction);
+        cluster.appendChild(bugAction);
         cluster.appendChild(trigger);
 
         /* Uitklappen bij hover/focus + sluiten bij focusverlies */

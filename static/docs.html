@@ -331,11 +331,11 @@ ConnectionPool(
         <li>De authenticatieketen (lockout, bcrypt, pogingen-teller) wordt gedeeld via <code>_check_credentials()</code> door zowel <code>login_form_handler_2</code> als het verify-endpoint.</li>
         <li>De super_owner kan per gebruiker van elke bibliotheek <code>can_report</code> wisselen (kolom <code>db_users.&lt;bibl&gt;.can_report BOOLEAN DEFAULT TRUE</code>). Via hetzelfde secret-scherm kiest hij bibliotheek + persoon en post hij naar <code>POST /api/secret/can-report</code>.</li>
     </ul>
-    <h3>Bug melden via Jira (can_report)</h3>
+    <h3>Bug melden (can_report)</h3>
     <ul class="clean">
-        <li>De knop "Bug melden" in het zwevende snelmenu opent de <strong>Jira issuecollector</strong>-dialoog (Jira Cloud, project "AperioLibrum") direct op de pagina. De oude <code>/report-bug</code>-pagina en <code>POST /webhook/create-issue</code> (GitHub-issues + PyGithub) zijn verwijderd.</li>
-        <li>De collectorknop verschijnt alleen voor ingelogde gebruikers met <code>can_report</code>: de context processor in <code>app.py</code> verversst <code>session["can_report"]</code> bij elke render rechtstreeks uit <code>db_users.&lt;bibl&gt;.can_report</code> en zet het als <code>&lt;body data-can-report="1"&gt;</code>. <code>static/js/theme.js</code> laadt het collecterscript alleen als dat attribuut staat.</li>
-        <li>De collector wordt zonder jQuery aangesproken: <code>window.ATL_JQ_PAGE_PROPS.triggerFunction</code> slaat <code>showCollectorDialog</code> op en de knop roept die aan. De super_owner kan <code>can_report</code> per gebruiker blijven wisselen via Geheime instellingen (<code>POST /api/secret/can-report</code>).</li>
+        <li>De bug-melder (<code>/report-bug</code>, bereikt via het zwevende snelmenu &raquo; "Bug melden") vereist nu inloggen. De backend-check gebeurt in <code>POST /webhook/create-issue</code>: niet ingelogd &rarr; 401; <code>session["can_report"]</code> onwaar &rarr; 403.</li>
+        <li><code>can_report</code> wordt bij elke login in de sessie opgeslagen (<code>session["can_report"]</code>), precies zoals <code>session["is_beta"]</code>. Daarnaast verversen zowel <code>/report-bug</code> als <code>POST /webhook/create-issue</code> de toestemming rechtstreeks uit de database, zodat ook bestaande sessies (zonder <code>can_report</code>) direct de juiste waarde krijgen zonder opnieuw in te loggen. De pagina <code>/report-bug</code> toont 3 staten: formulier (ingelogd + toegestaan), "uitgeschakeld" (ingelogd, niet toegestaan) en "inloggen vereist".</li>
+        <li>Bij succes wordt de melder ("naam (rol in bibliotheek)") automatisch achteraan de issue-body toegevoegd.</li>
     </ul>
     <h3>Beta-testers</h3>
     <ul class="clean">
@@ -401,7 +401,7 @@ ConnectionPool(
     <ul class="clean">
         <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/style.css</code> en <code>static/home.css</code>.</li>
         <li>Een klein inline-script in elke <code>&lt;head&gt;</code> zet <code>data-theme</code> op <code>&lt;html&gt;</code> v&oacute;&oacute;r de eerste paint (uit <code>localStorage['aperioTheme']</code>, anders <code>prefers-color-scheme</code>), zodat er geen witte flits is.</li>
-        <li><code>js/theme.js</code> injecteert rechtsonder een zwevend snelmenu (<code>#aperioFloat</code>): een instellingen-knop (stripes-icoon) die bij hover uitvouwt naar <em>"Donker thema"</em> en — alleen voor <code>can_report</code>-gebruikers — <em>"Bug melden"</em> (opent de Jira issuecollector-dialoog; zie sectie 6). Themapositie wordt opgeslagen in <code>localStorage['aperioTheme']</code> + <code>&lt;meta name="theme-color"&gt;</code>.</li>
+        <li><code>js/theme.js</code> injecteert rechtsonder een zwevend snelmenu (<code>#aperioFloat</code>): een instellingen-knop (stripes-icoon) die bij hover uitvouwt naar <em>"Donker thema"</em> en <em>"Bug melden"</em> (link naar <code>/report-bug</code>). Themapositie wordt opgeslagen in <code>localStorage['aperioTheme']</code> + <code>&lt;meta name="theme-color"&gt;</code>.</li>
         <li>Nieuwe kleuren op UI-elementen altijd via een CSS-variabele defini&euml;ren in <strong>beide</strong> blokken, nooit een hardgecodeerde hex in een template of stylesheet gebruiken.</li>
     </ul>
     <h3>Data van server naar JavaScript</h3>
@@ -451,7 +451,7 @@ ConnectionPool(
         <tr><td><span class="tag tag-post">POST</span><code>/api/reset-password</code></td><td>Wachtwoord herstellen met token</td></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/secret/members?library=</code></td><td>Ledenlijst voor de link-generator (super_owner)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/secret/generate-link</code></td><td>Eenmalige verificatielink genereren (super_owner)</td></tr>
-        <tr><td><span class="tag tag-post">POST</span><code>/api/secret/can-report</code></td><td>can_report (bug melden via Jira) per gebruiker wisselen (super_owner, 30/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/secret/can-report</code></td><td>can_report (bug melden) per gebruiker wisselen (super_owner, 30/min)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/secret/verify-login</code></td><td>Login via verificatielink + mail naar super-owner (10/min)</td></tr>
     </table>
     </div></details>

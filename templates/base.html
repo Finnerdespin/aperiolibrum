@@ -24,7 +24,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     {% block head %}{% endblock %}
 </head>
-<body data-beta="{% if session.get('is_beta') %}1{% endif %}"{% if session.get('pending_xp_boost') %} data-pending-boost="{{ session['pending_xp_boost'] }}"{% endif %} data-can-report="{% if can_report %}1{% endif %}">
+<body data-beta="{% if session.get('is_beta') %}1{% endif %}"{% if session.get('pending_xp_boost') %} data-pending-boost="{{ session['pending_xp_boost'] }}"{% endif %}>
     <div class="layout">
         <aside class="sidebar">
             {%- if session.get('is_beta') %}
