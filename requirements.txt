@@ -11,4 +11,5 @@ werkzeug
 pillow
 fpdf2
 brevo-python
+pygithub
 requests

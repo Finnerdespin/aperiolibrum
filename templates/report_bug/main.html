@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="nl">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>AperioLibrum - Bug rapporteren</title>
+        <link rel="icon" href="../../static/images/favicon.ico">
+        <link rel="manifest" href="../../static/manifest.json">
+        <link rel="apple-touch-icon" href="../../static/images/icons/apple-touch-icon.png">
+        <meta name="theme-color" content="#89bfa3">
+        <script>
+            (function() {
+                try {
+                    var t = localStorage.getItem('aperioTheme');
+                    if (t !== 'light' && t !== 'dark') {
+                        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                    }
+                    document.documentElement.setAttribute('data-theme', t);
+                } catch (e) {}
+            })();
+        </script>
+        <link rel="stylesheet" href="../../static/style.css">
+        <link rel="stylesheet" href="../../static/home.css">
+    </head>
+    <body>
+
+        <nav class="navbar">
+            <div class="logo">AperioLibrum | Bug rapporteren</div>
+        </nav>
+
+        <div class="hero-container">
+            <main class="hero-card" style="text-align: left;">
+                {% if state.logged_in and state.can_report %}
+                    <h2>Bug rapporteren</h2>
+                    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">
+                        Bedankt dat je een bug wilt melden. Leg in het kort uit wat er misging.
+                        We bekijken het zo snel mogelijk.
+                    </p>
+
+                    <form id="bugReportForm">
+                        <label for="bugTitle">Titel:</label><br>
+                        <input type="text" id="bugTitle" name="title" maxlength="120" placeholder="Korte samenvatting van het probleem" required><br><br>
+
+                        <label for="bugBody">Beschrijving:</label><br>
+                        <textarea id="bugBody" name="body" rows="6" style="width: 100%; border: 2px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 15px; font-family: inherit; color: var(--text-main); background: var(--input-bg);" placeholder="Wat deed je, wat verwachtte je en wat gebeurde er?" required></textarea><br><br>
+
+                        <button type="button" id="backToHomeBtn" onclick="window.location.href='/home/'">Terug</button>
+
+                        <input type="submit" value="Bug versturen" style="width: 100%;">
+                        <p id="bugStatus" class="status-message"></p>
+                    </form>
+                {% elif state.logged_in and not state.can_report %}
+                    <h2>Bug melden niet beschikbaar</h2>
+                    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">
+                        Bug melden is voor jouw account op dit moment niet beschikbaar.
+                        Overleg met de beheerder van je bibliotheek als je denkt dat dit niet klopt.
+                    </p>
+                    <p><a href="/home/" style="color: var(--primary); font-weight: 600;">Terug naar het dashboard</a></p>
+                {% else %}
+                    <h2>Inloggen vereist</h2>
+                    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">
+                        Je moet ingelogd zijn om een bug te melden.
+                    </p>
+                    <p><a href="/login/" style="color: var(--primary); font-weight: 600;">Inloggen</a></p>
+                {% endif %}
+            </main>
+        </div>
+
+    </body>
+    <div class="toast-container" id="toastContainer"></div>
+    <script src="../../static/js/common.js"></script>
+    <script src="../../static/js/report-bug.js"></script>
+    <script src="../../static/js/theme.js"></script>
+    <script src="../../static/js/pwa.js"></script>
+</html>
