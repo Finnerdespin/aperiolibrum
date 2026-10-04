@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: E-mail ondersteuning
+    url: mailto:subscriptions@aperiolibrum.com
+    about: Vragen over je abonnement of toegang tot je bibliotheek
+  - name: Documentatie
+    url: https://aperiolibrum.com/docs/
+    about: API- en functionaliteitsdocumentatie

@@ -28,35 +28,5 @@
     "name": "Documentatie",
     "color": "0075ca",
     "git_name": "documentation"
-  },
-  {
-    "name": "Versie-upgrade",
-    "color": "b4e741",
-    "git_name": "version upgrade"
-  },
-  {
-    "name": "Duplicaat",
-    "color": "cfd3d7",
-    "git_name": "duplicate"
-  },
-  {
-    "name": "Ongeldig",
-    "color": "e4e669",
-    "git_name": "invalid"
-  },
-  {
-    "name": "Wordt niet opgelost",
-    "color": "ffffff",
-    "git_name": "wontfix"
-  },
-  {
-    "name": "ChatGPT",
-    "color": "0fdca2",
-    "git_name": "ChatGPT"
-  },
-  {
-    "name": "Opencode",
-    "color": "4414aa",
-    "git_name": "Opencode"
   }
 ]
