@@ -412,7 +412,8 @@ ConnectionPool(
     </ul>
     <h3>Thema (licht/donker)</h3>
     <ul class="clean">
-        <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/style.css</code> en <code>static/home.css</code>.</li>
+        <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/css/style.css</code>.</li>
+        <li>De app en de landingpagina delen &eacute;&eacute;n stylesheet. De landingpagina en de andere pagina's die niet van <code>base.html</code> erven dragen <code>&lt;body class="standalone"&gt;</code> en gebruiken eigen <code>--home-*</code>-variabelen, zodat ze de app-variabelen (zoals <code>--primary</code>) niet overschrijven. Regels die een selector uit het app-gedeelte raken staan als <code>.standalone ...</code>.</li>
         <li>Een klein inline-script in elke <code>&lt;head&gt;</code> zet <code>data-theme</code> op <code>&lt;html&gt;</code> v&oacute;&oacute;r de eerste paint (uit <code>localStorage['aperioTheme']</code>, anders <code>prefers-color-scheme</code>), zodat er geen witte flits is.</li>
         <li><code>js/theme.js</code> injecteert rechtsonder een zwevend snelmenu (<code>#aperioFloat</code>): een instellingen-knop (stripes-icoon) die bij hover uitvouwt naar <em>"Donker thema"</em> en <em>"Bug melden"</em> (link naar <code>/report-bug</code>). Themapositie wordt opgeslagen in <code>localStorage['aperioTheme']</code> + <code>&lt;meta name="theme-color"&gt;</code>.</li>
         <li>Nieuwe kleuren op UI-elementen altijd via een CSS-variabele defini&euml;ren in <strong>beide</strong> blokken, nooit een hardgecodeerde hex in een template of stylesheet gebruiken.</li>
