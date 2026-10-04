@@ -2212,6 +2212,60 @@ def reset_password():
     return jsonify({"status": "success", "message": "Wachtwoord succesvol gewijzigd. Je kunt nu inloggen."}), 200
 
 
+def _book_code_exists(library, code, exclude_book_uuid=None):
+    """Geeft True als een boekcode al voorkomt in de bibliotheek (optioneel eigen uuid uitsluiten)."""
+    query = sql.SQL("SELECT 1 FROM {0} WHERE LOWER(code) = LOWER(%s)").format(find_table("books", library))
+    params = [code]
+    if exclude_book_uuid:
+        query = query + sql.SQL(" AND uuid <> %s")
+        params.append(exclude_book_uuid)
+    return bool(sql_command(query, tuple(params)))
+
+
+def _suggested_book_code(library, name, genre):
+    """Berekent de automatisch voorgestelde boekcode volgens het ingestelde codesysteem."""
+    code_system = "genre"
+    custom_prefix = None
+    try:
+        rows = sql_command("SELECT book_code_system, book_code_custom_prefix FROM all_dbs WHERE name_db = %s", (library,))
+        if rows and rows[0][0]:
+            code_system = rows[0][0]
+            custom_prefix = rows[0][1]
+    except Exception:
+        pass
+
+    if code_system == "custom":
+        return None
+    if code_system == "custom_prefix" and custom_prefix:
+        prefix = normalize_code(custom_prefix)
+        if prefix:
+            return f"{prefix}{next_code(find_table('books', library), prefix)}"
+    if genre:
+        if code_system == "initials":
+            first = name.split()[0] if name else ""
+            last = name.split()[-1] if name and len(name.split()) > 1 else first
+            prefix = initials_code(first, last)
+            if prefix:
+                return f"{prefix}{next_code(find_table('books', library), prefix)}"
+        else:
+            prefix = genre_code_prefix(library, genre)
+            if prefix:
+                return f"{prefix}{next_code(find_table('books', library), prefix)}"
+    return None
+
+
+@api_routes.route("/api/books/suggest-code", methods=["GET"])
+def suggest_book_code():
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    name = (request.args.get("name") or "").strip()
+    genre = (request.args.get("genre") or "").strip() or None
+    code = _suggested_book_code(library, name, genre)
+    return jsonify({"status": "success", "code": code}), 200
+
+
 @api_routes.route("/api/books", methods=["POST"])
 def create_book():
     library = session.get("library")
@@ -2229,30 +2283,14 @@ def create_book():
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
 
     code = None
-    code_system = "genre"
-    custom_prefix = None
-    try:
-        rows = sql_command("SELECT book_code_system, book_code_custom_prefix FROM all_dbs WHERE name_db = %s", (library,))
-        if rows and rows[0][0]:
-            code_system = rows[0][0]
-            custom_prefix = rows[0][1]
-    except Exception:
-        pass
-
-    if code_system == "custom":
-        code = code_override
-    elif code_system == "custom_prefix" and custom_prefix:
-        prefix = normalize_code(custom_prefix)
-        if prefix:
-            code = f"{prefix}{next_code(find_table('books', library), prefix)}"
-    elif genre:
-        if code_system == "initials":
-            prefix = initials_code(name.split()[0] if name else "", name.split()[-1] if name and len(name.split()) > 1 else name.split()[0] if name else "")
-            code = f"{prefix}{next_code(find_table('books', library), prefix)}"
-        else:
-            prefix = genre_code_prefix(library, genre)
-            if prefix:
-                code = f"{prefix}{next_code(find_table('books', library), prefix)}"
+    if code_override:
+        code = normalize_code(code_override)
+        if not code:
+            return jsonify({"status": "fail", "message": "Ongeldige code"}), 400
+        if _book_code_exists(library, code):
+            return jsonify({"status": "fail", "message": f"Code '{code}' is al in gebruik in deze bibliotheek"}), 409
+    else:
+        code = _suggested_book_code(library, name, genre)
 
     book_uuid = str(uuid4())
     try:
@@ -2308,46 +2346,32 @@ def edit_book(book_uuid):
             return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
         old_genre = rows[0][0]
 
-        code_system = "genre"
-        custom_prefix = None
-        try:
-            rs = sql_command("SELECT book_code_system, book_code_custom_prefix FROM all_dbs WHERE name_db = %s", (library,))
-            if rs and rs[0][0]:
-                code_system = rs[0][0]
-                custom_prefix = rs[0][1]
-        except Exception:
-            pass
-
         queries = []
+        new_code = None
+        code_changed = old_genre != new_genre or bool(code_override)
+        if code_override:
+            new_code = normalize_code(code_override)
+            if not new_code:
+                return jsonify({"status": "fail", "message": "Ongeldige code"}), 400
+        elif old_genre != new_genre:
+            new_code = _suggested_book_code(library, new_name, new_genre)
+
+        if code_changed and new_code and _book_code_exists(library, new_code, exclude_book_uuid=book_uuid):
+            return jsonify({"status": "fail", "message": f"Code '{new_code}' is al in gebruik in deze bibliotheek"}), 409
+
         if old_genre != new_genre:
             if old_genre:
                 queries.append((sql.SQL("UPDATE {0} SET number_of_books = number_of_books - 1 WHERE name = %s").format(find_table("genres", library)), (old_genre,)))
             if new_genre:
                 queries.append((sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(find_table("genres", library)), (new_genre,)))
 
-            code = code_override
-            if not code:
-                if code_system == "custom":
-                    code = None
-                elif code_system == "custom_prefix" and custom_prefix:
-                    prefix = normalize_code(custom_prefix)
-                    if prefix:
-                        code = f"{prefix}{next_code(find_table('books', library), prefix)}"
-                elif new_genre:
-                    if code_system == "initials":
-                        prefix = initials_code(new_name.split()[0] if new_name else "", new_name.split()[-1] if new_name and len(new_name.split()) > 1 else new_name.split()[0] if new_name else "")
-                        code = f"{prefix}{next_code(find_table('books', library), prefix)}"
-                    else:
-                        prefix = genre_code_prefix(library, new_genre)
-                        if prefix:
-                            code = f"{prefix}{next_code(find_table('books', library), prefix)}"
-
+        if code_changed:
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s, isbn = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_genre, code, new_isbn, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, code = %s, isbn = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_genre, new_code, new_isbn, book_uuid))
             )
-        elif code_override is not None:
+        elif old_genre != new_genre:
             queries.append(
-                (sql.SQL("UPDATE {0} SET name = %s, code = %s, isbn = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, code_override, new_isbn, book_uuid))
+                (sql.SQL("UPDATE {0} SET name = %s, genre = %s, isbn = %s WHERE uuid = %s").format(find_table("books", library)), (new_name, new_genre, new_isbn, book_uuid))
             )
         else:
             queries.append(
