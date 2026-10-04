@@ -1051,6 +1051,338 @@ button.danger {
     color: var(--badge-available-text);
 }
 
+/* ── Bug melder (/report-bug) ── */
+.bug-card {
+    max-width: 720px;
+}
+
+.bug-intro {
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 22px;
+}
+
+.bug-field {
+    margin-bottom: 18px;
+}
+
+.bug-field > label {
+    display: block;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text-main);
+    margin-bottom: 6px;
+}
+
+.bug-req,
+.bug-optional {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-left: 8px;
+}
+
+.bug-hint {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    margin: 6px 0 0;
+}
+
+.bug-field input[type="text"],
+.bug-field textarea,
+.bug-field select {
+    width: 100%;
+    box-sizing: border-box;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 13px;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--text-main);
+    background: var(--input-bg);
+}
+
+.bug-field textarea {
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.bug-field input[type="text"]:focus,
+.bug-field textarea:focus,
+.bug-field select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.bug-group {
+    border: 0;
+    border-top: 1px solid var(--line);
+    padding: 18px 0 0;
+    margin: 0 0 20px;
+}
+
+.bug-group legend {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text-main);
+    padding: 0;
+    margin-bottom: 10px;
+}
+
+.bug-choice-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.bug-choice {
+    flex: 1 1 150px;
+    cursor: pointer;
+}
+
+.bug-choice input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.bug-choice span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-main);
+    background: var(--input-bg);
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.bug-choice span i {
+    font-style: normal;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.bug-choice:hover span {
+    border-color: var(--primary);
+}
+
+.bug-choice input:checked + span {
+    border-color: var(--primary);
+    background: var(--primary-light);
+}
+
+.bug-choice input:focus-visible + span {
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.bug-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.bug-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.bug-step-num {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--hero-card-bg);
+    background: var(--primary);
+}
+
+.bug-step-input {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    padding: 9px 12px;
+    background: var(--input-bg);
+    color: var(--text-main);
+}
+
+.bug-step-remove {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 8px;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid var(--line);
+    cursor: pointer;
+}
+
+.bug-step-remove:hover {
+    color: var(--badge-loaned-text);
+    border-color: var(--badge-loaned-text);
+}
+
+.bug-add-step {
+    margin-top: 10px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary);
+    background: transparent;
+    border: 1px dashed var(--primary);
+    cursor: pointer;
+}
+
+.bug-add-step:hover:not(:disabled) {
+    background: var(--primary-light);
+    color: var(--text-main);
+}
+
+.bug-add-step:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.bug-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.bug-chip {
+    cursor: pointer;
+}
+
+.bug-chip input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.bug-chip span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 13px;
+    color: var(--text-main);
+    background: var(--input-bg);
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.bug-chip span::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--chip-color, var(--primary));
+}
+
+.bug-chip:hover span {
+    border-color: var(--chip-color, var(--primary));
+}
+
+.bug-chip input:checked + span {
+    border-color: var(--chip-color, var(--primary));
+    background: color-mix(in srgb, var(--chip-color, var(--primary)) 18%, transparent);
+    font-weight: 600;
+}
+
+.bug-chip input:focus-visible + span {
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.bug-context {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+    font-size: 13px;
+}
+
+.bug-context summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.bug-context-list {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    margin: 12px 0 0;
+    font-size: 12px;
+    color: var(--text-muted);
+    word-break: break-word;
+}
+
+.bug-context-list dt {
+    font-weight: 600;
+}
+
+.bug-context-list dd {
+    margin: 0;
+}
+
+.bug-contact {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+}
+
+.bug-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-main);
+    cursor: pointer;
+}
+
+.bug-checkbox input {
+    margin-top: 2px;
+    accent-color: var(--primary);
+}
+
+.bug-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.bug-actions button[type="submit"] {
+    flex: 1;
+}
+
+@media (max-width: 540px) {
+    .bug-choice-row {
+        flex-direction: column;
+    }
+}
+
 /* ── Name suggestions (login flow) ── */
 .suggestion-label {
     margin: 12px 0 6px;

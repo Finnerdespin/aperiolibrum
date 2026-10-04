@@ -205,6 +205,9 @@ python/
   loan_notifications.py    Dagelijkse herinneringen + achtergrondthread
   mail.py                  Brevo-integratie (send_email, templates uit templates/emails/)
   discord.py               Foutpayload's + verzenden naar Discord-webhook
+  bug_reports.py           Label-allowlist (src/bug_reports/allowed_labels.json) + markdown issue-body
+src/bug_reports/
+  allowed_labels.json      Labels die een melder mag kiezen (name, color, git_name)
 add_indexes.py             Idempotent index-script (handmatig draaien tegen productie-DB)
 templates/
   base.html                Layout met sidebar, CSRF-meta, toast-container
@@ -296,7 +299,8 @@ ConnectionPool(
     <ul class="clean">
         <li>Flask-sessie (ondertekende cookie) met <code>library</code>, <code>user</code>, <code>user_name</code>, <code>user_role</code>.</li>
         <li>CSRF via Flask-WTF: token staat in <code>&lt;meta name="csrf-token"&gt;</code>; <code>base.js</code> plakt hem op elke niet-GET <code>fetch()</code>.</li>
-        <li>Rate limiting door Flask-Limiter: standaard 120 req/min per IP, plus strakere limieten op gevoelige endpoints (o.a. 5/min op code-checks).</li>
+        <li>Rate limiting door Flask-Limiter: standaard 120 req/min per IP, plus strakere limieten op gevoelige endpoints (o.a. 5/min op code-checks, 3/10 min op registreren en wachtwoord-vergeten, 5/min op de bug-melder).</li>
+        <li>Let op bij nieuwe endpoints: <code>@limiter.limit(...)</code> moet <em>onder</em> <code>@api_routes.route(...)</code> staan (en <code>@csrf.exempt</code> erboven). <code>Blueprint.route</code> registreert de functie zoals die op dat moment is; staat de limiter erboven, dan wordt de limiter-wrapper overschreven en wordt de limiet stilzwijgend nooit afgedwongen.</li>
         <li><code>base.js</code> logt na 60 minuten inactiviteit automatisch uit.</li>
     </ul>
 </section>
@@ -336,6 +340,15 @@ ConnectionPool(
         <li>De bug-melder (<code>/report-bug</code>, bereikt via het zwevende snelmenu &raquo; "Bug melden") vereist nu inloggen. De backend-check gebeurt in <code>POST /webhook/create-issue</code>: niet ingelogd &rarr; 401; <code>session["can_report"]</code> onwaar &rarr; 403.</li>
         <li><code>can_report</code> wordt bij elke login in de sessie opgeslagen (<code>session["can_report"]</code>), precies zoals <code>session["is_beta"]</code>. Daarnaast verversen zowel <code>/report-bug</code> als <code>POST /webhook/create-issue</code> de toestemming rechtstreeks uit de database, zodat ook bestaande sessies (zonder <code>can_report</code>) direct de juiste waarde krijgen zonder opnieuw in te loggen. De pagina <code>/report-bug</code> toont 3 staten: formulier (ingelogd + toegestaan), "uitgeschakeld" (ingelogd, niet toegestaan) en "inloggen vereist".</li>
         <li>Bij succes wordt de melder ("naam (rol in bibliotheek)") automatisch achteraan de issue-body toegevoegd.</li>
+        <li>Het formulier vraagt 8 dingen: soort melding (bug/verbetering/vraag), titel, onderdeel (dropdown uit <code>BUG_COMPONENTS</code> in <code>non_api_routes.py</code>), wat er gebeurde, wat er verwacht werd, stappen om te reproduceren (dynamische lijst, max 12), ernst, labels en &laquo;mag contact opnemen&raquo;. Browser/scherm/taal/pagina worden door <code>js/report-bug.js</code> automatisch meegestuurd.</li>
+        <li>Het endpoint heeft een rate limit van <code>5 per minute</code> per IP naast de standaardlimiet, zodat de issue-stroom niet als spam kan worden gebruikt.</li>
+    </ul>
+    <h3>Labels bij een melding</h3>
+    <ul class="clean">
+        <li>Welke labels een melder mag kiezen staat in <code>src/bug_reports/allowed_labels.json</code>: per label een <code>name</code> (NL weergavenaam), <code>color</code> (hex voor de chip) en <code>git_name</code> (exacte GitHub-label). Het bestand wordt bij elke request op mtime gecontroleerd, dus wijzigingen werken zonder herstart.</li>
+        <li><code>python/bug_reports.py</code> bevat de hele label-logica: <code>load_allowed_labels()</code> (lezen + cachen), <code>resolve_labels()</code> (handmatige keuzes case-insensitief valideren tegen de allowlist, plus de automatische basislabels) en <code>build_issue_body()</code> (markdown: wat gebeurde / verwacht / genummerde stappen / context / melder-footer).</li>
+        <li>Automatische basislabels: soort &rarr; <code>bug</code>, <code>enhancement</code> of <code>question</code>; ernst &laquo;blokkerend&raquo; &rarr; <code>critical</code>. Een label dat niet in de allowlist staat wordt genegeerd (max. 6 labels per issue), zodat een melder geen willekeurige labels op issues kan plakken.</li>
+        <li>Het e-mailadres van de melder wordt alleen opgehaald uit <code>db_users.&lt;bibl&gt;.email</code> wanneer &laquo;contact opnemen mag&raquo; is aangevinkt; de browser stuurt nooit zelf een e-mailadres mee.</li>
     </ul>
     <h3>Beta-testers</h3>
     <ul class="clean">

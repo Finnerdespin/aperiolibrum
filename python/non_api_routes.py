@@ -5,6 +5,7 @@ from python.sql_utils import *
 from python.utils import *
 from flask_wtf import CSRFProtect
 from python.achievements import get_achievements, get_user_badges, badges_for_users, total_xp, get_level_progress, get_active_boost
+from python.bug_reports import load_allowed_labels
 
 import logging
 logger = logging.getLogger(__name__)
@@ -14,6 +15,24 @@ RESERVATION_MAX_ACTIVE = 5
 RESERVATION_MAX_MISSED = 5
 RESERVATION_HOLD_DAYS = 7
 csrf = CSRFProtect()
+
+# Onderdelen waar een melder kan aangeven waar het misging (bug-melder).
+BUG_COMPONENTS = [
+    "Dashboard",
+    "Boeken",
+    "Leden",
+    "Uitleningen",
+    "Reserveringen",
+    "Boek-aanvragen",
+    "Statistieken",
+    "Prestaties",
+    "Instellingen",
+    "Geheime instellingen",
+    "Export (PDF)",
+    "Import",
+    "Inloggen",
+    "Anders",
+]
 
 
 @non_api_routes.route("/")
@@ -110,7 +129,12 @@ def report_bug():
             logger.exception("Database fout bij het ophalen van can_report")
         session["can_report"] = can_report
         state["can_report"] = can_report
-    return render_template("report_bug/main.html", state=state)
+    return render_template(
+        "report_bug/main.html",
+        state=state,
+        bug_labels=load_allowed_labels(),
+        bug_components=BUG_COMPONENTS,
+    )
 
 @non_api_routes.route("/books/")
 def books_menu():
