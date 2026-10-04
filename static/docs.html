@@ -158,7 +158,7 @@ footer.end { color: var(--muted); font-size: .88rem; text-align: center; margin-
     <h2 class="sec">1. Overzicht</h2>
     <p class="lead">AperioLibrum is een multi-tenant bibliotheekbeheersysteem: meerdere bibliotheken delen &eacute;&eacute;n applicatie en &eacute;&eacute;n PostgreSQL-database, maar elk krijgt een eigen set tabellen.</p>
     <ul class="clean">
-        <li><strong>Backend</strong>: Python + Flask, opgedeeld in twee blueprints (<code>non_api_routes</code> voor pagina's en exports, <code>api_routes</code> voor de JSON-API).</li>
+        <li><strong>Backend</strong>: Python + Flask, opgedeeld in twee blueprints (<code>non_api_routes</code> voor pagina's en exports, <code>api_routes</code> voor de JSON-API). Alle routes staan in de package <code>python/site_routes/</code>, opgesplitst per onderwerp in modules van max. 500 regels; <code>app.py</code> haalt beide blueprints, <code>csrf</code> en <code>limiter</code> uit <code>python.site_routes</code>.</li>
         <li><strong>Database</strong>: PostgreSQL bij Supabase, benaderd via de Supavisor transaction pooler met <code>psycopg</code> 3 en een verbindingspool.</li>
         <li><strong>Frontend</strong>: Server-side gerenderde Jinja2-templates met vanilla JavaScript per pagina (geen framework, geen build-stap).</li>
         <li><strong>E-mail</strong>: Brevo (verificatiecodes, wachtwoordherstel, leenherinneringen, abonnement-aanvragen).</li>
@@ -174,8 +174,10 @@ footer.end { color: var(--muted); font-size: .88rem; text-align: center; margin-
    │  fetch()/form POST  (+ X-CSRFToken header)
    ▼
 Render (gunicorn → Flask app.py)
-   ├── non_api_routes   → Jinja2 templates (pagina's, CSV/JSON-export)
-   ├── api_routes       → JSON-API (/api/...)
+├── non_api_routes   → Jinja2 templates (pagina's, CSV/JSON-export)
+    │                       eigen modules: python/site_routes/pages_*.py
+    ├── api_routes       → JSON-API (/api/...)
+    │                       eigen modules: python/site_routes/api_*.py
    │      │
    │      ▼
    │   sql_utils.ConnectionPool ──► Supavisor pooler (:6543) ──► PostgreSQL
@@ -197,8 +199,30 @@ Render (gunicorn → Flask app.py)
     <h2 class="sec">3. Projectstructuur</h2>
 <pre><code>app.py                     Flask-app, blueprints, error-handlers, Discord-hook, scheduler-start
 python/
-  non_api_routes.py        Alle pagina-routes + export-routes (Blueprint "non_api_routes")
-  api_routes.py            Alle /api/-routes + limiter (Blueprint "api_routes")
+  site_routes/              Alle routes, opgesplitst per onderwerp (max. 500 regels/module)
+    __init__.py             Importeert alle modules; app.py haalt blueprints/csrf/limiter hier
+    _shared.py              De twee blueprint-objecten, csrf, limiter, logger
+    _constants.py           Constanten uit de oude api_routes.py / non_api_routes.py
+    api_login.py            Inloggen, wachtwoord vergeten/resetten
+    api_secret.py           Geheime instellingen (eenmalige link)
+    api_register.py         Registratie en eerste login
+    api_members.py          Ledenbeheer (CRUD, rol, wachtwoord, anonimiseren)
+    api_me.py               Eigen account: GDPR, avatar, profiel, instellingen
+    api_achievements.py     Prestaties, XP en boosts
+    api_books.py            Boeken: overzicht, unieke code-suggestie, CRUD
+    api_loans.py            Uitlenen, terugbrengen, verlengen
+    api_reservations.py     Reserveren/annuleren, snel lid toevoegen
+    api_genres.py           Genre-CRUD
+    api_import.py           Import vanuit Excel (boeken, leden, genres)
+    api_book_requests.py    Boek-aanvragen
+    api_misc.py             robots.txt, demoboeken, bibliotheeklijst, instellingen, retentie
+    api_webhooks.py         GitHub-webhook voor issues
+    pages_public.py         Landingspagina, ping, docs
+    pages_auth.py           Login/register/geheime instellingen-pagina's, bug-melder
+    pages_catalog.py        Boeken, genres, leden, profiel, prestaties
+    pages_dashboard.py      Dashboard, reserveringen, aanvragen, instellingen, historie
+    pages_loans.py          Uitlenen/terugbrengen/verlengen (pagina's)
+    pages_export_*.py       CSV/JSON/PDF-exporten (boeken, leden, uitleneningen)
   utils.py                 Sessie-hulpjes, rollen, e-mailchecks, client-ip, logincode-verzending
   sql_utils.py             Verbindingspool + generieke query-hulpfuncties
   sql_commands.py          Gedeelde SQL-operaties (reserveringen laten vervallen)
@@ -213,7 +237,8 @@ templates/
   base.html                Layout met sidebar, CSRF-meta, toast-container
   &lt;pagina&gt;/main.html       E&eacute;n map per pagina; bevat nauwelijks JS meer
 static/
-  style.css                Globale stijl
+css/01-base.css ...       13 CSS-bestanden, max. 500 regels elk; 01-11 app,
+  css/13-landing-*.css      12-13 landingpagina. Laadvolgorde via templates/_stylesheets.html
   js/common.js             showToast()
   js/base.js               Sessie-timeout, input-sanitizing, CSRF-fetch-patch, handleRefresh()
   js/password-strength.js  Wachtwoordsterkte-meter
@@ -242,7 +267,7 @@ static/
         <tr><td><code>xp_boosts.&lt;library&gt;</code></td><td>Actieve XP-boost per lid: &eacute;&eacute;n rij per user_uuid (uniek) met (multiplier, source, expires_at). RLS-policy per bibliotheek; zie <code>add_xp_boost()</code>/<code>get_xp_multiplier()</code></td></tr>
         <tr><td><code>public.demo_books</code></td><td>Publieke demogegevens voor de zoekfunctie op de landingspagina</td></tr>
         <tr><td><code>public.verify_links</code></td><td>Eenmalige verificatielinks: token, bibliotheek, user_uuid, used_at, expires_at</td></tr>
-        <tr><td><code>public.subscriptions</code></td><td>Abonnementstiers: &eacute;&eacute;n rij per tier (starter/pro/ultra) met per feature een BOOLEAN-kolom plus <code>monthly_pricing</code>/<code>yearly_pricing</code> (NUMERIC). De prijspagina-sectie op de landingspagina leest hier live uit via <code>subscription_plans()</code>; display-namen staan in <code>public.subscription_features</code></td></tr>
+        <tr><td><code>public.subscriptions</code></td><td>Abonnementstiers: &eacute;&eacute;n rij per tier (starter/pro/ultra) met per feature een BOOLEAN-kolom plus <code>monthly_pricing</code>/<code>yearly_pricing</code> (NUMERIC). De vergelijkings tabel op de landingspagina leest hier live uit via <code>subscription_comparison()</code> (de feature-matrix per tier, plus de groepen uit <code>SUBSCRIPTION_FEATURE_GROUPS</code> en de uitgelichte tier uit <code>SUBSCRIPTION_HIGHLIGHTED_TIER</code>); <code>subscription_plans()</code> levert dezelfde matrix als bulletlijsten voor andere doeleinden. Een feature-kolom die niet in een groep staat komt in een &lsquo;Overig&rsquo;-groep onderaan plus een warning in de log, zodat een nieuwe kolom nooit stil verdwijnt uit de tabel. Display-namen staan in <code>public.subscription_features</code></td></tr>
     </table>
     <p>Bibliotheekcodesystemen worden bepaald door <code>all_dbs.book_code_system</code>: <code>genre</code> (genrecode + volgnummer), <code>initials</code> (initialen + volgnummer), <code>custom_prefix</code> of <code>custom</code> (vrij veld).</p>
 </section>
@@ -340,7 +365,7 @@ ConnectionPool(
         <li>De bug-melder (<code>/report-bug</code>, bereikt via het zwevende snelmenu &raquo; "Bug melden") vereist nu inloggen. De backend-check gebeurt in <code>POST /webhook/create-issue</code>: niet ingelogd &rarr; 401; <code>session["can_report"]</code> onwaar &rarr; 403.</li>
         <li><code>can_report</code> wordt bij elke login in de sessie opgeslagen (<code>session["can_report"]</code>), precies zoals <code>session["is_beta"]</code>. Daarnaast verversen zowel <code>/report-bug</code> als <code>POST /webhook/create-issue</code> de toestemming rechtstreeks uit de database, zodat ook bestaande sessies (zonder <code>can_report</code>) direct de juiste waarde krijgen zonder opnieuw in te loggen. De pagina <code>/report-bug</code> toont 3 staten: formulier (ingelogd + toegestaan), "uitgeschakeld" (ingelogd, niet toegestaan) en "inloggen vereist".</li>
         <li>Bij succes wordt de melder ("naam (rol in bibliotheek)") automatisch achteraan de issue-body toegevoegd.</li>
-        <li>Het formulier vraagt 8 dingen: soort melding (bug/verbetering/vraag), titel, onderdeel (dropdown uit <code>BUG_COMPONENTS</code> in <code>non_api_routes.py</code>), wat er gebeurde, wat er verwacht werd, stappen om te reproduceren (dynamische lijst, max 12), ernst, labels en &laquo;mag contact opnemen&raquo;. Browser/scherm/taal/pagina worden door <code>js/report-bug.js</code> automatisch meegestuurd.</li>
+        <li>Het formulier vraagt 8 dingen: soort melding (bug/verbetering/vraag), titel, onderdeel (dropdown uit <code>BUG_COMPONENTS</code> in <code>site_routes/_constants.py</code>), wat er gebeurde, wat er verwacht werd, stappen om te reproduceren (dynamische lijst, max 12), ernst, labels en &laquo;mag contact opnemen&raquo;. Browser/scherm/taal/pagina worden door <code>js/report-bug.js</code> automatisch meegestuurd.</li>
         <li>Het endpoint heeft een rate limit van <code>5 per minute</code> per IP naast de standaardlimiet, zodat de issue-stroom niet als spam kan worden gebruikt.</li>
     </ul>
     <h3>Labels bij een melding</h3>
@@ -381,7 +406,7 @@ ConnectionPool(
     <h3>Boek aanvragen (book requests)</h3>
     <p>Leden kunnen via <code>/book-requests/</code> boeken aanvragen (<code>POST /api/book-requests</code> met titel + optionele auteur) en stemmen op aanvragen van anderen (<code>POST</code>/<code>DELETE /api/book-requests/&lt;uuid&gt;/vote</code>; maximaal &eacute;&eacute;n stem per lener per aanvraag via unieke-index). Beheerders (admin+) wijzigen de status (<code>open</code>/<code>gekocht</code>/<code>geweigerd</code>) via <code>POST /api/book-requests/&lt;uuid&gt;/status</code>; beheerders en de aanvrager zelf kunnen verwijderen (<code>DELETE /api/book-requests/&lt;uuid&gt;</code>). De hele feature is gekoppeld aan de subscriptions-feature <code>boek_aanvragen</code> (pro+): pagina en alle API-routes gaten server-side met <code>subscription_allows("boek_aanvragen")</code> en redirecten/weigeren fail-closed.</p>
     <h3>Prestaties (achievements)</h3>
-    <p>Acties in <code>api_routes.py</code> kennen via <code>python/achievements.py</code> idempotent prestaties toe (sleutel-catalogus, bv. <code>first_loan</code>, <code>ten_loans</code>, <code>star_collector</code>). Elke prestatie levert <strong>XP</strong> op (catalogusveld <code>xp</code>, opgeslagen in de <code>xp</code>-kolom); het level volgt uit <code>LVL = (xp / 70)^(5/6)</code> gecapt op <strong>level 50</strong> (zie <code>get_level_progress()</code>). Daarnaast geeft elke uitlening <code>XP_PER_LOAN</code> en kan de eigenaar handmatig XP toevoegen/afnemen; beide gaan via de <code>xp_log.&lt;library&gt;</code>-tabel (zie <code>add_xp_log()</code>). Een deel heeft een <em>badge</em> die naast het profiel, in de ledenlijst en op <code>/achievements/</code> getoond wordt. Toekenning faalt nooit de hoofdaactie: `ON CONFLICT DO NOTHING` + try/except, en de RLS-bibliotheek wordt actief gezet in <code>_library_context</code>. Bij intrekken vervalt ook de XP van die prestatie.</p>
+    <p>Acties in de <code>site_routes/api_*.py</code>-modules kennen via <code>python/achievements.py</code> idempotent prestaties toe (sleutel-catalogus, bv. <code>first_loan</code>, <code>ten_loans</code>, <code>star_collector</code>). Elke prestatie levert <strong>XP</strong> op (catalogusveld <code>xp</code>, opgeslagen in de <code>xp</code>-kolom); het level volgt uit <code>LVL = (xp / 70)^(5/6)</code> gecapt op <strong>level 50</strong> (zie <code>get_level_progress()</code>). Daarnaast geeft elke uitlening <code>XP_PER_LOAN</code> en kan de eigenaar handmatig XP toevoegen/afnemen; beide gaan via de <code>xp_log.&lt;library&gt;</code>-tabel (zie <code>add_xp_log()</code>). Een deel heeft een <em>badge</em> die naast het profiel, in de ledenlijst en op <code>/achievements/</code> getoond wordt. Toekenning faalt nooit de hoofdaactie: `ON CONFLICT DO NOTHING` + try/except, en de RLS-bibliotheek wordt actief gezet in <code>_library_context</code>. Bij intrekken vervalt ook de XP van die prestatie.</p>
     <p>Eigenaar en super-eigenaar kunnen op de ledenpagina (<code>/members/&lt;uuid&gt;/</code>) handmatig prestaties toekennen of intrekken per lid via <code>POST /api/members/&lt;uuid&gt;/achievements/&lt;key&gt;</code> respectievelijk <code>DELETE</code> (alleen geldige catalogus-sleutels; herverdeelt ook <code>star_collector</code> o.b.v. badge-aantal bij toekennen).</p>
     <h3>XP-boosts</h3>
     <p><strong>XP-boosts</strong> vermenigvuldigen de XP uit automatische bronnen (uitleningen en nieuwe prestaties). Een boost duurt <code>BOOST_DAYS</code> (3) dagen; nieuwe boosts stapelen vermenigvuldigend en zijn gecapt op <code>BOOST_MAX</code> (x10); de timer wordt altijd gereset naar 3 dagen (upsert op <code>user_uuid</code> in <code>xp_boosts.&lt;library&gt;</code>). Bronnen: bij <strong>inloggen</strong> gooit <code>roll_login_boost()</code> &eacute;&eacute;n worp &mdash; eerst <code>BOOST_X3_CHANCE</code> (1/30) op x3, anders <code>BOOST_X2_CHANCE</code> (1/10) op x2 (max telt, samen 10%); bij een <strong>nieuwe prestatie</strong> krijgt het lid automatisch een <code>ACHIEVEMENT_BOOST_MULTIPLIER</code> (x2)-boost (zie <code>award()</code>); en de eigenaar kan via <code>POST /api/members/&lt;uuid&gt;/xp-boost</code> (multiplier 2-10) een boost geven. De bonus-XP wordt bij een actieve boost op het moment zelf als <code>xp_log</code>-regel met reden <code>boost</code> weggeschreven (<code>_boost_bonus()</code>); handmatige XP-aanpassingen worden niet geboost. Bij een nieuwe boost tijdens het inloggen wordt <code>session["pending_xp_boost"]</code> gezet, die <code>base.html</code> &eacute;&eacute;n keer als banner toont en via <code>POST /api/session/notify-boost</code> opruimt.</p>
@@ -412,8 +437,9 @@ ConnectionPool(
     </ul>
     <h3>Thema (licht/donker)</h3>
     <ul class="clean">
-        <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/css/style.css</code>.</li>
-        <li>De app en de landingpagina delen &eacute;&eacute;n stylesheet. De landingpagina en de andere pagina's die niet van <code>base.html</code> erven dragen <code>&lt;body class="standalone"&gt;</code> en gebruiken eigen <code>--home-*</code>-variabelen, zodat ze de app-variabelen (zoals <code>--primary</code>) niet overschrijven. Regels die een selector uit het app-gedeelte raken staan als <code>.standalone ...</code>.</li>
+        <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/css/01-base.css</code>.</li>
+        <li>De styling is opgesplitst in 13 bestanden van max. 500 regels in <code>static/css/</code>: <code>01-</code> t/m <code>11-</code> zijn de app, <code>12-landing.css</code> en <code>13-landing-prijzen.css</code> de landingpagina. <code>base.html</code> en de pagina's die niet erven laden ze allemaal via <code>templates/_stylesheets.html</code>; die volgorde <em>is</em> de cascade, dus niet herschikken. Bij een hernoeming ook <code>static/js/sw.js</code> (PRECACHE) aanpassen en de <code>CACHE</code>-const bumpen.</li>
+        <li>De landingpagina en de andere pagina's die niet van <code>base.html</code> erven dragen <code>&lt;body class="standalone"&gt;</code> en gebruiken eigen <code>--home-*</code>-variabelen, zodat ze de app-variabelen (zoals <code>--primary</code>) niet overschrijven. Regels die een selector uit het app-gedeelte raken staan als <code>.standalone ...</code>.</li>
         <li>Een klein inline-script in elke <code>&lt;head&gt;</code> zet <code>data-theme</code> op <code>&lt;html&gt;</code> v&oacute;&oacute;r de eerste paint (uit <code>localStorage['aperioTheme']</code>, anders <code>prefers-color-scheme</code>), zodat er geen witte flits is.</li>
         <li><code>js/theme.js</code> injecteert rechtsonder een zwevend snelmenu (<code>#aperioFloat</code>): een instellingen-knop (stripes-icoon) die bij hover uitvouwt naar <em>"Donker thema"</em> en <em>"Bug melden"</em> (link naar <code>/report-bug</code>). Themapositie wordt opgeslagen in <code>localStorage['aperioTheme']</code> + <code>&lt;meta name="theme-color"&gt;</code>.</li>
         <li>Nieuwe kleuren op UI-elementen altijd via een CSS-variabele defini&euml;ren in <strong>beide</strong> blokken, nooit een hardgecodeerde hex in een template of stylesheet gebruiken.</li>
