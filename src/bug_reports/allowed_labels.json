@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Bug",
+    "color": "d73a4a",
+    "git_name": "bug"
+  },
+  {
+    "name": "Kritiek",
+    "color": "ededed",
+    "git_name": "critical"
+  },
+  {
+    "name": "Verbetering",
+    "color": "a2eeef",
+    "git_name": "enhancement"
+  },
+  {
+    "name": "Nieuwe functie",
+    "color": "edacf5",
+    "git_name": "new feature"
+  },
+  {
+    "name": "Vraag",
+    "color": "d876e3",
+    "git_name": "question"
+  },
+  {
+    "name": "Documentatie",
+    "color": "0075ca",
+    "git_name": "documentation"
+  },
+  {
+    "name": "Versie-upgrade",
+    "color": "b4e741",
+    "git_name": "version upgrade"
+  },
+  {
+    "name": "Duplicaat",
+    "color": "cfd3d7",
+    "git_name": "duplicate"
+  },
+  {
+    "name": "Ongeldig",
+    "color": "e4e669",
+    "git_name": "invalid"
+  },
+  {
+    "name": "Wordt niet opgelost",
+    "color": "ffffff",
+    "git_name": "wontfix"
+  },
+  {
+    "name": "ChatGPT",
+    "color": "0fdca2",
+    "git_name": "ChatGPT"
+  },
+  {
+    "name": "Opencode",
+    "color": "4414aa",
+    "git_name": "Opencode"
+  }
+]

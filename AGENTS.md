@@ -31,7 +31,7 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 
 ## Auth conventions
 - Three login flows exist (password `login_form_handler_2`, e-mail-code `login_check_code`, secret-link `secret_verify_login`). They share `_check_credentials()`. Any session/auth change must be applied to **all three**.
-- API POST routes need, in this order: `@csrf.exempt`, then `@limiter.limit("N per minute")`, then `@api_routes.route(...)`. Misplaced decorators have caused real outages (CSRF 400s).
+- API POST routes need, in this order: `@csrf.exempt`, then `@api_routes.route(...)`, then `@limiter.limit("N per minute")` **under** the route. Two reasons, both learned the hard way: `@csrf.exempt` must sit above the route so the flag lands on the registered view (otherwise CSRF 400s, a real outage), and `@limiter.limit` must sit **below** the route because `Blueprint.route` registers the function as it is at that moment — with the limiter above it, the limiter-wrapper is thrown away and the rate limit is silently never enforced (found 4 Oct 2026: all 24 limits were dead, only the 120/min default applied).
 - Roles are ranks: `{"super_owner": 5, "owner": 4, "co-owner": 3, "admin": 2, "user": 1}` in `python/utils.py`; check via `is_allowed_to("admin")`.
 - `super_owner` and beta-tester status are **only assignable via Supabase SQL**, never via UI dropdowns. Beta flag: `db_users.<lib>.is_beta_tester BOOLEAN` → `session["is_beta"]` → `<body data-beta>`; gate features server-side (`session.get("is_beta")`), not just in JS.
 - `logged_in()` (utils.py) is `bool(session.get("library") and session.get("user"))`. `role` is injected globally via a context_processor in `app.py`.

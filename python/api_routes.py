@@ -17,6 +17,7 @@ from python.mail import send_email
 from python.non_api_routes import csrf
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
+from python.bug_reports import build_issue_body, clean_text, resolve_labels
 from python.achievements import (
     ACHIEVEMENT_BY_KEY,
     award_welcome,
@@ -177,8 +178,8 @@ def save_email_suffix():
 
 
 @csrf.exempt
-@limiter.limit("10 per minute")
 @api_routes.route("/api/form-handlers/login/1", methods=["POST"])
+@limiter.limit("10 per minute")
 def login_form_handler_1():
     name_db = request.form.get("name_db")
 
@@ -359,8 +360,8 @@ def _check_credentials(library, email, password):
 
 
 @csrf.exempt
-@limiter.limit("10 per minute")
 @api_routes.route("/api/form-handlers/login/2", methods=["POST"])
+@limiter.limit("10 per minute")
 def login_form_handler_2():
     data = request.get_json(silent=True) or {}
     library = (data.get("library") or "").strip()
@@ -422,8 +423,8 @@ def secret_members():
 
 
 @csrf.exempt
-@limiter.limit("30 per minute")
 @api_routes.route("/api/secret/generate-link", methods=["POST"])
+@limiter.limit("30 per minute")
 def secret_generate_link():
     if session.get("user_role") != "super_owner":
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
@@ -464,8 +465,8 @@ def secret_generate_link():
 
 
 @csrf.exempt
-@limiter.limit("30 per minute")
 @api_routes.route("/api/secret/can-report", methods=["POST"])
+@limiter.limit("30 per minute")
 def secret_can_report():
     """Laat de super_eigenaar per gebruiker van elke bibliotheek can_report wisselen."""
     if session.get("user_role") != "super_owner":
@@ -495,8 +496,8 @@ def secret_can_report():
 
 
 @csrf.exempt
-@limiter.limit("10 per minute")
 @api_routes.route("/api/secret/verify-login", methods=["POST"])
+@limiter.limit("10 per minute")
 def secret_verify_login():
     data = request.get_json(silent=True) or {}
     token = (data.get("token") or "").strip()
@@ -557,8 +558,8 @@ def secret_verify_login():
 
 
 @csrf.exempt
-@limiter.limit("3 per 10 minutes")
 @api_routes.route("/api/register/start", methods=["POST"])
+@limiter.limit("3 per 10 minutes")
 def register_start():
     data = request.get_json(silent=True) or {}
     library = (data.get("library") or "").strip()
@@ -615,8 +616,8 @@ def register_start():
 
 
 @csrf.exempt
-@limiter.limit("3 per 10 minutes")
 @api_routes.route("/api/login/first-code", methods=["POST"])
+@limiter.limit("3 per 10 minutes")
 def login_first_code():
     data = request.get_json(silent=True) or {}
     library = (data.get("library") or "").strip()
@@ -651,8 +652,8 @@ def login_first_code():
 
 
 @csrf.exempt
-@limiter.limit("5 per minute")
 @api_routes.route("/api/login/check-code", methods=["POST"])
+@limiter.limit("5 per minute")
 def login_check_code():
     data = request.get_json(silent=True) or {}
     library = (data.get("library") or "").strip()
@@ -771,8 +772,8 @@ def login_set_password():
 
 
 @csrf.exempt
-@limiter.limit("60 per minute")
 @api_routes.route("/api/session/notify-boost", methods=["POST"])
+@limiter.limit("60 per minute")
 def notify_session_boost():
     """Haalt de login-boost-aankondiging uit de sessie zodat de banner maar één keer getoond wordt."""
     granted = session.pop("pending_xp_boost", None)
@@ -829,8 +830,8 @@ def create_member():
 
 
 @csrf.exempt
-@limiter.limit("20 per minute")
 @api_routes.route("/api/members/<user_uuid>/achievements/<achievement_key>", methods=["POST", "DELETE"])
+@limiter.limit("20 per minute")
 def manage_member_achievement(user_uuid, achievement_key):
     """Laat de eigenaar of super-eigenaar prestaties toekennen of intrekken."""
     library = session.get("library")
@@ -861,8 +862,8 @@ def manage_member_achievement(user_uuid, achievement_key):
 
 
 @csrf.exempt
-@limiter.limit("20 per minute")
 @api_routes.route("/api/members/<user_uuid>/xp", methods=["POST"])
+@limiter.limit("20 per minute")
 def manage_member_xp(user_uuid):
     """Laat de eigenaar of super-eigenaar XP toevoegen of afnemen."""
     library = session.get("library")
@@ -898,8 +899,8 @@ def manage_member_xp(user_uuid):
 
 
 @csrf.exempt
-@limiter.limit("20 per minute")
 @api_routes.route("/api/members/<user_uuid>/xp-boost", methods=["POST"])
+@limiter.limit("20 per minute")
 def manage_member_xp_boost(user_uuid):
     """Laat de eigenaar of super-eigenaar een XP-boost aan een lid geven."""
     library = session.get("library")
@@ -939,8 +940,8 @@ def manage_member_xp_boost(user_uuid):
 
 
 @csrf.exempt
-@limiter.limit("5 per 10 minutes")
 @api_routes.route("/api/members/<user_uuid>/password/change", methods=["POST"])
+@limiter.limit("5 per 10 minutes")
 def change_member_password(user_uuid):
     library = session.get("library")
     current_user = session.get("user")
@@ -1343,8 +1344,8 @@ def _validate_avatar_data_url(data_url):
 
 
 @csrf.exempt
-@limiter.limit("20 per minute")
 @api_routes.route("/api/me/avatar", methods=["POST"])
+@limiter.limit("20 per minute")
 def update_my_avatar():
     """Stelt de eigen profielfoto in (Supabase Storage, objectnaam = user_uuid) of wist deze met avatar=''."""
     library = session.get("library")
@@ -1396,8 +1397,8 @@ def update_my_avatar():
 
 
 @csrf.exempt
-@limiter.limit("20 per minute")
 @api_routes.route("/api/me/settings", methods=["POST"])
+@limiter.limit("20 per minute")
 def update_my_settings():
     """Wijzigt per-gebruiker voorkeuren (momenteel email_notifications)."""
     library = session.get("library")
@@ -1420,8 +1421,8 @@ def update_my_settings():
     return jsonify({"status": "success", "message": "Instellingen opgeslagen."}), 200
 
 
-@limiter.limit("30 per minute")
 @api_routes.route("/api/books/search", methods=["GET"])
+@limiter.limit("30 per minute")
 def search_books_google():
     """Server-side zoekproxy naar Google Books, gebruikt voor het favoriete boek op het profiel."""
     library = session.get("library")
@@ -1446,8 +1447,8 @@ def search_books_google():
 
 
 @csrf.exempt
-@limiter.limit("20 per minute")
 @api_routes.route("/api/me/profile", methods=["POST"])
+@limiter.limit("20 per minute")
 def update_my_profile():
     """Slaat de persoonlijke profielgegevens op: bio en favoriete boek (via Google Books)."""
     library = session.get("library")
@@ -2097,8 +2098,8 @@ def api_books_all():
 
 
 @csrf.exempt
-@limiter.limit("3 per 10 minutes")
 @api_routes.route("/api/forgot-password", methods=["POST"])
+@limiter.limit("3 per 10 minutes")
 def forgot_password():
     data = request.get_json(silent=True) or {}
     library = (data.get("library") or "").strip()
@@ -2164,8 +2165,8 @@ def forgot_password():
 
 
 @csrf.exempt
-@limiter.limit("5 per 10 minutes")
 @api_routes.route("/api/reset-password", methods=["POST"])
+@limiter.limit("5 per 10 minutes")
 def reset_password():
     data = request.get_json(silent=True) or {}
     token = (data.get("token") or "").strip()
@@ -2739,8 +2740,8 @@ def import_genres():
 
 
 @csrf.exempt
-@limiter.limit("10 per minute")
 @api_routes.route("/api/book-requests", methods=["POST"])
+@limiter.limit("10 per minute")
 def create_book_request():
     if not logged_in():
         return jsonify({"status": "fail", "message": "Geen toegang"}), 401
@@ -2770,8 +2771,8 @@ def create_book_request():
 
 
 @csrf.exempt
-@limiter.limit("20 per 10 minutes")
 @api_routes.route("/api/book-requests/<request_uuid>/vote", methods=["POST", "DELETE"])
+@limiter.limit("20 per 10 minutes")
 def toggle_book_request_vote(request_uuid):
     if not logged_in():
         return jsonify({"status": "fail", "message": "Geen toegang"}), 401
@@ -2810,8 +2811,8 @@ def toggle_book_request_vote(request_uuid):
 
 
 @csrf.exempt
-@limiter.limit("30 per minute")
 @api_routes.route("/api/book-requests/<request_uuid>/status", methods=["POST"])
+@limiter.limit("30 per minute")
 def update_book_request_status(request_uuid):
     if not logged_in() or not is_allowed_to("admin"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
@@ -2842,8 +2843,8 @@ def update_book_request_status(request_uuid):
 
 
 @csrf.exempt
-@limiter.limit("30 per minute")
 @api_routes.route("/api/book-requests/<request_uuid>", methods=["DELETE"])
+@limiter.limit("30 per minute")
 def delete_book_request(request_uuid):
     if not logged_in():
         return jsonify({"status": "fail", "message": "Geen toegang"}), 401
@@ -2882,8 +2883,13 @@ def delete_book_request(request_uuid):
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
 
+# Decorator-volgorde: @limiter.limit moet onder @api_routes.route staan, anders
+# wordt de limiter-wrapper genegeerd bij blueprint-routes en wordt de limit nooit
+# afgedwongen. @csrf.exempt blijft bovenaan, zodat het kenmerk op de geregistreerde
+# view terechtkomt.
 @csrf.exempt
 @api_routes.route("/webhook/create-issue", methods=["POST"])
+@limiter.limit("5 per minute")
 def handle_webhook():
     try:
         # Loginverificatie: alleen ingelogde gebruikers mogen bugs melden.
@@ -2906,23 +2912,42 @@ def handle_webhook():
             return jsonify({"status": "error", "message": "Bug melden is uitgeschakeld voor jouw account."}), 403
 
         # Haal de JSON-data uit het binnenkomende verzoek
-        payload = request.get_json()
+        payload = request.get_json(silent=True)
 
         # Controleer of er geldige JSON is meegestuurd
-        if not payload:
+        if not isinstance(payload, dict):
             return jsonify({"status": "error", "message": "Ongeldige of ontbrekende JSON payload"}), 400
 
-        # Haal de velden uit de payload
-        title = payload.get("title", "Automatisch aangemaakt issue (Flask)")
-        body = payload.get("body", "Geen beschrijving meegegeven.")
+        title = clean_text(payload.get("title"), 200)
+        actual = clean_text(payload.get("actual"))
+        if not title:
+            return jsonify({"status": "error", "message": "Een titel is verplicht."}), 400
+        if not actual:
+            return jsonify({"status": "error", "message": "Beschrijf wat er is gebeurd."}), 400
 
-        # Issue wordt bewust ZONDER labels aangemaakt.
+        # Labels: alleen die uit src/bug_reports/allowed_labels.json, aangevuld met
+        # de automatische basislabels uit soort melding + ernst.
+        labels = resolve_labels(payload)
+
+        # Contacteerbaar? Dan server-side het e-mailadras ophalen, zodat een melder
+        # geen ander adres kan meesturen.
+        if payload.get("contact_ok") and not clean_text(payload.get("contact")):
+            try:
+                contact_rows = sql_command(
+                    sql.SQL("SELECT email FROM {0} WHERE uuid = %s").format(find_table("db_users", session["library"])),
+                    (session["user"],),
+                )
+                if contact_rows:
+                    payload["contact"] = contact_rows[0][0] or ""
+            except Exception:
+                logger.exception("Database fout bij het ophalen van het e-mailadres")
+
         reporter = "{} ({} in {})".format(session.get("user_name") or "onbekend", session.get("user_role") or "?", session.get("library") or "?")
-        full_body = "{}\n\n---\nGerapporteerd door: {}".format(body, reporter)
+        full_body = build_issue_body(payload, reporter)
         repo = g.get_repo(REPO_NAME)
-        issue = repo.create_issue(title=title, body=full_body)
+        issue = repo.create_issue(title=title, body=full_body, labels=labels)
 
-        return jsonify({"status": "success", "issue_url": issue.html_url}), 200
+        return jsonify({"status": "success", "issue_url": issue.html_url, "labels": labels}), 200
 
     except Exception as e:
         logger.exception("Webhook fout")
