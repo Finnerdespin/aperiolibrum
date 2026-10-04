@@ -19,18 +19,17 @@
             } catch (e) {}
         })();
     </script>
-    <link rel="stylesheet" href="../../static/style.css">
-    <link rel="stylesheet" href="../../static/home.css">
+    <link rel="stylesheet" href="../../static/css/style.css">
 </head>
-<body>
+<body class="standalone">
 
     {% if mode == 'panel' %}
         <nav class="navbar">
             <div class="logo">AperioLibrum | Geheime instellingen</div>
             {% if role == 'super_owner' and session.get('user') %}
-                <a href="/home/" class="btn-cta" style="background: var(--accent); box-shadow: none;">Naar dashboard</a>
+                <a href="/home/" class="btn-cta" style="background: var(--home-accent); box-shadow: none;">Naar dashboard</a>
             {% else %}
-                <a href="/" class="btn-cta" style="background: var(--accent); box-shadow: none;">Terug</a>
+                <a href="/" class="btn-cta" style="background: var(--home-accent); box-shadow: none;">Terug</a>
             {% endif %}
         </nav>
 
@@ -100,7 +99,7 @@
     {% else %}
         <nav class="navbar">
             <div class="logo">AperioLibrum | Loginverificatie</div>
-            <a href="/" class="btn-cta" style="background: var(--accent); box-shadow: none;">Terug</a>
+            <a href="/" class="btn-cta" style="background: var(--home-accent); box-shadow: none;">Terug</a>
         </nav>
 
         <div class="hero-container">

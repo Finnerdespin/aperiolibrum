@@ -68,7 +68,7 @@ python/
   mail.py                  Brevo-integratie (templates uit templates/emails/)
   discord.py               Discord-foutmeldingen
 static/
-  style.css                Globale styling
+  css/style.css           Globale styling (app + landingpagina)
   js/                      Frontend-JavaScript
 templates/                 Jinja2-paginatemplates
 requirements.txt            Python-dependencies

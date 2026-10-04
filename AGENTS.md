@@ -64,7 +64,8 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 ## Frontend
 - No Node/npm. Syntax-check JS with `py-mini-racer` (already in venv): `ctx.eval("new Function(" + json.dumps(src) + ")")` compiles without executing.
 - `static/js/common.js` provides the global fetch-counter + button-spinner system (`window.setButtonLoading`, capture-phase submit hook); don't add per-form disable logic that fights it.
-- PWA: `static/manifest.json` + `sw.js` (netwerk-first, cache static) + `static/js/pwa.js` (installknop + per-platform instructies). `pwa.js` en de sw-registratie zitten in `base.html` én alle standalone templates; sw wordt alleen geregistreerd als `config['DEBUG']` niet waar is.
+- Eén stylesheet: `static/css/style.css` (app + landingpagina, sinds de merge van `home.css`). Pagina's die niet van `base.html` erven dragen `<body class="standalone">`; hun eigen kleuren heten `--home-*` (niet `--primary`/`--accent` enz., want die zijn app-globaal). Styling die een selector uit het app-gedeelte raakt (`.demo-wrap input`, `.book-results`, `.book-result*`, `.hidden`) schrijf je als `.standalone ...`, anders verandert de app. De margin-reset staat als `:where(.standalone) *` zodat de specificiteit gelijk blijft aan de oude `*`-reset.
+- PWA: `static/manifest.json` + `static/js/sw.js` (netwerk-first, cache static) + `static/js/pwa.js` (installknop + per-platform instructies). `pwa.js` staat in `base.html` én alle standalone templates; de sw-registratie alleen in `base.html`, en alleen als `config['DEBUG']` niet waar is. Bij een wijziging in de PRECACHE-lijst de `CACHE`-const bumpen, anders blijft de oude cache bestaan.
 - `static/docs.html` (served at `/docs/`) is living documentation — update it when behavior changes.
 
 ## Environment gotchas (Windows dev machine)
