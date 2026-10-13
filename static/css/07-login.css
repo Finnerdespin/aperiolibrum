@@ -189,3 +189,70 @@
     font-weight: 600;
 }
 
+/* ── OTP-invoer (registratie) ── */
+.otp-input {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 14px 0 4px;
+}
+
+.otp-input__cell {
+    position: relative;
+    width: 46px;
+    height: 56px;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    background: var(--input-bg);
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.otp-input__cell--focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.otp-input__char {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 700;
+    font-family: 'Courier New', monospace;
+    color: var(--text-main);
+    pointer-events: none;
+    user-select: none;
+}
+
+/* Specificiteit (0,3,0) nodig: .hero-card input[type="text"] is (0,2,1) en zou
+   anders breedte/padding/rand/achtergrond van de onzichtbare input overnemen. */
+.hero-card .otp-input .otp-input__input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    box-shadow: none;
+    text-align: center;
+    font-size: 24px;
+    color: transparent;
+    caret-color: transparent;
+}
+
+.hero-card .otp-input .otp-input__input:focus {
+    border: 0;
+    box-shadow: none;
+}
+
+.otp-try-hint {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+

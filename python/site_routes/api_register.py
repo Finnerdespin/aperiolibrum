@@ -65,6 +65,24 @@ def register_start():
 
         user_table = find_table("db_users", library)
 
+        # Bestaat er al een account met dit e-mailadres? Zonder wachtwoord is de
+        # registratie niet afgerond: hervat die (nieuwe code sturen) i.p.v. te
+        # botsen op de unieke e-mailindex. Mét wachtwoord: stuur naar inloggen.
+        existing_q = sql.SQL(
+            "SELECT uuid, {name_sql}, hashed_password FROM {table} "
+            "WHERE lower(TRIM(email)) = lower(TRIM(%s)) LIMIT 1"
+        ).format(table=user_table, name_sql=full_name_sql())
+        existing = sql_command(existing_q, (email,))
+
+        if existing:
+            existing_uuid, existing_name, existing_hash = existing[0]
+            has_password = existing_hash is not None and str(existing_hash).strip() not in ("", "NULL")
+            if has_password:
+                return jsonify({"status": "fail", "message": "Er bestaat al een account met dit e-mailadres. Log in met je wachtwoord."}), 409
+            award_welcome(library, existing_uuid)
+            send_login_code(library, existing_uuid, existing_name, email)
+            return jsonify({"status": "code_sent", "user_uuid": str(existing_uuid), "name": existing_name}), 200
+
         prefix = initials_code(first_name, last_name)
         code = f"{prefix}{next_code(user_table, prefix)}"
 
