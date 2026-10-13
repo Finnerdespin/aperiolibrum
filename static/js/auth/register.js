@@ -1,6 +1,13 @@
 let loggedInLibrary = null;
 let selectedUserUuid = null;
+let otp = null;
 const LIBRARY_SESSION_KEY = 'aperioLibroLibrarySession';
+const otpTryHintEl = document.getElementById('otpTryHint');
+
+function generateTryHint() {
+    const code = String(Math.floor(Math.random() * 1000000)).padStart(6, '0');
+    return `Probeer ${code}`;
+}
 
 function setVisible(element, visible) {
     element.classList.remove(visible ? 'invisible' : 'visible');
@@ -131,8 +138,12 @@ document.getElementById('step2').addEventListener('submit', async (event) => {
             hideAllSteps();
             document.getElementById('sentToEmail').textContent = email;
             setVisible(document.getElementById('step3'), true);
-            document.getElementById('codeInput').value = '';
-            document.getElementById('codeInput').focus();
+            if (!otp) {
+                otp = createOtpInput(document.getElementById('otpInput'), { length: 6 });
+            }
+            otp.clear();
+            otp.focus();
+            if (otpTryHintEl) otpTryHintEl.textContent = generateTryHint();
         } else {
             setStatus('identityStatus', data.message || 'Registreren mislukt.', true);
         }
@@ -154,8 +165,8 @@ document.getElementById('codeVerifyForm').addEventListener('submit', async (even
     event.preventDefault();
     setStatus('codeVerifyStatus', '', false);
 
-    const code = document.getElementById('codeInput').value.trim();
-    if (!code || !selectedUserUuid) return;
+    const code = otp ? otp.value : '';
+    if (code.length !== 6 || !selectedUserUuid) return;
 
     try {
         const response = await fetch('/api/login/check-code', {

@@ -35,7 +35,7 @@
         <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="AperioLibrum logo" class="brand-logo">
         <br><br>
         <span class="hero-pill">Bibliotheekbeheer zonder gedoe</span>
-        <h1>De bib, maar dan <span class="highlight">simpel</span>.</h1>
+        <h1>De bib, maar dan <span class="th th-bg th-in-view" data-th-trigger="true"><span class="th-bg-fill"></span><span class="th-content"><span class="highlight">simpel</span></span></span>.</h1>
         <p class="hero-sub">Boeken beheren, leningen bijhouden en reserveringen regelen. Zonder gedoe, zonder ingewikkelde software. Gewoon lekker simpel.</p>
         <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
             <a href="./login/" class="btn-cta btn-cta-large">Inloggen</a>
@@ -194,6 +194,7 @@
     </footer>
 
     <script src="../static/js/theme.js"></script>
+    <script src="../static/js/text-highlight.js"></script>
     <script src="../static/js/pricing.js"></script>
     <script src="../static/js/pwa.js"></script>
 
