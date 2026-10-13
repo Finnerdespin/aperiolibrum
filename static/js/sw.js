@@ -1,4 +1,4 @@
-/* AperioLibrum service worker: offline support.
+﻿/* AperioLibrum service worker: offline support.
  * Strategie: network-first voor navigaties (pagina's + API), cache-first voor statische assets.
  * De app is multi-tenant + dynamisch, dus data blijft altijd netwerk-vers; alleen shell/static wordt gecached.
  */
@@ -88,3 +88,4 @@ self.addEventListener("fetch", (event) => {
         );
     }
 });
+
