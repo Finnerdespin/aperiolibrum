@@ -1,10 +1,10 @@
-name: Dagelijkse Supabase Backup
+name: Secure Supabase Backup
 
 on:
   schedule:
-    # Dit zorgt ervoor dat het script elke nacht om 02:00 uur draait
+    # Dit zorgt ervoor dat de back-up elke nacht om 02:00 UTC draait
     - cron: '0 2 * * *'
-  workflow_dispatch: # Hiermee kun je de back-up ook handmatig starten via GitHub
+  workflow_dispatch: # Hiermee kun je de back-up ook handmatig starten via het Actions-tabblad
 
 jobs:
   backup:
@@ -34,7 +34,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client-17
 
-      - name: Maak database back-up (SQL Dump)
+      - name: Maak versleutelde database back-up (SQL dump + GPG AES-256)
+        # pg_dump wordt via een pipe direct door GPG versleuteld: er belandt dus
+        # nooit een onversleutelde dump op schijf (of per ongeluk in Git).
+        # `set -o pipefail` laat de stap falen als pg_dump misgaat, i.p.v. een
+        # half versleuteld bestand te committen.
         # De runner-image heeft postgresql-client-16 voorgeïnstalleerd waarvan de
         # update-alternatives-link op /usr/bin/pg_dump blijft staan. Roep daarom
         # expliciet de net geïnstalleerde v17-binary aan.
@@ -44,6 +48,7 @@ jobs:
         # ze niet, dus sluit ze uit (alle app-data zit in public + de
         # bibliotheek-schema's).
         run: |
+          set -o pipefail
           YEAR=$(date +%Y)
           MONTH=$(date +%m)
           DAY=$(date +%d)
@@ -51,17 +56,65 @@ jobs:
           PG_DUMP=/usr/lib/postgresql/17/bin/pg_dump
           if [ ! -x "$PG_DUMP" ]; then PG_DUMP=pg_dump; fi
           "$PG_DUMP" "${{ secrets.SUPABASE_DB_URL }}" \
+            --clean --if-exists \
             --exclude-schema=auth \
             --exclude-schema=storage \
             --exclude-schema=realtime \
             --exclude-schema=vault \
-            > "$YEAR/$MONTH/$DAY.sql"
+            | gpg --batch --yes --pinentry-mode loopback \
+                --passphrase "${{ secrets.GPG_PASSPHRASE }}" \
+                --symmetric --cipher-algo AES256 \
+                > "$YEAR/$MONTH/$DAY.sql.gpg"
 
-      - name: Sla back-up op in GitHub (Private Commit)
+      - name: "Opschonen (retentie: 50 nieuwste + laatste van elke maand)"
+        # Bewaar de 50 meest recente dagelijkse back-ups, PLUS voor altijd de
+        # laatste back-up van elke maand (maandsnapshot). Al het overige wordt
+        # verwijderd. Bestandsnamen zijn `YYYY/MM/DD.sql.gpg`, dus lexicaal
+        # sorteren = chronologisch sorteren.
+        run: |
+          set -euo pipefail
+          all_list="$(find . -type f -name '*.sql.gpg' | sort)"
+          if [ -z "$all_list" ]; then
+            echo "Geen back-ups gevonden om op te schonen."
+            exit 0
+          fi
+          total=$(printf '%s\n' "$all_list" | grep -c .)
+
+          # 1. De 50 nieuwste dagelijkse back-ups.
+          newest="$(printf '%s\n' "$all_list" | tail -n 50)"
+
+          # 2. Voor altijd de laatste back-up van elke maand. De lijst is
+          #    gesorteerd (YYYY/MM/DD), dus de laatst gezette regel per maand
+          #    is de hoogste dag van die maand.
+          monthly="$(printf '%s\n' "$all_list" | awk -F/ '{ k=$2"/"$3; last[k]=$0 } END { for (k in last) print last[k] }')"
+
+          # 3. Bepaal de bewaarset en verwijder de rest.
+          keep_file="$(mktemp)"
+          list_file="$(mktemp)"
+          printf '%s\n' "$all_list" > "$list_file"
+          { printf '%s\n' "$newest"; printf '%s\n' "$monthly"; } | sed '/^$/d' | sort -u > "$keep_file"
+
+          removed=0
+          kept=0
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            if grep -Fqx -- "$f" "$keep_file"; then
+              kept=$((kept + 1))
+            else
+              rm -- "$f"
+              removed=$((removed + 1))
+            fi
+          done < "$list_file"
+          rm -f "$keep_file" "$list_file"
+          echo "Retentie: $total back-ups gezien, $removed opgeruimd, $kept bewaard."
+          # Staged de verwijderingen; de git-auto-commit-action commit ze mee.
+          git add -u
+
+      - name: Sla versleutelde back-up op in GitHub (Private Commit)
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: "Automated daily Supabase backup"
-          file_pattern: '**/*.sql'
+          commit_message: "Automated daily Supabase backup (encrypted)"
+          file_pattern: '**/*.sql.gpg'
           commit_user_name: AperioLibrum Backups
           commit_user_email: aperiolibrum-backups@users.noreply.github.com
           commit_author: AperioLibrum Backups <aperiolibrum-backups@users.noreply.github.com>
