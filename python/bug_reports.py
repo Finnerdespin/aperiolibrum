@@ -1,19 +1,15 @@
 """Bug-melder: label-allowlist en issue-opbouw voor de GitHub-issue-stroom.
 
 De melder op /report-bug maakt een GitHub-issue aan via POST /webhook/create-issue.
-Welke labels een melder mag kiezen staat in src/bug_reports/allowed_labels.json;
-het bestand wordt bij elke request op mtime gecontroleerd, zodat wijzigingen
-zonder herstart van Render doorwerken.
+Welke labels een melder mag kiezen staat in de globale tabel
+`public.bug_report_labels` (beheerd via het aparte administrator-portaal, dat
+de tabel aanmaakt en seedt). wijzigingen werken direct door, zonder herstart.
 """
-import json
 import logging
-import os
-import threading
+
+from python.sql_utils import sql_command
 
 logger = logging.getLogger(__name__)
-
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ALLOWED_LABELS_PATH = os.path.join(REPO_ROOT, "src", "bug_reports", "allowed_labels.json")
 
 MAX_LABELS_PER_REPORT = 6
 MAX_STEPS = 12
@@ -32,12 +28,9 @@ SEVERITY_LABELS = {
     "blokkerend": "critical",
 }
 
-_lock = threading.Lock()
-_cache = {"mtime": None, "labels": []}
-
 
 def _normalize_color(value):
-    """Hex-kleur uit het JSON-bestand netjes maken: '#rrggbb' (leeg als onbruikbaar)."""
+    """Hex-kleur uit de database netjes maken: '#rrggbb' (leeg als onbruikbaar)."""
     color = str(value or "").strip().lstrip("#").lower()
     if len(color) == 3:
         color = "".join(c * 2 for c in color)
@@ -47,41 +40,29 @@ def _normalize_color(value):
 
 
 def load_allowed_labels():
-    """Lees de allowlist. Geeft [{'name', 'color', 'git_name'}, ...]; [] als het bestand ontbreekt."""
+    """Lees de allowlist uit `public.bug_report_labels`: [{'name', 'color', 'git_name'}, ...].
+
+    Geeft [] terug als de tabel ontbreekt of niet leesbaar is; meldingen krijgen
+    dan geen labels in plaats van een fout.
+    """
     try:
-        mtime = os.path.getmtime(ALLOWED_LABELS_PATH)
-    except OSError:
-        logger.warning("allowed_labels.json ontbreekt op %s; meldingen krijgen geen labels", ALLOWED_LABELS_PATH)
+        rows = sql_command(
+            "SELECT name, color, git_name FROM public.bug_report_labels "
+            "ORDER BY sort_order NULLS LAST, name"
+        )
+    except Exception:
+        logger.exception("Kon public.bug_report_labels niet lezen; meldingen krijgen geen labels")
         return []
 
-    with _lock:
-        if _cache["mtime"] == mtime:
-            return list(_cache["labels"])
-
     labels = []
-    try:
-        with open(ALLOWED_LABELS_PATH, encoding="utf-8") as fh:
-            raw = json.load(fh)
-    except (OSError, ValueError):
-        logger.exception("Kon %s niet lezen", ALLOWED_LABELS_PATH)
-        with _lock:
-            return list(_cache["labels"])
-
-    for entry in raw if isinstance(raw, list) else []:
-        if not isinstance(entry, dict):
-            logger.warning("Label-skip (geen object): %r", entry)
-            continue
-        name = str(entry.get("name") or "").strip()
-        git_name = str(entry.get("git_name") or "").strip()
+    for name, color, git_name in rows:
+        name = str(name or "").strip()
+        git_name = str(git_name or "").strip()
         if not name or not git_name:
-            logger.warning("Label-skip (name of git_name ontbreekt): %r", entry)
+            logger.warning("Label-skip (name of git_name ontbreekt): %r / %r", name, git_name)
             continue
-        labels.append({"name": name, "color": _normalize_color(entry.get("color")), "git_name": git_name})
-
-    with _lock:
-        _cache["mtime"] = mtime
-        _cache["labels"] = labels
-    return list(labels)
+        labels.append({"name": name, "color": _normalize_color(color), "git_name": git_name})
+    return labels
 
 
 def resolve_labels(payload):
@@ -102,7 +83,7 @@ def resolve_labels(payload):
             continue
         git_name = canonical_by_name.get(item.strip().lower())
         if git_name is None:
-            logger.warning("Label %r staat niet in allowed_labels.json; genegeerd", item)
+            logger.warning("Label %r staat niet in de allowlist; genegeerd", item)
             continue
         if git_name not in chosen:
             chosen.append(git_name)

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AperioLibrum - Geheime instellingen</title>
+    <title>AperioLibrum - Loginverificatie</title>
     <link rel="icon" href="../../static/images/favicon.ico">
         <link rel="manifest" href="../../static/manifest.json">
         <link rel="apple-touch-icon" href="../../static/images/icons/apple-touch-icon.png">
@@ -23,122 +23,46 @@
 </head>
 <body class="standalone">
 
-    {% if mode == 'panel' %}
-        <nav class="navbar">
-            <div class="logo">AperioLibrum | Geheime instellingen</div>
-            {% if role == 'super_owner' and session.get('user') %}
-                <a href="/home/" class="btn-cta" style="background: var(--home-accent); box-shadow: none;">Naar dashboard</a>
-            {% else %}
-                <a href="/" class="btn-cta" style="background: var(--home-accent); box-shadow: none;">Terug</a>
-            {% endif %}
-        </nav>
+    <nav class="navbar">
+        <div class="logo">AperioLibrum | Loginverificatie</div>
+        <a href="/" class="btn-cta" style="background: var(--home-accent); box-shadow: none;">Terug</a>
+    </nav>
 
-        <div class="hero-container">
-            {% if role == 'super_owner' and session.get('user') %}
-                <main class="hero-card">
-                    <h2>Geheime instellingen</h2>
-                    <p style="color: var(--text-muted); font-size: 14px;">Alleen zichtbaar voor de super-eigenaar.</p>
+    <div class="hero-container">
+        {% if status == 'valid' %}
+            <main class="hero-card">
+                <h2>Hallo{% if name %} {{ name }}{% endif %}!</h2>
+                <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">
+                    Log in met je eigen account om te verifi&euml;ren.{% if library %} (Bibliotheek: {{ library }}){% endif %}
+                </p>
 
-                    <div style="border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-top: 18px;">
-                        <h3 style="margin: 0 0 6px;">Loginverificatie</h3>
-                        <p style="margin: 0 0 12px; color: var(--text-muted); font-size: 14px;">
-                            Kies een persoon uit een willekeurige bibliotheek en genereer een unieke link.
-                            Die persoon logt via die link in met het eigen account; lukt dat, dan ontvang jij
-                            direct een e-mail als bevestiging.
-                        </p>
-
-                        <label for="vLibrary">Bibliotheek:</label><br>
-                        <select id="vLibrary" style="width: 100%;"><option value="">Laden...</option></select>
-                        <br><br>
-                        <label for="vMember">Persoon:</label><br>
-                        <select id="vMember" style="width: 100%;" disabled><option value="">Kies eerst een bibliotheek</option></select>
-                        <br><br>
-                        <button type="button" id="genBtn" class="primary" disabled>Genereer link</button>
-                        <p id="genStatus" class="status-message"></p>
-
-                        <div id="genResult" class="invisible" style="margin-top: 12px;">
-                            <label for="genUrl">Deel deze link (7 dagen geldig, &eacute;&eacute;nmalig):</label><br>
-                            <input type="text" id="genUrl" readonly style="width: 100%;">
-                            <br><br>
-                            <button type="button" id="copyBtn">Kopieer link</button>
-                        </div>
-                    </div>
-
-                    <div style="border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-top: 18px;">
-                        <h3 style="margin: 0 0 6px;">Bug melden (per gebruiker)</h3>
-                        <p style="margin: 0 0 12px; color: var(--text-muted); font-size: 14px;">
-                            Bepaal per gebruiker of hij/zij bugs mag melden. Kies een bibliotheek en een persoon,
-                            en schakel de toestemming (can_report) aan of uit.
-                        </p>
-
-                        <label for="cLibrary">Bibliotheek:</label><br>
-                        <select id="cLibrary" style="width: 100%;"><option value="">Laden...</option></select>
-                        <br><br>
-                        <label for="cMember">Persoon:</label><br>
-                        <select id="cMember" style="width: 100%;" disabled><option value="">Kies eerst een bibliotheek</option></select>
-                        <br><br>
-                        <button type="button" id="cToggleBtn" class="primary" disabled>Wissel toestemming</button>
-                        <p id="cStatus" class="status-message"></p>
-                    </div>
-                </main>
-            {% elif session.get('user') %}
-                <main class="hero-card">
-                    <h2>Geen toegang</h2>
-                    <p style="color: var(--text-muted); font-size: 14px;">Deze pagina is alleen beschikbaar voor de super-eigenaar.</p>
-                    <p><a href="/home/" style="color: var(--primary); font-weight: 600;">Terug naar het dashboard</a></p>
-                </main>
-            {% else %}
-                <main class="hero-card">
-                    <h2>Geen toegang</h2>
-                    <p style="color: var(--text-muted); font-size: 14px;">Deze pagina is alleen beschikbaar voor de super-eigenaar.</p>
-                    <p><a href="/login/" style="color: var(--primary); font-weight: 600;">Normaal inloggen</a></p>
-                </main>
-            {% endif %}
-        </div>
-
-    {% else %}
-        <nav class="navbar">
-            <div class="logo">AperioLibrum | Loginverificatie</div>
-            <a href="/" class="btn-cta" style="background: var(--home-accent); box-shadow: none;">Terug</a>
-        </nav>
-
-        <div class="hero-container">
-            {% if status == 'valid' %}
-                <main class="hero-card">
-                    <h2>Hallo{% if name %} {{ name }}{% endif %}!</h2>
-                    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">
-                        Log in met je eigen account om te verifi&euml;ren.{% if library %} (Bibliotheek: {{ library }}){% endif %}
-                    </p>
-
-                    <form id="verifyForm">
-                        <input type="hidden" id="verifyToken" value="{{ token }}">
-                        <label for="email_input">E-mailadres:</label><br>
-                        <input type="email" id="email_input" autocomplete="email" required><br><br>
-                        <label for="password_user">Wachtwoord:</label><br>
-                        <input type="password" id="password_user" autocomplete="current-password" required>
-                        <p id="verifyStatus" class="status-message"></p>
-                        <input type="submit" value="Verifi&euml;ren en inloggen">
-                    </form>
-                </main>
-            {% elif status == 'used' %}
-                <main class="hero-card">
-                    <h2>Link al gebruikt</h2>
-                    <p style="color: var(--text-muted); font-size: 14px;">Deze verificatielink is al een keer gebruikt. Vraag een nieuwe link aan.</p>
-                </main>
-            {% elif status == 'expired' %}
-                <main class="hero-card">
-                    <h2>Link verlopen</h2>
-                    <p style="color: var(--text-muted); font-size: 14px;">Deze verificatielink is verlopen. Vraag een nieuwe link aan.</p>
-                </main>
-            {% else %}
-                <main class="hero-card">
-                    <h2>Ongeldige link</h2>
-                    <p style="color: var(--text-muted); font-size: 14px;">Deze verificatielink bestaat niet (meer). Controleer de link of vraag een nieuwe aan.</p>
-                </main>
-            {% endif %}
-        </div>
-
-    {% endif %}
+                <form id="verifyForm">
+                    <input type="hidden" id="verifyToken" value="{{ token }}">
+                    <label for="email_input">E-mailadres:</label><br>
+                    <input type="email" id="email_input" autocomplete="email" required><br><br>
+                    <label for="password_user">Wachtwoord:</label><br>
+                    <input type="password" id="password_user" autocomplete="current-password" required>
+                    <p id="verifyStatus" class="status-message"></p>
+                    <input type="submit" value="Verifi&euml;ren en inloggen">
+                </form>
+            </main>
+        {% elif status == 'used' %}
+            <main class="hero-card">
+                <h2>Link al gebruikt</h2>
+                <p style="color: var(--text-muted); font-size: 14px;">Deze verificatielink is al een keer gebruikt. Vraag een nieuwe link aan.</p>
+            </main>
+        {% elif status == 'expired' %}
+            <main class="hero-card">
+                <h2>Link verlopen</h2>
+                <p style="color: var(--text-muted); font-size: 14px;">Deze verificatielink is verlopen. Vraag een nieuwe link aan.</p>
+            </main>
+        {% else %}
+            <main class="hero-card">
+                <h2>Ongeldige link</h2>
+                <p style="color: var(--text-muted); font-size: 14px;">Deze verificatielink bestaat niet (meer). Controleer de link of vraag een nieuwe aan.</p>
+            </main>
+        {% endif %}
+    </div>
 
 </body>
 <div class="toast-container" id="toastContainer"></div>

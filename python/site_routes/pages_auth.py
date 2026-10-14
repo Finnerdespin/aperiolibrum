@@ -1,4 +1,4 @@
-"""Auth- en geheime-instellingenpagina's plus de bug-melder.
+"""Auth-pagina's, de verificatielink-pagina en de bug-melder.
 
 Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
 """
@@ -15,10 +15,6 @@ from python.bug_reports import load_allowed_labels
 from ._shared import non_api_routes, logger
 from ._constants import *
 
-
-@non_api_routes.route("/secret_settings/")
-def secret_settings():
-    return render_template("secret_settings/main.html", mode="panel")
 
 @non_api_routes.route("/secret_settings/<token>")
 def secret_settings_verify(token):

@@ -110,73 +110,67 @@
         </div>
     </section>
 
-    <section class="pricing-section" id="prijzen">
-        <div class="pricing-head">
-            <span class="pricing-badge">{{ icons.icon('star', 14, 14) }} Vergelijk abonnementen</span>
-            <h2>Vind het abonnement dat bij je bibliotheek past</h2>
-            <p class="section-sub">Elk plan bevat alles van het plan erboven. Vergelijk de functies en stap over wanneer je wilt &mdash; per maand of per jaar.</p>
+    <section class="plan-builder" id="prijzen">
+        <div class="builder">
+            <div class="builder-head">
+                <span class="builder-badge">Bouw je abonnement</span>
+                <h2>Stel het abonnement samen dat bij jouw bibliotheek past</h2>
+                <p class="builder-sub">Je start met het basispakket en zet optionele add-ons aan. Kies maandelijks of jaarlijks en zie meteen wat je betaalt.</p>
+            </div>
+
+            <div class="builder-grid">
+                <div class="card" id="summaryStep">
+                    <div class="billing-toggle" id="billingToggle" role="group" aria-label="Betaalperiode">
+                        <button type="button" class="billing-opt is-active" data-period="monthly">Maandelijks</button>
+                        <button type="button" class="billing-opt" data-period="yearly">Jaarlijks</button>
+                    </div>
+                    <div class="plan-price">
+                        <span class="plan-price-amount" id="planTotal">&euro;0</span>
+                        <span class="plan-price-per" id="planPer">/maand</span>
+                    </div>
+                    <p class="plan-breakdown" id="planBreakdown"></p>
+                    <button type="button" class="plan-cta" id="planCta">Abonnement aanvragen <span class="plan-cta-arrow">&rarr;</span></button>
+
+                    <h3 class="included-title">Altijd inbegrepen</h3>
+                    <ul class="included-list" id="includedList"></ul>
+                </div>
+
+                <div class="card" id="addonStep">
+                    <h2>Stel je pakket samen</h2>
+                    <p class="card-sub">Zet de extra's aan die je nodig hebt.</p>
+                    <ul class="addon-list" id="addonList"></ul>
+                    <p class="addon-empty invisible" id="addonEmpty">Alle extra's zitten al in dit pakket.</p>
+                </div>
+            </div>
         </div>
-        <div class="billing-toggle" role="group" aria-label="Betaalperiode">
-            <button type="button" class="billing-btn active" data-period="monthly" aria-pressed="true">Maandelijks</button>
-            <button type="button" class="billing-btn" data-period="yearly" aria-pressed="false">Jaarlijks</button>
+
+        <div class="modal-backdrop invisible" id="requestModal">
+            <div class="modal">
+                <div class="card">
+                    <h2>Aanvraag versturen</h2>
+                    <p class="card-sub">We nemen snel contact op om je abonnement te activeren.</p>
+                    <div class="modal-recap" id="modalRecap"></div>
+                    <form id="requestForm" novalidate>
+                        <label for="reqLibrary">Bibliotheeknaam <span class="opt">(optioneel)</span></label>
+                        <input type="text" id="reqLibrary" name="library" autocomplete="organization" placeholder="Naam van je bibliotheek">
+
+                        <label for="reqEmail">E-mailadres</label>
+                        <input type="email" id="reqEmail" name="email" autocomplete="email" placeholder="jij@bibliotheek.be" required>
+
+                        <label for="reqMessage">Bericht <span class="opt">(optioneel)</span></label>
+                        <textarea id="reqMessage" name="message" rows="3" placeholder="Vragen of opmerkingen..."></textarea>
+
+                        <p class="form-error invisible" id="formError"></p>
+                        <div class="modal-actions">
+                            <button type="button" class="btn-ghost" id="modalCancel">Annuleren</button>
+                            <button type="submit" class="plan-cta">Versturen <span class="plan-cta-arrow">&rarr;</span></button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
-        {% if comparison.plans %}
-        <div class="pricing-table-wrap">
-            <table class="pricing-table">
-                <caption class="sr-only">Vergelijking van de functies per abonnement</caption>
-                <thead>
-                    <tr>
-                        <th scope="col" class="pricing-feature-col">Functies</th>
-                        {% for plan in comparison.plans %}
-                        <th scope="col" class="pricing-plan{% if plan.highlighted %} is-highlighted{% endif %}">
-                            {% if plan.highlighted %}<span class="pricing-popular">Populair</span>{% endif %}
-                            <span class="pricing-plan-name">{{ plan.display_name }}</span>
-                            <span class="pricing-plan-price">
-                                <span class="price-option price-option-monthly active">&euro;{{ "%.2f"|format(plan.monthly_pricing) }}<span class="price-period">/maand</span></span>
-                                <span class="price-option price-option-yearly">&euro;{{ "%.2f"|format(plan.yearly_pricing) }}<span class="price-period">/jaar</span></span>
-                            </span>
-                        </th>
-                        {% endfor %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for group in comparison.groups %}
-                    <tr class="pricing-group">
-                        <th scope="colgroup" colspan="{{ comparison.plans|length + 1 }}">{{ group.section }}</th>
-                    </tr>
-                        {% for feature in group.features %}
-                    <tr>
-                        <th scope="row" class="pricing-feature">{{ feature.label }}</th>
-                        {% for plan in comparison.plans %}
-                        <td class="pricing-cell{% if plan.highlighted %} is-highlighted{% endif %}">
-                            {% if plan.features[feature.key] %}
-                            <span class="pricing-mark pricing-mark-yes">{{ icons.icon('check', 16, 16) }}<span class="sr-only">Inbegrepen</span></span>
-                            {% else %}
-                            <span class="pricing-mark pricing-mark-no">{{ icons.icon('x', 16, 16) }}<span class="sr-only">Niet inbegrepen</span></span>
-                            {% endif %}
-                        </td>
-                        {% endfor %}
-                    </tr>
-                        {% endfor %}
-                    {% endfor %}
-                    <tr class="pricing-cta-row">
-                        <td class="pricing-feature"></td>
-                        {% for plan in comparison.plans %}
-                        <td class="pricing-cell{% if plan.highlighted %} is-highlighted{% endif %}">
-                            <a class="pricing-pay{% if plan.highlighted %} is-primary{% endif %}"
-                               href="mailto:subscriptions@aperiolibrum.com?subject={{ ('Aanvraag abonnement: ' ~ plan.display_name) | urlencode }}"
-                               title="Mail naar subscriptions@aperiolibrum.com">
-                                Betaal{{ icons.icon('arrow-right', 16, 16) }}
-                            </a>
-                        </td>
-                        {% endfor %}
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <p class="section-sub">De prijzen zijn op dit moment niet beschikbaar. Mail ons voor een offerte.</p>
-        {% endif %}
+
+        <div class="pb-toast invisible" id="toast" role="status" aria-live="polite"></div>
     </section>
 
     <section class="cta-section">
@@ -195,8 +189,9 @@
 
     <script src="../static/js/theme.js"></script>
     <script src="../static/js/text-highlight.js"></script>
-    <script src="../static/js/pricing.js"></script>
     <script src="../static/js/pwa.js"></script>
+    <script>window.SUBSCRIPTION_CATALOG = {{ catalog | tojson }};</script>
+    <script src="../static/js/plan-builder.js"></script>
 
 </body>
 </html>

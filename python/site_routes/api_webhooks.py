@@ -80,7 +80,7 @@ def handle_webhook():
         if not actual:
             return jsonify({"status": "error", "message": "Beschrijf wat er is gebeurd."}), 400
 
-        # Labels: alleen die uit src/bug_reports/allowed_labels.json, aangevuld met
+        # Labels: alleen die uit public.bug_report_labels, aangevuld met
         # de automatische basislabels uit soort melding + ernst.
         labels = resolve_labels(payload)
 
