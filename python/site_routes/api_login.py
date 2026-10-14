@@ -110,6 +110,7 @@ def _find_super_owner_emails():
 
     for lib in libs:
         try:
+            set_current_library(lib)
             query = sql.SQL("SELECT email FROM {0} WHERE role = 'super_owner' AND email IS NOT NULL").format(
                 find_table("db_users", lib)
             )
@@ -123,19 +124,19 @@ def _find_super_owner_emails():
     return emails
 
 def _ensure_verify_links_table():
-    """Maakt de tabel voor verificatielinks idempotent aan."""
-    sql_execute(
-        """
-        CREATE TABLE IF NOT EXISTS public.verify_links (
-            token TEXT PRIMARY KEY,
-            library TEXT NOT NULL,
-            user_uuid UUID NOT NULL,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-            used_at TIMESTAMPTZ,
-            expires_at TIMESTAMPTZ NOT NULL
+    """Controleert of de tabel voor verificatielinks bestaat.
+
+    De tabel wordt eenmalig handmatig in Supabase aangemaakt (zie AGENTS.md). De
+    app draait sinds de RLS-hardening met de beperkte `app_role`, die geen DDL in
+    schema `public` mag uitvoeren. Ontbreekt de tabel, dan loggen we dat; de
+    daaropvolgende INSERT faalt dan met een duidelijke fout.
+    """
+    try:
+        sql_command("SELECT 1 FROM public.verify_links LIMIT 1")
+    except Exception:
+        logger.exception(
+            "public.verify_links ontbreekt of is niet leesbaar; maak deze handmatig aan in Supabase"
         )
-        """
-    )
 
 def _notify_verification_success(person_name, library):
     """Mailt alle super-owners dat iemand succesvol heeft ingelogd via hun verificatielink."""
@@ -227,6 +228,7 @@ def login_form_handler_2():
     if not library or not email:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
+    set_current_library(library)
     user, fail = _check_credentials(library, email, password)
     if fail:
         response, status = fail
@@ -259,6 +261,7 @@ def forgot_password():
     if not library or not email:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
+    set_current_library(library)
     try:
         rows = sql_command(
             sql.SQL("SELECT uuid, first_name FROM {0} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
@@ -347,6 +350,7 @@ def reset_password():
     if datetime.now(timezone.utc) > expires_at:
         return jsonify({"status": "fail", "message": "Herstelcode is verlopen"}), 400
 
+    set_current_library(library)
     hashed = bcrypt.hashpw(new_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
     try:

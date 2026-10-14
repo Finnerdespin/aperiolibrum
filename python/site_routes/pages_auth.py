@@ -38,6 +38,7 @@ def secret_settings_verify(token):
                 exp = expires_at if expires_at.tzinfo else expires_at.replace(tzinfo=timezone.utc)
                 state["status"] = "valid" if now <= exp else "expired"
             if state["status"] == "valid":
+                set_current_library(library)
                 nrows = sql_command(
                     sql.SQL("SELECT {0} FROM {1} WHERE uuid = %s").format(
                         full_name_sql(), find_table("db_users", library)

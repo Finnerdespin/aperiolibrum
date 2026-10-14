@@ -58,6 +58,7 @@ def register_start():
     if not is_valid_email(email):
         return jsonify({"status": "fail", "message": "Ongeldig e-mailadres."}), 400
 
+    set_current_library(library)
     try:
         suffix = load_email_suffix(library)
         if not email_allowed(email, suffix):
@@ -126,6 +127,7 @@ def login_first_code():
     if not library or not user_uuid:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
+    set_current_library(library)
     try:
         query = sql.SQL("SELECT first_login_done, {0}, email FROM {1} WHERE uuid = %s").format(
             full_name_sql(), find_table("db_users", library)
@@ -162,6 +164,7 @@ def login_check_code():
     if not library or not user_uuid or not code:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
+    set_current_library(library)
     ip = client_ip()
 
     try:
