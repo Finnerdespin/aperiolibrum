@@ -29,10 +29,6 @@ EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 roles = {"super_owner": 5, "owner": 4, "co-owner": 3, "admin": 2, "leerkracht": 1, "user": 0}
 ROLE_LABELS = {"super_owner": "Super-eigenaar", "owner": "Eigenaar", "co-owner": "Co-eigenaar", "admin": "Beheerder", "leerkracht": "Leerkracht", "user": "Lener"}
 
-# SUBSCRIPTION VARS
-SUBSCRIPTION_LEVELS = {"starter": 0, "pro": 1, "ultra": 2}
-
-
 def csv_response(filename, header, rows):
     """Geeft rijen terug als downloadbare CSV."""
     buf = io.StringIO()
@@ -203,183 +199,114 @@ def library_beta_always_on(library):
     return bool(rows and rows[0][0])
 
 
-def library_subscription(library):
-    """Geeft het abonnement van een bibliotheek terug ('starter', 'pro' of 'ultra')."""
-    try:
-        rows = sql_command("SELECT subscription FROM all_dbs WHERE name_db = %s", (library,))
-    except Exception:
-        logger.exception("Database error bij library_subscription")
-        return "starter"
-    value = rows[0][0] if rows and rows[0][0] else "starter"
-    return value if value in SUBSCRIPTION_LEVELS else "starter"
-
-
 def subscription_allows(feature, library=None):
-    """Zet een feature-functie aan/uit op basis van het abonnement van de bibliotheek.
+    """Server-side feature-gate.
 
-    Elke feature heeft een BOOLEAN-kolom in `public.subscriptions` (één rij per tier:
-    starter/pro/ultra). Bij een nieuw feature MOET die kolom toegevoegd worden; zonder
-    kolom is het feature op geen enkel niveau beschikbaar (fail-closed).
+    Een feature is toegestaan als die gratis is (`free = true` in
+    `public.subscription_features`) of als de bibliotheek er een entitlement voor
+    heeft (`public.library_features.enabled`). Zonder gratis- of gekochte feature
+    is de uitkomst fail-closed: False. Ontbreekt `library`, dan valt die terug op
+    de sessie. Zie test/add_library_features.py voor de tabel + grandfathering.
     """
-    library = library or session.get("library")
-    if not library:
-        return False
-    tier = library_subscription(library)
+    if library is None:
+        library = session.get("library")
     try:
         rows = sql_command(
-            sql.SQL("SELECT {0} FROM public.subscriptions WHERE tier = %s").format(
-                sql.Identifier(feature)
-            ),
-            (tier,),
+            "SELECT free FROM public.subscription_features WHERE feature = %s",
+            (feature,),
         )
     except Exception:
         logger.exception("Database error bij subscription_allows")
         return False
-    return bool(rows and rows[0] and rows[0][0])
+    if not rows:
+        return False
+    if rows[0][0]:
+        return True
+    if not library:
+        return False
+    try:
+        ent = sql_command(
+            "SELECT enabled FROM public.library_features WHERE library = %s AND feature = %s",
+            (library, feature),
+        )
+    except Exception:
+        logger.exception("Database error bij subscription_allows (entitlement)")
+        return False
+    return bool(ent and ent[0][0])
 
 
-def subscription_labels():
-    """Geeft {feature: display_name} terug voor alle kolommen van public.subscriptions."""
+# Alle abonnement-/add-on-config staat in de DB (public.subscription_features):
+# free (altijd inbegrepen), purchasable (betaalde add-on), monthly_pricing/
+# yearly_pricing, badge, in_development (true = niet tonen) en icon. De prijs van
+# het basispakket staat in de meta-rij `feature = 'tier'` (display_name
+# 'Abonnement'). Zie test/remove_subscription_tiers.py (free-kolom) en
+# test/add_subscription_feature_meta.py (add-on-meta).
+
+
+def subscription_catalog():
+    """Bouwt de catalogus voor de "bouw je abonnement"-wizard op de landingspagina.
+
+    Alles komt live uit `public.subscription_features`. Er zijn geen tiers meer:
+    features met `free = true` zijn altijd inbegrepen, features met
+    `purchasable = true` zijn betaalde add-ons. De basispakket-prijs komt uit de
+    meta-rij `feature = 'tier'`. Vorm:
+        {"base": {label, monthlyPrice, yearlyPrice},
+         "included": [feature, ...],
+         "addons": [feature, ...],
+         "features": {feature: {label, free, purchasable, monthlyPrice,
+                                yearlyPrice, badge, inDevelopment, icon}}}
+    """
+    empty = {
+        "base": {"label": "Abonnement", "monthlyPrice": 0.0, "yearlyPrice": 0.0},
+        "included": [],
+        "addons": [],
+        "features": {},
+    }
     try:
         rows = sql_command(
-            "SELECT feature, display_name FROM public.subscription_features ORDER BY feature"
+            "SELECT feature, display_name, free, purchasable, monthly_pricing, "
+            "yearly_pricing, badge, in_development, icon "
+            "FROM public.subscription_features ORDER BY feature"
         )
-        return {r[0]: r[1] for r in rows}
     except Exception:
-        logger.exception("Database error bij subscription_labels")
-        return {}
+        logger.exception("Database error bij subscription-meta")
+        return empty
 
-
-# Feature-groepen voor de vergelijkings tabel op de landingspagina. De volgorde
-# hier is de volgorde in de tabel. Een feature-kolom die hier niet bij staat komt
-# in een 'Overig'-groep onderaan (met een warning in de log), zodat een nieuwe
-# DB-kolom nooit stilletjes uit de tabel verdwijnt.
-SUBSCRIPTION_FEATURE_GROUPS = (
-    ("Boeken & leden", ("boeken", "uitleningen", "leden", "boek_aanvragen")),
-    ("Reserveringen & overzichten", ("reserveringen", "statistieken", "exports")),
-    ("Meldingen & prestaties", ("e-mail_meldingen", "discord", "prestaties")),
-)
-
-# Welke tier de uitgelichte kolom krijgt in de vergelijkingstabel.
-SUBSCRIPTION_HIGHLIGHTED_TIER = "pro"
-
-SUBSCRIPTION_TIER_ORDER = ("starter", "pro", "ultra")
-
-
-def _subscription_matrix():
-    """Leest de feature-matrix uit public.subscriptions.
-
-    Geeft (feature_cols, matrix, pricing) terug: matrix[tier] is {feature: bool}
-    en pricing[tier] is (monthly, yearly). Bij een databasefout lege waarden, zodat
-    callers zelf beslissen wat ze tonen (de tabel wil niets tonen, de paywall wil
-    fail-closed).
-    """
-    try:
-        col_rows = sql_command(
-            "SELECT column_name FROM information_schema.columns "
-            "WHERE table_schema = 'public' AND table_name = 'subscriptions' "
-            "ORDER BY ordinal_position"
-        )
-        colnames = [r[0] for r in col_rows]
-        rows = sql_command("SELECT * FROM public.subscriptions ORDER BY tier")
-    except Exception:
-        logger.exception("Database error bij subscription-matrix")
-        return [], {}, {}
-
-    meta = {"tier", "monthly_pricing", "yearly_pricing"}
-    feature_cols = [c for c in colnames if c not in meta]
-    matrix, pricing = {}, {}
-    for row in rows:
-        data = dict(zip(colnames, row))
-        tier = data.get("tier")
-        if not tier:
+    base = dict(empty["base"])
+    included, addons, features = [], [], {}
+    for feature, display_name, free, purchasable, monthly, yearly, badge, indev, icon in rows:
+        label = display_name or feature.replace("_", " ")
+        if feature == "tier":
+            base = {
+                "label": label,
+                "monthlyPrice": float(monthly or 0),
+                "yearlyPrice": float(yearly or 0),
+            }
             continue
-        matrix[tier] = {c: bool(data.get(c)) for c in feature_cols}
-        pricing[tier] = (
-            float(data.get("monthly_pricing") or 0),
-            float(data.get("yearly_pricing") or 0),
-        )
-    return feature_cols, matrix, pricing
-
-
-def subscription_plans():
-    """Geeft alle abonnementsplannen terug, live gelezen uit public.subscriptions.
-
-    Per tier een dict met: tier, display_name, monthly_pricing, yearly_pricing,
-    features (alle features die op dit niveau aan staan, met display_name) en
-    new_features (alleen de features die óp dit niveau nieuw zijn t.o.v. de
-    lagere tier, voor een 'Alles van starter + ...'-presentatie).
-    """
-    feature_cols, matrix, pricing = _subscription_matrix()
-    labels = subscription_labels()
-    plans = {}
-    for tier, features in matrix.items():
-        plans[tier] = {
-            "tier": tier,
-            "display_name": labels.get(tier, (tier or "").capitalize()),
-            "monthly_pricing": pricing[tier][0],
-            "yearly_pricing": pricing[tier][1],
-            "features": [
-                labels.get(c, c.replace("_", " ")) for c in feature_cols if features.get(c)
-            ],
+        meta = {
+            "label": label,
+            "free": bool(free),
+            "purchasable": bool(purchasable),
+            "monthlyPrice": float(monthly or 0),
+            "yearlyPrice": float(yearly or 0),
+            "badge": badge or "",
+            "inDevelopment": bool(indev),
+            "icon": icon or "sparkles",
         }
+        features[feature] = meta
+        if meta["inDevelopment"]:
+            continue
+        if meta["free"]:
+            included.append(feature)
+        elif meta["purchasable"]:
+            addons.append(feature)
 
-    ordered = [t for t in SUBSCRIPTION_TIER_ORDER if t in plans]
-    for i, tier in enumerate(ordered):
-        if i == 0:
-            plans[tier]["new_features"] = list(plans[tier]["features"])
-        else:
-            prev = set(plans[ordered[i - 1]]["features"])
-            plans[tier]["new_features"] = [f for f in plans[tier]["features"] if f not in prev]
-
-    return [plans[t] for t in ordered]
-
-
-def subscription_comparison():
-    """Voor de vergelijkings tabel op de landingspagina; live uit de DB.
-
-    Geeft {"groups": [...], "plans": [...]} terug. Elke groep is
-    {"section": str, "features": [{"key", "label"}, ...]} in de volgorde van
-    SUBSCRIPTION_FEATURE_GROUPS; elk plan heeft de prijzen, een "highlighted"-vlag
-    en de volledige {feature: bool}-matrix, zodat de template per cel een vinkje of
-    een kruis kan tonen in plaats van een afgeleide bulletlijst.
-    """
-    feature_cols, matrix, pricing = _subscription_matrix()
-    labels = subscription_labels()
-
-    grouped = {f for _, features in SUBSCRIPTION_FEATURE_GROUPS for f in features}
-    unmapped = [c for c in feature_cols if c not in grouped]
-    if unmapped:
-        logger.warning(
-            "Subscription-features zonder groep, in 'Overig' gezet: %s", unmapped
-        )
-
-    def as_feature(key):
-        return {"key": key, "label": labels.get(key, key.replace("_", " "))}
-
-    groups = [
-        {
-            "section": section,
-            "features": [as_feature(f) for f in features if f in feature_cols],
-        }
-        for section, features in SUBSCRIPTION_FEATURE_GROUPS
-    ]
-    if unmapped:
-        groups.append({"section": "Overig", "features": [as_feature(f) for f in unmapped]})
-
-    plans = [
-        {
-            "tier": tier,
-            "display_name": labels.get(tier, (tier or "").capitalize()),
-            "monthly_pricing": pricing[tier][0],
-            "yearly_pricing": pricing[tier][1],
-            "highlighted": tier == SUBSCRIPTION_HIGHLIGHTED_TIER,
-            "features": matrix[tier],
-        }
-        for tier in SUBSCRIPTION_TIER_ORDER
-        if tier in matrix
-    ]
-    return {"groups": [g for g in groups if g["features"]], "plans": plans}
+    return {
+        "base": base,
+        "included": included,
+        "addons": addons,
+        "features": features,
+    }
 
 
 def email_allowed(email, suffix):

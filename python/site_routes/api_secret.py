@@ -1,14 +1,12 @@
-"""Geheime instellingen via een eenmalige link: ledenlijst,
-link genereren, can_report en inloggen met die link.
+"""Inloggen via een eenmalige verificatielink.
+
+Het genereren/beheren van die links (en het per gebruiker wisselen van
+`can_report`) gebeurt in het aparte administrator-portaal. Deze module bevat
+alleen nog het endpoint waarmee de ontvanger van de link daadwerkelijk inlogt.
 
 Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
 """
 
-import hmac
-import bcrypt
-import json
-import secrets
-from uuid import uuid4
 from flask import jsonify
 
 from python.sql_utils import *
@@ -39,108 +37,6 @@ from python.achievements import (
 from ._shared import api_routes, csrf, limiter, logger
 from ._constants import *
 
-
-@api_routes.route("/api/secret/members")
-def secret_members():
-    if session.get("user_role") != "super_owner":
-        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
-    library = (request.args.get("library") or "").strip()
-    if not library:
-        return jsonify({"status": "fail", "message": "Geen bibliotheek opgegeven"}), 400
-
-    set_current_library(library)
-    try:
-        query = sql.SQL("SELECT uuid, {0}, hashed_password, can_report FROM {1} ORDER BY last_name NULLS LAST, first_name").format(
-            full_name_sql(),
-            find_table("db_users", library),
-        )
-        rows = sql_command(query)
-        members = [
-            {
-                "uuid": str(r[0]),
-                "name": r[1],
-                "has_password": bool(r[2] and str(r[2]).strip() not in ("", "NULL")),
-                "can_report": bool(r[3]),
-            }
-            for r in rows
-        ]
-        return jsonify({"status": "success", "members": members})
-    except Exception:
-        logger.exception("Database error bij secret_members")
-        return jsonify({"status": "fail", "message": "Onbekende bibliotheek"}), 400
-
-@csrf.exempt
-@api_routes.route("/api/secret/generate-link", methods=["POST"])
-@limiter.limit("30 per minute")
-def secret_generate_link():
-    if session.get("user_role") != "super_owner":
-        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
-
-    data = request.get_json(silent=True) or {}
-    library = (data.get("library") or "").strip()
-    user_uuid = (data.get("user_uuid") or "").strip()
-
-    if not library or not user_uuid:
-        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
-
-    set_current_library(library)
-    try:
-        query = sql.SQL("SELECT uuid, hashed_password FROM {0} WHERE uuid = %s").format(find_table("db_users", library))
-        rows = sql_command(query, (user_uuid,))
-
-        if not rows:
-            return jsonify({"status": "fail", "message": "Persoon niet gevonden"}), 404
-
-        hp = rows[0][1]
-        if not hp or str(hp).strip() in ("", "NULL"):
-            return jsonify({"status": "fail", "message": "Dit account heeft geen wachtwoord en kan niet inloggen."}), 400
-
-        _ensure_verify_links_table()
-        token = secrets.token_urlsafe(32)
-        expires = datetime.now(timezone.utc) + timedelta(days=VERIFY_LINK_EXPIRY_DAYS)
-
-        sql_execute(
-            "INSERT INTO public.verify_links (token, library, user_uuid, expires_at) VALUES (%s, %s, %s, %s)",
-            (token, library, user_uuid, expires),
-        )
-
-        origin = request.host_url.rstrip("/")
-        return jsonify({"status": "success", "url": f"{origin}/secret_settings/{token}", "expires_days": VERIFY_LINK_EXPIRY_DAYS})
-
-    except Exception:
-        logger.exception("Database error bij secret_generate_link")
-        return jsonify({"status": "fail", "message": "Serverfout"}), 500
-
-@csrf.exempt
-@api_routes.route("/api/secret/can-report", methods=["POST"])
-@limiter.limit("30 per minute")
-def secret_can_report():
-    """Laat de super_eigenaar per gebruiker van elke bibliotheek can_report wisselen."""
-    if session.get("user_role") != "super_owner":
-        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
-
-    data = request.get_json(silent=True) or {}
-    library = (data.get("library") or "").strip()
-    user_uuid = (data.get("user_uuid") or "").strip()
-    value = bool(data.get("value"))
-
-    if not library or not user_uuid:
-        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
-
-    set_current_library(library)
-    try:
-        query = sql.SQL("SELECT uuid FROM {0} WHERE uuid = %s").format(find_table("db_users", library))
-        rows = sql_command(query, (user_uuid,))
-        if not rows:
-            return jsonify({"status": "fail", "message": "Persoon niet gevonden"}), 404
-
-        update_q = sql.SQL("UPDATE {0} SET can_report = %s WHERE uuid = %s").format(find_table("db_users", library))
-        sql_execute(update_q, (value, user_uuid))
-
-        return jsonify({"status": "success", "can_report": value})
-    except Exception:
-        logger.exception("Database error bij secret_can_report")
-        return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
 @csrf.exempt
 @api_routes.route("/api/secret/verify-login", methods=["POST"])

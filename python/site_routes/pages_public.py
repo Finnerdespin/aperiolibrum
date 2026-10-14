@@ -18,7 +18,7 @@ from ._constants import *
 
 @non_api_routes.route("/")
 def home():
-    return render_template("main.html", comparison=subscription_comparison())
+    return render_template("main.html", catalog=subscription_catalog())
 
 @non_api_routes.route("/ping")
 def ping():

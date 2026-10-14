@@ -61,7 +61,6 @@ BUG_COMPONENTS = [
     "Statistieken",
     "Prestaties",
     "Instellingen",
-    "Geheime instellingen",
     "Export (PDF)",
     "Import",
     "Inloggen",

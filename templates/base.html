@@ -112,12 +112,6 @@
                     <span>Instellingen</span>
                 </a>
             {%- endif %}
-            {%- if role == 'super_owner' %}
-                <a href="/secret_settings/" class="nav-btn {{ 'active' if active == 'secret' }}" target="_blank" rel="noopener">
-                    {{ icons.icon('lock') }}
-                    <span>Geheime instellingen</span>
-                </a>
-            {%- endif %}
             <div style="margin-top:auto">
                 <hr class="sidebar-divider">
                 <a href="/profile/" class="nav-btn {{ 'active' if active == 'profile' }}">

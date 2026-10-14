@@ -1,53 +1,15 @@
-/* Port van de "Build your plan"-component: pure JS, geen framework.
-   SUBSCRIPTION_CATALOG spiegelt de geplande Supabase-structuur:
-   - tiers + tierFeatures  -> public.subscriptions (rij per tier, BOOLEAN per feature)
-   - features[...].monthlyPrice / purchasable / inDevelopment -> public.subscription_features
-   In de echte app injecteert Flask dit object serverside ({{ catalog | tojson }}).
-   Features met inDevelopment: true staan WEL in de DB maar worden NIET getoond. */
+/* "Bouw je abonnement"-wizard op de landingspagina: pure JS, geen framework.
+   De catalogus komt serverside uit Flask (public.subscription_features) en wordt
+   als window.SUBSCRIPTION_CATALOG in main.html geïnjecteerd; deze module rendert
+   alleen nog. Er zijn geen tiers meer: de bezoeker start met het basispakket
+   (base, prijs uit de DB) en kiest daar add-ons bovenop (per maand of per jaar).
+   Gratis features (free = true) zijn altijd inbegrepen. De aanvraag gaat via een
+   mailto naar subscriptions@aperiolibrum.com (geen backend). */
 
 (function () {
     "use strict";
 
-    var SUBSCRIPTION_CATALOG = {
-        tiers: {
-            starter: { displayName: "Starter", monthly: 20, yearly: 180,
-                description: "De basis voor kleine bibliotheken: boeken, leden en uitleningen." },
-            pro: { displayName: "Pro", monthly: 25, yearly: 220,
-                description: "Voor bibliotheken die willen groeien met reserveringen en statistieken." },
-            ultra: { displayName: "Ultra", monthly: 30, yearly: 275,
-                description: "Alles, inclusief Discord-koppeling en prestaties." }
-        },
-        tierOrder: ["starter", "pro", "ultra"],
-        /* public.subscriptions: feature -> { starter: bool, pro: bool, ultra: bool } */
-        tierFeatures: {
-            boeken:           { starter: true,  pro: true,  ultra: true  },
-            uitleningen:      { starter: true,  pro: true,  ultra: true  },
-            leden:            { starter: true,  pro: true,  ultra: true  },
-            reserveringen:    { starter: false, pro: true,  ultra: true  },
-            statistieken:     { starter: false, pro: true,  ultra: true  },
-            exports:          { starter: false, pro: true,  ultra: true  },
-            "e-mail_meldingen": { starter: false, pro: true, ultra: true },
-            boek_aanvragen:   { starter: false, pro: true,  ultra: true  },
-            discord:          { starter: false, pro: false, ultra: true  },
-            prestaties:       { starter: false, pro: false, ultra: true  },
-            /* Voorbeeld in-ontwikkeling: WEL in de DB, NIET in de UI */
-            slimme_aanbevelingen: { starter: false, pro: false, ultra: false }
-        },
-        /* public.subscription_features: feature -> meta */
-        features: {
-            boeken:               { label: "Boeken",                 monthlyPrice: 0,  purchasable: false, inDevelopment: false, icon: "book" },
-            uitleningen:          { label: "Uitleningen",            monthlyPrice: 0,  purchasable: false, inDevelopment: false, icon: "swap" },
-            leden:                { label: "Leden",                  monthlyPrice: 0,  purchasable: false, inDevelopment: false, icon: "users" },
-            reserveringen:        { label: "Reserveringen",          monthlyPrice: 3,  purchasable: true,  inDevelopment: false, icon: "calendar" },
-            statistieken:         { label: "Statistieken",           monthlyPrice: 4,  purchasable: true,  inDevelopment: false, icon: "chart" },
-            exports:              { label: "Exports",                monthlyPrice: 3,  purchasable: true,  inDevelopment: false, icon: "download" },
-            "e-mail_meldingen":   { label: "E-mailmeldingen",        monthlyPrice: 3,  purchasable: true,  inDevelopment: false, icon: "mail" },
-            boek_aanvragen:       { label: "Boek aanvragen",         monthlyPrice: 3,  purchasable: true,  inDevelopment: false, icon: "request" },
-            discord:              { label: "Discord",                monthlyPrice: 4,  purchasable: true,  inDevelopment: false, icon: "discord" },
-            prestaties:           { label: "Prestaties",             monthlyPrice: 5,  purchasable: true,  inDevelopment: false, icon: "trophy" },
-            slimme_aanbevelingen: { label: "Slimme aanbevelingen",   monthlyPrice: 0,  purchasable: false, inDevelopment: true,  icon: "sparkles" }
-        }
-    };
+    var SUBSCRIPTION_CATALOG = window.SUBSCRIPTION_CATALOG || null;
 
     var ICONS = {
         book:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
@@ -65,102 +27,79 @@
     };
 
     var state = {
-        step: 2,                 /* start op stap 2 zodra een tier gekozen is; hier default 2 met starter */
-        tier: "starter",
+        period: "monthly",       /* "monthly" | "yearly" */
         addons: {}               /* feature -> true/false */
     };
 
     var el = {
-        tierStep:    document.getElementById("tierStep"),
-        addonStep:   document.getElementById("addonStep"),
-        stepPill1:   document.getElementById("stepPill1"),
-        stepPill2:   document.getElementById("stepPill2"),
-        tierCards:   document.getElementById("tierCards"),
-        addonList:   document.getElementById("addonList"),
-        addonEmpty:  document.getElementById("addonEmpty"),
-        selectionLine: document.getElementById("planSelectionLine"),
-        total:       document.getElementById("planTotal"),
-        breakdown:   document.getElementById("planBreakdown"),
-        includedList: document.getElementById("includedList"),
-        cta:         document.getElementById("planCta"),
-        backToTiers: document.getElementById("backToTiers"),
-        modal:       document.getElementById("requestModal"),
-        modalRecap:  document.getElementById("modalRecap"),
-        form:        document.getElementById("requestForm"),
-        formError:   document.getElementById("formError"),
-        modalCancel: document.getElementById("modalCancel"),
-        toast:       document.getElementById("toast")
+        addonStep:     document.getElementById("addonStep"),
+        addonList:     document.getElementById("addonList"),
+        addonEmpty:    document.getElementById("addonEmpty"),
+        total:         document.getElementById("planTotal"),
+        planPer:       document.getElementById("planPer"),
+        breakdown:     document.getElementById("planBreakdown"),
+        includedList:  document.getElementById("includedList"),
+        cta:           document.getElementById("planCta"),
+        billingToggle: document.getElementById("billingToggle"),
+        modal:         document.getElementById("requestModal"),
+        modalRecap:    document.getElementById("modalRecap"),
+        form:          document.getElementById("requestForm"),
+        formError:     document.getElementById("formError"),
+        modalCancel:   document.getElementById("modalCancel"),
+        toast:         document.getElementById("toast")
     };
+    var billingOpts = el.billingToggle ? el.billingToggle.querySelectorAll(".billing-opt") : [];
 
-    /* ---- selecties ---- */
-
-    function includedInTier(feature, tier) {
-        var row = SUBSCRIPTION_CATALOG.tierFeatures[feature];
-        return !!(row && row[tier]);
-    }
+    function metaOf(feature) { return SUBSCRIPTION_CATALOG.features[feature]; }
 
     function isHidden(feature) {
-        var meta = SUBSCRIPTION_CATALOG.features[feature];
+        var meta = metaOf(feature);
         return !meta || meta.inDevelopment;
     }
 
-    /** Add-ons = koopbaar, niet in ontwikkeling, en niet al in het basistier inbegrepen. */
-    function availableAddons(tier) {
-        return Object.keys(SUBSCRIPTION_CATALOG.features).filter(function (f) {
-            var meta = SUBSCRIPTION_CATALOG.features[f];
-            return meta.purchasable && !meta.inDevelopment && !includedInTier(f, tier);
+    /** Add-ons = koopbaar, niet in ontwikkeling en niet al gratis inbegrepen. */
+    function availableAddons() {
+        return (SUBSCRIPTION_CATALOG.addons || []).filter(function (f) {
+            var meta = metaOf(f);
+            return meta && meta.purchasable && !meta.inDevelopment && !meta.free;
         });
     }
 
-    function includedFeatures(tier) {
-        return Object.keys(SUBSCRIPTION_CATALOG.tierFeatures).filter(function (f) {
-            return includedInTier(f, tier) && !isHidden(f);
+    function includedFeatures() {
+        return (SUBSCRIPTION_CATALOG.included || []).filter(function (f) {
+            return !isHidden(f);
         });
     }
+
+    /* ---- prijzen (afhankelijk van maand/jaar) ---- */
+
+    function basePrice() {
+        var base = SUBSCRIPTION_CATALOG.base || {};
+        return state.period === "yearly" ? (base.yearlyPrice || 0) : (base.monthlyPrice || 0);
+    }
+    function addonPrice(meta) { return state.period === "yearly" ? meta.yearlyPrice : meta.monthlyPrice; }
+    function perLabel() { return state.period === "yearly" ? "/jaar" : "/maand"; }
 
     function addonTotal() {
-        return availableAddons(state.tier).reduce(function (sum, f) {
-            return sum + (state.addons[f] ? SUBSCRIPTION_CATALOG.features[f].monthlyPrice : 0);
+        return availableAddons().reduce(function (sum, f) {
+            return sum + (state.addons[f] ? addonPrice(metaOf(f)) : 0);
         }, 0);
     }
 
-    function euro(n) { return "€" + n; }
-
-    /* ---- render: stap 1 ---- */
-
-    function renderTiers() {
-        el.tierCards.innerHTML = "";
-        SUBSCRIPTION_CATALOG.tierOrder.forEach(function (tierId) {
-            var t = SUBSCRIPTION_CATALOG.tiers[tierId];
-            var btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "tier-card" + (state.tier === tierId ? " is-selected" : "");
-            btn.setAttribute("role", "radio");
-            btn.setAttribute("aria-checked", state.tier === tierId ? "true" : "false");
-            btn.innerHTML =
-                '<div class="tier-card-name">' + t.displayName + "</div>" +
-                '<div class="tier-card-price">' + euro(t.monthly) + ' <small>/maand</small></div>' +
-                '<p class="tier-card-desc">' + t.description + "</p>" +
-                '<span class="tier-card-cta">' + (state.tier === tierId ? "Gekozen" : "Kiezen") + "</span>";
-            btn.addEventListener("click", function () {
-                state.tier = tierId;
-                state.addons = {};           /* add-ons opnieuw kiezen bij ander tier */
-                showStep(2);
-                renderAll();
-            });
-            el.tierCards.appendChild(btn);
-        });
+    function euro(n) {
+        var v = Math.round((n || 0) * 100) / 100;
+        return "\u20ac" + (v % 1 === 0 ? v : v.toFixed(2));
     }
 
-    /* ---- render: stap 2 ---- */
+    /* ---- render: add-ons ---- */
 
     function renderAddons() {
-        var list = availableAddons(state.tier);
+        var list = availableAddons();
         el.addonList.innerHTML = "";
         el.addonEmpty.classList.toggle("invisible", list.length > 0);
 
         list.forEach(function (feature) {
-            var meta = SUBSCRIPTION_CATALOG.features[feature];
+            var meta = metaOf(feature);
             var li = document.createElement("li");
             li.className = "addon-row";
 
@@ -172,8 +111,10 @@
             var info = document.createElement("div");
             info.className = "addon-info";
             info.innerHTML =
-                '<div class="addon-name">' + meta.label + "</div>" +
-                '<div class="addon-price">+' + euro(meta.monthlyPrice) + "/maand</div>";
+                '<div class="addon-name">' + meta.label +
+                    (meta.badge ? ' <span class="addon-badge">' + meta.badge + "</span>" : "") +
+                "</div>" +
+                '<div class="addon-price">+' + euro(addonPrice(meta)) + perLabel() + "</div>";
 
             var toggle = document.createElement("button");
             toggle.type = "button";
@@ -195,18 +136,17 @@
     }
 
     function renderSummary() {
-        var tier = SUBSCRIPTION_CATALOG.tiers[state.tier];
-        var count = availableAddons(state.tier).filter(function (f) { return state.addons[f]; }).length;
+        var baseValue = basePrice();
         var addOnSum = addonTotal();
 
-        el.selectionLine.textContent =
-            "Basistier " + tier.displayName.toLowerCase() + " + " + count + " add-on" + (count === 1 ? "" : "s") + " geselecteerd";
-        el.total.textContent = euro(tier.monthly + addOnSum);
-        el.breakdown.textContent = "Basis: " + euro(tier.monthly) + " + Add-ons: " + euro(addOnSum);
+        el.total.textContent = euro(baseValue + addOnSum);
+        el.planPer.textContent = perLabel();
+        el.breakdown.textContent =
+            "Basis " + euro(baseValue) + " + add-ons " + euro(addOnSum) + " " + perLabel();
 
         el.includedList.innerHTML = "";
-        includedFeatures(state.tier).forEach(function (feature) {
-            var meta = SUBSCRIPTION_CATALOG.features[feature];
+        includedFeatures().forEach(function (feature) {
+            var meta = metaOf(feature);
             var li = document.createElement("li");
             li.innerHTML =
                 '<span class="included-check" aria-hidden="true">' + ICONS.check + "</span>" +
@@ -216,43 +156,43 @@
     }
 
     function renderAll() {
-        renderTiers();
         renderAddons();
         renderSummary();
     }
 
-    /* ---- navigatie ---- */
+    /* ---- betaalperiode ---- */
 
-    function showStep(n) {
-        state.step = n;
-        el.tierStep.classList.toggle("invisible", n !== 1);
-        el.addonStep.classList.toggle("invisible", n !== 2);
-        el.stepPill1.classList.toggle("is-active", n === 1);
-        el.stepPill2.classList.toggle("is-active", n === 2);
-        if (n === 1) { renderTiers(); }
+    function setPeriod(period) {
+        state.period = period === "yearly" ? "yearly" : "monthly";
+        Array.prototype.forEach.call(billingOpts, function (b) {
+            b.classList.toggle("is-active", b.getAttribute("data-period") === state.period);
+        });
+        renderAll();
     }
 
-    el.stepPill1.addEventListener("click", function () { showStep(1); });
-    el.stepPill2.addEventListener("click", function () { showStep(2); });
-    el.backToTiers.addEventListener("click", function () { showStep(1); });
+    Array.prototype.forEach.call(billingOpts, function (b) {
+        b.addEventListener("click", function () { setPeriod(b.getAttribute("data-period")); });
+    });
 
     /* ---- CTA: aanvraagformulier ---- */
 
     function selectedAddonFeatures() {
-        return availableAddons(state.tier).filter(function (f) { return state.addons[f]; });
+        return availableAddons().filter(function (f) { return state.addons[f]; });
     }
 
+    function periodWord() { return state.period === "yearly" ? "jaarlijks" : "maandelijks"; }
+    function baseLabel() { return (SUBSCRIPTION_CATALOG.base || {}).label || "Abonnement"; }
+
     function openModal() {
-        var tier = SUBSCRIPTION_CATALOG.tiers[state.tier];
         var addOns = selectedAddonFeatures();
+        var label = function (f) {
+            var m = metaOf(f);
+            return m.label + " (+" + euro(addonPrice(m)) + perLabel() + ")";
+        };
         var lines = [
-            "<strong>Basistier:</strong> " + tier.displayName + " (" + euro(tier.monthly) + "/maand)",
-            "<strong>Add-ons:</strong> " + (addOns.length
-                ? addOns.map(function (f) {
-                    return SUBSCRIPTION_CATALOG.features[f].label + " (+" + euro(SUBSCRIPTION_CATALOG.features[f].monthlyPrice) + ")";
-                }).join(", ")
-                : "geen"),
-            "<strong>Totaal:</strong> " + euro(tier.monthly + addonTotal()) + "/maand"
+            "<strong>Basispakket:</strong> " + baseLabel() + " (" + euro(basePrice()) + perLabel() + ")",
+            "<strong>Add-ons:</strong> " + (addOns.length ? addOns.map(label).join(", ") : "geen"),
+            "<strong>Totaal:</strong> " + euro(basePrice() + addonTotal()) + perLabel() + " (" + periodWord() + ")"
         ];
         el.modalRecap.innerHTML = lines.join("<br>");
         el.formError.classList.add("invisible");
@@ -270,6 +210,8 @@
         if (e.target === el.modal) { closeModal(); }
     });
 
+    var REQUEST_EMAIL = "subscriptions@aperiolibrum.com";
+
     el.form.addEventListener("submit", function (e) {
         e.preventDefault();
         var email = document.getElementById("reqEmail").value.trim();
@@ -279,23 +221,38 @@
             return;
         }
 
-        var payload = {
-            library: document.getElementById("reqLibrary").value.trim() || null,
-            email: email,
-            base_tier: state.tier,
-            add_ons: selectedAddonFeatures(),
-            monthly_total: SUBSCRIPTION_CATALOG.tiers[state.tier].monthly + addonTotal(),
-            message: document.getElementById("reqMessage").value.trim() || null
-        };
+        var addOns = selectedAddonFeatures();
+        var library = document.getElementById("reqLibrary").value.trim();
+        var message = document.getElementById("reqMessage").value.trim();
+        var total = basePrice() + addonTotal();
 
-        /* In de echte app: POST /api/subscription-requests (Flask, slaat op in
-           public.subscription_requests + mailt de super-owners). De statische
-           port logt het payload en toont een bevestiging. */
-        console.log("POST /api/subscription-requests", payload);
+        var lines = [
+            "Basispakket: " + baseLabel() + " (" + euro(basePrice()) + perLabel() + ")",
+            "Betaalperiode: " + periodWord(),
+            "Add-ons: " + (addOns.length
+                ? addOns.map(function (f) {
+                    var m = metaOf(f);
+                    return m.label + " (+" + euro(addonPrice(m)) + perLabel() + ")";
+                }).join(", ")
+                : "geen"),
+            "Totaal: " + euro(total) + perLabel(),
+            "",
+            "Bibliotheek: " + (library || "-"),
+            "Contact e-mail: " + email
+        ];
+        if (message) { lines.push("", "Bericht:", message); }
+
+        /* Geen backend: de aanvraag gaat via het e-mailprogramma van de bezoeker
+           naar subscriptions@aperiolibrum.com. */
+        var mailto = "mailto:" + REQUEST_EMAIL +
+            "?subject=" + encodeURIComponent("Aanvraag abonnement: " + baseLabel()) +
+            "&body=" + encodeURIComponent(lines.join("\n"));
+
+        window.location.href = mailto;
 
         closeModal();
         el.form.reset();
-        showToast("Aanvraag verstuurd! We nemen snel contact op.");
+        showToast("Je e-mailprogramma opent met de aanvraag.");
     });
 
     function showToast(text) {
@@ -306,6 +263,9 @@
 
     /* ---- init ---- */
 
+    /* Zonder catalogus (leeg/DB-fout) of zonder de wizard-DOM niets doen, zodat
+       de landingspagina niet met JS-fouten blijft zitten. */
+    if (!SUBSCRIPTION_CATALOG || !SUBSCRIPTION_CATALOG.features || !el.addonStep) { return; }
+
     renderAll();
-    showStep(2);
 })();
