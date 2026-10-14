@@ -66,6 +66,50 @@ jobs:
                 --symmetric --cipher-algo AES256 \
                 > "$YEAR/$MONTH/$DAY.sql.gpg"
 
+      - name: "Opschonen (retentie: 50 nieuwste + laatste van elke maand)"
+        # Bewaar de 50 meest recente dagelijkse back-ups, PLUS voor altijd de
+        # laatste back-up van elke maand (maandsnapshot). Al het overige wordt
+        # verwijderd. Bestandsnamen zijn `YYYY/MM/DD.sql.gpg`, dus lexicaal
+        # sorteren = chronologisch sorteren.
+        run: |
+          set -euo pipefail
+          all_list="$(find . -type f -name '*.sql.gpg' | sort)"
+          if [ -z "$all_list" ]; then
+            echo "Geen back-ups gevonden om op te schonen."
+            exit 0
+          fi
+          total=$(printf '%s\n' "$all_list" | grep -c .)
+
+          # 1. De 50 nieuwste dagelijkse back-ups.
+          newest="$(printf '%s\n' "$all_list" | tail -n 50)"
+
+          # 2. Voor altijd de laatste back-up van elke maand. De lijst is
+          #    gesorteerd (YYYY/MM/DD), dus de laatst gezette regel per maand
+          #    is de hoogste dag van die maand.
+          monthly="$(printf '%s\n' "$all_list" | awk -F/ '{ k=$2"/"$3; last[k]=$0 } END { for (k in last) print last[k] }')"
+
+          # 3. Bepaal de bewaarset en verwijder de rest.
+          keep_file="$(mktemp)"
+          list_file="$(mktemp)"
+          printf '%s\n' "$all_list" > "$list_file"
+          { printf '%s\n' "$newest"; printf '%s\n' "$monthly"; } | sed '/^$/d' | sort -u > "$keep_file"
+
+          removed=0
+          kept=0
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            if grep -Fqx -- "$f" "$keep_file"; then
+              kept=$((kept + 1))
+            else
+              rm -- "$f"
+              removed=$((removed + 1))
+            fi
+          done < "$list_file"
+          rm -f "$keep_file" "$list_file"
+          echo "Retentie: $total back-ups gezien, $removed opgeruimd, $kept bewaard."
+          # Staged de verwijderingen; de git-auto-commit-action commit ze mee.
+          git add -u
+
       - name: Sla versleutelde back-up op in GitHub (Private Commit)
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
