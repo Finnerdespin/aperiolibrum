@@ -141,4 +141,4 @@ if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0")
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1", host="0.0.0.0")

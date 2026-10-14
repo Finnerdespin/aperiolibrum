@@ -35,7 +35,7 @@ from python.achievements import (
     award_loan_xp,
 )
 
-from ._shared import api_routes, csrf, limiter, logger
+from ._shared import api_routes, csrf, limiter, logger, set_active_library
 from ._constants import *
 
 
@@ -63,7 +63,7 @@ def login_form_handler_1():
         """
         sql_execute(query, (token, name_db, LIBRARY_SESSION_MAX_AGE_DAYS))
 
-        session["library"] = name_db
+        set_active_library(name_db)
         return jsonify({"status": "success", "library": name_db, "token": token}), 200
 
     except Exception:
@@ -89,7 +89,7 @@ def login_session():
         if not rows:
             return jsonify({"status": "fail", "message": "Sessie verlopen of ongeldig"}), 401
 
-        session["library"] = rows[0][0]
+        set_active_library(rows[0][0])
         result = {"status": "success", "library": rows[0][0]}
         if rows[0][1]:
             result["user_name"] = rows[0][1]
@@ -160,10 +160,10 @@ def _check_credentials(library, email, password):
         rows = sql_command(query, (email,))
     except Exception:
         logger.exception("Database error bij _check_credentials")
-        return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401)
+        return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je e-mailadres en wachtwoord."}), 401)
 
     if not rows:
-        return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Check de inloggegevens."}), 401)
+        return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je e-mailadres en wachtwoord."}), 401)
 
     user_uuid, full_name, role, is_beta_tester, can_report, hashed_password, failed_attempts, locked_until = rows[0]
 
@@ -177,7 +177,7 @@ def _check_credentials(library, email, password):
 
     has_password = hashed_password is not None and str(hashed_password).strip() not in ("", "NULL")
     if not has_password:
-        return None, (jsonify({"status": "fail", "message": "Dit account heeft nog geen wachtwoord. Voltooi eerst je registratie."}), 401)
+        return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je e-mailadres en wachtwoord."}), 401)
 
     if isinstance(hashed_password, str):
         hashed_password = hashed_password.encode("utf-8")
@@ -203,7 +203,7 @@ def _check_credentials(library, email, password):
 
         if new_locked:
             return None, (jsonify({"status": "fail", "message": f"Te veel mislukte pogingen. Account geblokkeerd voor {FAILED_LOGIN_LOCK_MINUTES} minuten."}), 429)
-        return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je wachtwoord."}), 401)
+        return None, (jsonify({"status": "fail", "message": "Inloggen mislukt. Controleer je e-mailadres en wachtwoord."}), 401)
 
     try:
         reset_q = sql.SQL("UPDATE {0} SET failed_login_attempts = 0, locked_until = NULL WHERE uuid = %s").format(
