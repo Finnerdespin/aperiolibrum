@@ -48,6 +48,7 @@ def secret_members():
     if not library:
         return jsonify({"status": "fail", "message": "Geen bibliotheek opgegeven"}), 400
 
+    set_current_library(library)
     try:
         query = sql.SQL("SELECT uuid, {0}, hashed_password, can_report FROM {1} ORDER BY last_name NULLS LAST, first_name").format(
             full_name_sql(),
@@ -82,6 +83,7 @@ def secret_generate_link():
     if not library or not user_uuid:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
+    set_current_library(library)
     try:
         query = sql.SQL("SELECT uuid, hashed_password FROM {0} WHERE uuid = %s").format(find_table("db_users", library))
         rows = sql_command(query, (user_uuid,))
@@ -125,6 +127,7 @@ def secret_can_report():
     if not library or not user_uuid:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
+    set_current_library(library)
     try:
         query = sql.SQL("SELECT uuid FROM {0} WHERE uuid = %s").format(find_table("db_users", library))
         rows = sql_command(query, (user_uuid,))
@@ -169,6 +172,7 @@ def secret_verify_login():
         if now > exp:
             return jsonify({"status": "fail", "message": "Deze link is verlopen."}), 410
 
+        set_current_library(t_library)
         user, fail = _check_credentials(t_library, email, password)
         if fail:
             response, status = fail

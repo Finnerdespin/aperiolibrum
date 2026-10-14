@@ -31,16 +31,23 @@ def clear_current_library():
     _current_library.set(None)
 
 def _set_rls_context(cur):
-    """Voert SET ROLE + SET LOCAL app.current_library uit voor RLS."""
+    """Voert SET ROLE + SET LOCAL app.current_library uit voor RLS.
+
+    Er wordt ALTIJD naar de beperkte `app_role` geschakeld, ook zonder
+    bibliotheek-context. Zonder deze stap draaien queries als de superuser/
+    table-owner (BYPASSRLS), waardoor de row-level policies niet meetellen:
+    een aanvraag zonder (juiste) bibliotheek zou dan alle rijen van alle
+    bibliotheken kunnen lezen. Met `app.current_library = ''` zijn de policies
+    fail-closed (0 rijen) totdat `set_current_library()` de juiste naam zet.
+    """
     conn = cur.connection
     if getattr(conn, "prepare_threshold", None) is not None:
         # Server-side prepared statements (psycopg3) kunnen bij pool-hergebruik
         # met SET ROLE leiden tot DuplicatePreparedStatement; hou ze uit.
         conn.prepare_threshold = None
-    lib = _current_library.get()
-    if lib:
-        cur.execute("SET ROLE app_role")
-        cur.execute(sql.SQL("SET LOCAL app.current_library = {}").format(sql.Literal(lib)))
+    lib = _current_library.get() or ""
+    cur.execute("SET ROLE app_role")
+    cur.execute(sql.SQL("SET LOCAL app.current_library = {}").format(sql.Literal(lib)))
 
 _pool = None
 _pool_lock = threading.Lock()
