@@ -62,6 +62,11 @@ def get_pool():
                     min_size=2,
                     max_size=10,
                     timeout=10.0,
+                    # Verbindingen recyclen vóór de Supabase-pooler/loadbalancer ze
+                    # zelf sluit, zodat een doodgetrokken verbinding niet bij de
+                    # volgende query klapt ("SSL error: decryption failed").
+                    max_lifetime=1800.0,
+                    max_idle=300.0,
                     kwargs={"prepare_threshold": None},
                 )
     return _pool
@@ -84,14 +89,17 @@ def _with_retry(operation):
 
 def sql_command(query, params=None):
     """Voert een single-shot SQL-commando uit en geeft de verbinding gegarandeerd direct vrij."""
-    with get_pool().connection(timeout=10) as conn:
-        with conn.transaction():
-            with conn.cursor() as cur:
-                _set_rls_context(cur)
-                cur.execute(query, params or ())
-                if cur.description:
-                    return cur.fetchall()
-                return []
+    def run():
+        with get_pool().connection(timeout=10) as conn:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    _set_rls_context(cur)
+                    cur.execute(query, params or ())
+                    if cur.description:
+                        return cur.fetchall()
+                    return []
+
+    return _with_retry(run)
 
 
 def sql_execute(sql_query, params=()):

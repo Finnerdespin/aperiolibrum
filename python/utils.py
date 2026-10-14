@@ -200,39 +200,15 @@ def library_beta_always_on(library):
 
 
 def subscription_allows(feature, library=None):
-    """Server-side feature-gate.
+    """Feature-gating zonder abonnementstiers (fail-open).
 
-    Een feature is toegestaan als die gratis is (`free = true` in
-    `public.subscription_features`) of als de bibliotheek er een entitlement voor
-    heeft (`public.library_features.enabled`). Zonder gratis- of gekochte feature
-    is de uitkomst fail-closed: False. Ontbreekt `library`, dan valt die terug op
-    de sessie. Zie test/add_library_features.py voor de tabel + grandfathering.
+    Sinds het verdwijnen van `public.subscriptions` is er geen server-side paywall
+    meer: features met `free = true` in `public.subscription_features` zijn altijd
+    inbegrepen, en voor betaalde add-ons bestaat (nog) geen aankoopregistratie, dus
+    alles is toegestaan. De functie blijft bestaan als aanknopingspunt voor latere
+    gating en zodat de bestaande call-sites niet hoeven te veranderen.
     """
-    if library is None:
-        library = session.get("library")
-    try:
-        rows = sql_command(
-            "SELECT free FROM public.subscription_features WHERE feature = %s",
-            (feature,),
-        )
-    except Exception:
-        logger.exception("Database error bij subscription_allows")
-        return False
-    if not rows:
-        return False
-    if rows[0][0]:
-        return True
-    if not library:
-        return False
-    try:
-        ent = sql_command(
-            "SELECT enabled FROM public.library_features WHERE library = %s AND feature = %s",
-            (library, feature),
-        )
-    except Exception:
-        logger.exception("Database error bij subscription_allows (entitlement)")
-        return False
-    return bool(ent and ent[0][0])
+    return True
 
 
 # Alle abonnement-/add-on-config staat in de DB (public.subscription_features):
