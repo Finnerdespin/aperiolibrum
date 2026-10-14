@@ -16,6 +16,42 @@ LIBRARY_ERROR_DESCRIPTIONS = {
     405: "This action is not allowed",
 }
 
+SENSITIVE_HEADER_NAMES = {
+    "cookie", "set-cookie", "authorization", "proxy-authorization",
+    "x-csrftoken", "x-api-key", "x-auth-token",
+}
+SENSITIVE_FIELD_FRAGMENTS = (
+    "password", "passwd", "secret", "token", "apikey", "api_key",
+    "authorization", "cookie", "credential",
+)
+
+
+def _is_sensitive_field(key):
+    key = str(key).lower()
+    return any(fragment in key for fragment in SENSITIVE_FIELD_FRAGMENTS)
+
+
+def _redact_object(obj):
+    if isinstance(obj, dict):
+        return {k: ("[redacted]" if _is_sensitive_field(k) else _redact_object(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_redact_object(item) for item in obj]
+    return obj
+
+
+def _redact_body(body):
+    """Vervangt gevoelige velden in een (JSON-)requestbody vóór logging."""
+    if not body:
+        return body
+    try:
+        parsed = json.loads(body)
+    except (TypeError, ValueError):
+        return body
+    try:
+        return json.dumps(_redact_object(parsed), ensure_ascii=False)
+    except (TypeError, ValueError):
+        return body
+
 
 def discord_error_payload(status_code, ip, target_url, full_request, full_response):
     """Bouwt het Discord webhook payload op uit het discord_error template."""
@@ -42,13 +78,21 @@ def discord_error_payload(status_code, ip, target_url, full_request, full_respon
 
 
 def build_full_request():
-    """Bouwt een tekstuele weergave van het huidige verzoek."""
+    """Bouwt een tekstuele weergave van het huidige verzoek, zonder secrets.
+
+    De preview gaat naar Discord; headers met cookies/tokens en wachtwoord-
+    en tokenvelden in de body worden vervangen voordat ze gelogd worden.
+    """
     lines = [f"{request.method} {request.url}"]
-    lines += [f"{k}: {v}" for k, v in request.headers.items()]
+    lines += [
+        f"{k}: {'[redacted]' if k.lower() in SENSITIVE_HEADER_NAMES else v}"
+        for k, v in request.headers.items()
+    ]
     try:
         body = request.get_data(as_text=True)
     except Exception:
         body = ""
+    body = _redact_body(body)
     if body:
         lines.append("")
         lines.append(body)

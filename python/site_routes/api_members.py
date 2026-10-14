@@ -171,6 +171,19 @@ def update_member_info(user_uuid):
     email = normalize_email(email)
 
     try:
+        rows = sql_command(
+            sql.SQL("SELECT code, role FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
+            (user_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Lid niet gevonden"}), 404
+        current_code, target_role = rows[0][0], rows[0][1]
+
+        actor_rank = roles.get(str(session.get("user_role")), 0)
+        target_rank = roles.get(str(target_role), 0)
+        if target_rank > actor_rank:
+            return jsonify({"status": "fail", "message": "Je kunt de gegevens van een lid met een hogere rol niet wijzigen"}), 403
+
         suffix = load_email_suffix(library)
         if email:
             if not email_allowed(email, suffix):
@@ -178,14 +191,8 @@ def update_member_info(user_uuid):
             if email_conflict(library, email, exclude_uuid=user_uuid):
                 return jsonify({"status": "fail", "message": "Er bestaat al een account met dit e-mailadres."}), 409
 
-        rows = sql_command(
-            sql.SQL("SELECT code FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
-            (user_uuid,),
-        )
-        if not rows:
-            return jsonify({"status": "fail", "message": "Lid niet gevonden"}), 404
         if not code:
-            code = rows[0][0]
+            code = current_code
 
         sql_execute(
             sql.SQL("UPDATE {0} SET first_name = %s, middle_name = %s, last_name = %s, code = %s, email = %s WHERE uuid = %s").format(

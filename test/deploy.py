@@ -102,21 +102,24 @@ def main():
     if not pr_title:
         pr_title = commit_msg
 
-    # 1. Commit + push
-    run(["git", "add", "-A"])
-    run(["git", "commit", "-m", commit_msg])
-    print(f"[OK] Gecommit op development: {commit_msg}")
-
-    run(["git", "push", "origin", "development"])
-    print("[OK] Pushed naar development")
-
-    # 2. Token + repo info
+    # 1. Token + repo info (vóór de push). De git-remote bevat bewust géén
+    #    token (zie security review C1); git push/fetch gebruiken GITHUB_TOKEN
+    #    uit .env via een tijdelijke, niet-opgeslagen URL.
     token = os.environ.get("GITHUB_TOKEN")
     if not token:
         sys.exit("GITHUB_TOKEN niet gevonden in .env")
     remote = run(["git", "ls-remote", "--get-url", "origin"], check=False) or "https://github.com/Finnerdespin/aperiolibrum.git"
     owner, repo = api_base_from_remote(remote)
     api = f"https://api.github.com/repos/{owner}/{repo}"
+    push_url = f"https://x-access-token:{token}@github.com/{owner}/{repo}.git"
+
+    # 2. Commit + push
+    run(["git", "add", "-A"])
+    run(["git", "commit", "-m", commit_msg])
+    print(f"[OK] Gecommit op development: {commit_msg}")
+
+    run(["git", "push", push_url, "development"])
+    print("[OK] Pushed naar development")
 
     head_ref = "development"
 
@@ -162,8 +165,7 @@ def main():
         print(f"[OK] PR #{pr_number} gemerged op main: {pr_title}")
 
     # 6. haal main + development lokaal op (sync na merge op GitHub)
-    run(["git", "fetch", "origin", "main"])
-    run(["git", "fetch", "origin", "development"])
+    run(["git", "fetch", push_url, "main:refs/remotes/origin/main", "development:refs/remotes/origin/development"])
     print("[OK] Klaar. main is gemerged en lokaal bijgewerkt.")
 
 

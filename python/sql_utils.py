@@ -64,8 +64,6 @@ def _with_retry(operation):
     """Voert een operatie uit en returnt netwerkfouten zónder de pool uit te putten."""
     max_retries = 3
     for attempt in range(max_retries):
-        stats = get_pool().get_stats()
-        print(f"Pool status: {stats}")
         try:
             return operation()
         except (psycopg.OperationalError, psycopg.InterfaceError) as e:
@@ -79,12 +77,6 @@ def _with_retry(operation):
 
 def sql_command(query, params=None):
     """Voert een single-shot SQL-commando uit en geeft de verbinding gegarandeerd direct vrij."""
-    if hasattr(get_pool, "get_stats"):
-        stats = get_pool().get_stats()
-        logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
-
-    print(f"Pool status: {get_pool().get_stats()}")
-
     with get_pool().connection(timeout=10) as conn:
         with conn.transaction():
             with conn.cursor() as cur:
@@ -97,10 +89,6 @@ def sql_command(query, params=None):
 
 def sql_execute(sql_query, params=()):
     """Voert een SQL query uit die de database wijzigt (INSERT/UPDATE/DELETE)."""
-    if hasattr(get_pool, "get_stats"):
-        stats = get_pool().get_stats()
-        logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
-
     def run():
         with get_pool().connection(timeout=10) as conn:
             with conn.transaction():
@@ -114,10 +102,6 @@ def sql_execute(sql_query, params=()):
 
 def sql_transaction(queries):
     """Voert meerdere SQL queries uit in één transactie met automatische rollback bij fouten."""
-    if hasattr(get_pool, "get_stats"):
-        stats = get_pool().get_stats()
-        logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
-
     def run():
         results = []
         with get_pool().connection(timeout=10) as conn:
@@ -137,10 +121,6 @@ def sql_transaction(queries):
 
 def sql_transaction_bulk(steps):
     """Voert meerdere stappen in één transactie uit met executemany ondersteuning."""
-    if hasattr(get_pool, "get_stats"):
-        stats = get_pool().get_stats()
-        logger.info(f"[POOL DEBUG] In gebruik: {stats.get('connections_in_use')} / Max: 20")
-
     def run():
         with get_pool().connection(timeout=10) as conn:
             with conn.transaction():

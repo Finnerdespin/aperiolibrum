@@ -173,6 +173,43 @@ def _suggested_book_code(library, name, genre):
                 return f"{prefix}{next_code(find_table('books', library), prefix)}"
     return None
 
+MAX_COVER_BYTES = 5 * 1024 * 1024
+_COVER_SIGNATURES = (
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"GIF87a", "image/gif"),
+    (b"GIF89a", "image/gif"),
+)
+
+
+def _detect_image_mime(data):
+    """Bepaalt het afbeeldingstype aan de hand van de magic bytes (of None)."""
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    for signature, mime in _COVER_SIGNATURES:
+        if data.startswith(signature):
+            return mime
+    return None
+
+
+def _validated_cover(cover_file):
+    """Leest en valideert een geüploade cover.
+
+    Vertrouwt niet op het door de client opgegeven MIME-type: het type wordt
+    bepaald uit de magic bytes en er geldt een maximale bestandsgrootte.
+    Geeft (bytes, mime) terug, of (None, None) als het bestand onbruikbaar is.
+    """
+    if not cover_file or not cover_file.filename:
+        return None, None
+    img_bytes = cover_file.read(MAX_COVER_BYTES + 1)
+    if not img_bytes or len(img_bytes) > MAX_COVER_BYTES:
+        return None, None
+    mime = _detect_image_mime(img_bytes)
+    if not mime:
+        return None, None
+    return img_bytes, mime
+
+
 @api_routes.route("/api/books/suggest-code", methods=["GET"])
 def suggest_book_code():
     library = session.get("library")
@@ -225,10 +262,9 @@ def create_book():
     if cover_file and cover_file.filename:
         try:
             from python.storage import upload_book_cover
-            img_bytes = cover_file.read()
-            mime = cover_file.mimetype or "image/jpeg"
-            if img_bytes and (mime or "").lower().startswith("image/"):
-                public_url = upload_book_cover(book_uuid, img_bytes, mime)
+            img_bytes, cover_mime = _validated_cover(cover_file)
+            if img_bytes:
+                public_url = upload_book_cover(book_uuid, img_bytes, cover_mime)
                 sql_execute(
                     sql.SQL("UPDATE {0} SET cover_url = %s WHERE uuid = %s").format(find_table("books", library)),
                     (public_url, book_uuid),
@@ -303,10 +339,9 @@ def edit_book(book_uuid):
     if cover_file and cover_file.filename:
         try:
             from python.storage import upload_book_cover
-            img_bytes = cover_file.read()
-            mime = cover_file.mimetype or "image/jpeg"
-            if img_bytes and (mime or "").lower().startswith("image/"):
-                public_url = upload_book_cover(book_uuid, img_bytes, mime)
+            img_bytes, cover_mime = _validated_cover(cover_file)
+            if img_bytes:
+                public_url = upload_book_cover(book_uuid, img_bytes, cover_mime)
                 sql_execute(
                     sql.SQL("UPDATE {0} SET cover_url = %s WHERE uuid = %s").format(find_table("books", library)),
                     (public_url, book_uuid),
