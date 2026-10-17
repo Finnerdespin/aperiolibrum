@@ -34,6 +34,7 @@ def inject_session_context():
         "role": session.get("user_role"),
         "user_name": session.get("user_name"),
         "user_uuid": session.get("user"),
+        "subscription_allows": subscription_allows,
     }
 
 

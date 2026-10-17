@@ -1,6 +1,6 @@
 from flask.wrappers import Response
 from datetime import datetime, timezone, timedelta
-from flask import session, request
+from flask import session, request, g
 from psycopg import sql
 import secrets as _secrets
 from python.mail import send_email
@@ -200,23 +200,92 @@ def library_beta_always_on(library):
 
 
 def subscription_allows(feature, library=None):
-    """Feature-gating zonder abonnementstiers (fail-open).
+    """Feature-gating voor gratis features en betaalde add-ons.
 
-    Sinds het verdwijnen van `public.subscriptions` is er geen server-side paywall
-    meer: features met `free = true` in `public.subscription_features` zijn altijd
-    inbegrepen, en voor betaalde add-ons bestaat (nog) geen aankoopregistratie, dus
-    alles is toegestaan. De functie blijft bestaan als aanknopingspunt voor latere
-    gating en zodat de bestaande call-sites niet hoeven te veranderen.
+    Een feature is toegestaan als:
+      * er geen rij voor bestaat in `public.subscription_features` (onbekende
+        feature, fail-open zodat bestaande features niet stukgaan);
+      * `free = true` staat (altijd inbegrepen);
+      * `in_development = true` staat (nog niet in de verkoop);
+      * `purchasable = false` staat (geen add-on);
+      * de bibliotheek de add-on heeft aangeschaft via `all_dbs.add_ons`.
+
+    `all_dbs.add_ons` is een JSONB-lijst met feature-sleutels: de add-on wordt
+    per bibliotheek gekocht, niet per gebruiker. Feature-config en add-on-lijst
+    worden per request gecached op `flask.g`.
     """
-    return True
+    library = library or session.get("library")
+    if not library:
+        return False
+
+    cache = _subscription_cache()
+    key = (library, feature)
+    if key not in cache:
+        cache[key] = _subscription_feature_allowed(feature, library)
+    return cache[key]
 
 
-# Alle abonnement-/add-on-config staat in de DB (public.subscription_features):
-# free (altijd inbegrepen), purchasable (betaalde add-on), monthly_pricing/
-# yearly_pricing, badge, in_development (true = niet tonen) en icon. De prijs van
-# het basispakket staat in de meta-rij `feature = 'tier'` (display_name
-# 'Abonnement'). Zie test/remove_subscription_tiers.py (free-kolom) en
-# test/add_subscription_feature_meta.py (add-on-meta).
+def _subscription_cache():
+    """Per-request cache voor `subscription_allows` (zonder app-context: lege dict)."""
+    try:
+        cache = getattr(g, "_subscription_cache", None)
+        if cache is None:
+            cache = {}
+            g._subscription_cache = cache
+        return cache
+    except RuntimeError:
+        return {}
+
+
+def _subscription_feature_allowed(feature, library):
+    """Lost de toelatingsregels op voor één feature."""
+    try:
+        rows = sql_command(
+            "SELECT free, purchasable, in_development FROM public.subscription_features WHERE feature = %s",
+            (feature,),
+        )
+    except Exception:
+        logger.exception("Database error bij subscription_allows")
+        return True
+
+    if not rows:
+        return True
+
+    free, purchasable, in_development = (bool(rows[0][0]), bool(rows[0][1]), bool(rows[0][2]))
+    if free or in_development or not purchasable:
+        return True
+    return feature in _library_add_ons(library)
+
+
+def _library_add_ons(library):
+    """Geeft de set gekochte add-on-sleutels van een bibliotheek terug."""
+    try:
+        rows = sql_command("SELECT add_ons FROM all_dbs WHERE name_db = %s", (library,))
+    except Exception:
+        logger.exception("Database error bij _library_add_ons")
+        return set()
+
+    if not rows or rows[0][0] is None:
+        return set()
+
+    value = rows[0][0]
+    if isinstance(value, str):
+        try:
+            value = _json.loads(value)
+        except ValueError:
+            logger.warning("Ongeldige add_ons-waarde voor bibliotheek %s", library)
+            return set()
+    if isinstance(value, (list, tuple, set)):
+        return {str(item) for item in value}
+    return set()
+
+
+# Alle abonnement-/add-on-config staat in de DB: `public.subscription_features`
+# bevat per feature free (altijd inbegrepen), purchasable (betaalde add-on),
+# monthly_pricing/yearly_pricing, badge, in_development (true = niet tonen) en
+# icon. Welke add-ons een bibliotheek daadwerkelijk gekocht heeft, staat in de
+# JSONB-lijst `all_dbs.add_ons`; `subscription_allows()` vergelijkt die twee.
+# De prijs van het basispakket staat in de meta-rij `feature = 'tier'`.
 
 
 def subscription_catalog():
