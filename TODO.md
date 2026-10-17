@@ -1,6 +1,16 @@
 # TODO – Bug fixes (open GitHub issues)
 
-Laatst bijgewerkt: 2026-09-24
+Laatst bijgewerkt: 2026-10-17
+
+## Friends-systeem (betaalde add-on `vrienden`) — UITGEVOERD 2026-10-17
+- Nieuwe per-bibliotheek tabellen `friendships`, `friend_requests`, `book_recommendations` (RLS + FORCE, policy `library_isolation`, grants voor `app_role` + `backup_readonly`). Migratiescript `test/create_friends_tables.py` (gitignored, idempotent).
+- Nieuwe kolom `all_dbs.add_ons` (JSONB, default `[]`) met de actieve add-on-sleutels per bibliotheek; `public.subscription_features` kreeg de rij `vrienden` (free=false, purchasable=true, 1.00/7.00, badge 'Nieuw').
+- `subscription_allows()` (python/utils.py) is **niet langer fail-open**: echte gating via `all_dbs.add_ons`. `boek_aanvragen` blijft vrij via `in_development=true`.
+- Nieuwe modules `python/site_routes/api_friends.py` + `pages_social.py`, `templates/friends/main.html`, `static/js/pages/friends.js`; nav-link in `base.html` (gegate).
+- ⚠️ **Data-wijziging in de live DB** (in afwijking van de regel hieronder), expliciet goedgekeurd door de gebruiker. TESTBIB heeft de add-on; `Groenhout Kasteel` (nog) niet.
+
+## Ideeën (nog niets mee gedaan)
+- **pollinations.ai** — enkel een idee. Pollinations biedt gratis AI-beeldgeneratie; mogelijk bruikbaar voor bv. automatisch gegenereerde boekcovers of illustraties. Niet geïmplementeerd.
 
 ## Werkwijze / afspraken
 - User-keuze: **geen data-wijzigingen in de live DB**. Alles over bekende data-fouten staat hieronder (TODO), niet zelf uitvoeren zonder uitdrukkelijke go.

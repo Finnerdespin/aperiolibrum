@@ -39,12 +39,14 @@ from . import api_genres
 from . import api_books
 from . import api_import
 from . import api_book_requests
+from . import api_friends
 from . import api_webhooks
 
 # HTML-pagina's
 from . import pages_public
 from . import pages_auth
 from . import pages_catalog
+from . import pages_social
 from . import pages_dashboard
 from . import pages_loans
 from . import pages_export_books

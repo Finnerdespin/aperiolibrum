@@ -58,6 +58,12 @@
                 {{ icons.icon('plus-circle') }}
                 <span>Boek aanvragen</span>
             </a>
+            {%- if subscription_allows('vrienden') %}
+                <a href="/friends/" class="nav-btn {{ 'active' if active == 'friends' }}">
+                    {{ icons.icon('users') }}
+                    <span>Vrienden</span>
+                </a>
+            {%- endif %}
             {%- if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <hr class="sidebar-divider">
                 <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">

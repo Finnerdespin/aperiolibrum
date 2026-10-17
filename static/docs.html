@@ -215,12 +215,14 @@ python/
     api_genres.py           Genre-CRUD
     api_import.py           Import vanuit Excel (boeken, leden, genres)
     api_book_requests.py    Boek-aanvragen
+    api_friends.py          Vrienden: vriendenlijst, verzoeken, aanbevelingen (add-on 'vrienden')
     api_misc.py             robots.txt, demoboeken, bibliotheeklijst, instellingen, retentie
     api_webhooks.py         GitHub-webhook voor issues
     pages_public.py         Landingspagina, ping, docs
     pages_auth.py           Login/register/verificatielink-pagina, bug-melder
     pages_catalog.py        Boeken, genres, leden, profiel, prestaties
     pages_dashboard.py      Dashboard, reserveringen, aanvragen, instellingen, historie
+    pages_social.py         Vriendenpagina (/friends/)
     pages_loans.py          Uitlenen/terugbrengen/verlengen (pagina's)
     pages_export_*.py       CSV/JSON/PDF-exporten (boeken, leden, uitleneningen)
   utils.py                 Sessie-hulpjes, rollen, e-mailchecks, client-ip, logincode-verzending
@@ -251,7 +253,7 @@ css/01-base.css ...       13 CSS-bestanden, max. 500 regels elk; 01-11 app,
     <p class="lead">Elke bibliotheek heeft per domein een eigen tabel. De tabelnaam wordt veilig opgebouwd met <code>sql.Identifier("schema", library)</code>, zodat bibliotheeknamen nooit ge&iuml;njecteerd kunnen worden.</p>
     <table>
         <tr><th>Tabel</th><th>Inhoud</th></tr>
-        <tr><td><code>all_dbs</code></td><td>Register van alle bibliotheken: naam, instellingen (book_code_system, email_suffix, discord_webhook)</td></tr>
+        <tr><td><code>all_dbs</code></td><td>Register van alle bibliotheken: naam, instellingen (book_code_system, email_suffix, discord_webhook) en <code>add_ons</code> &mdash; JSONB-array met de actieve betaalde add-on-sleutels per bibliotheek (bv. <code>["vrienden"]</code>), gelezen door <code>subscription_allows()</code></td></tr>
         <tr><td><code>library_sessions</code></td><td>Sessietokens uit loginstap 1 (bibliotheek ontgrendelen), max. 30 dagen geldig</td></tr>
         <tr><td><code>db_users.&lt;library&gt;</code></td><td>Leden: uuid, naam, rol, code, e-mail, hashed_password, use_password, missed, login_code(+ip/expiry). <code>avatar_url</code> is de <strong>publieke Supabase Storage-URL</strong>; de foto zelf ligt in bucket <code>profile_pictures</code> (objectnaam = <code>user_uuid</code>).</td></tr>
         <tr><td><code>books.&lt;library&gt;</code></td><td>Boeken: uuid, name, genre, state (available/loaned/reserved), code, cover_url, isbn. <code>cover_url</code> is altijd een <strong>publieke Supabase Storage-URL</strong> (bucket <code>book_covers</code>, objectnaam = <code>book_uuid</code>); de cover wordt bij het aanmaken van een boek als bestand ge&uuml;pload.</td></tr>
@@ -260,6 +262,9 @@ css/01-base.css ...       13 CSS-bestanden, max. 500 regels elk; 01-11 app,
         <tr><td><code>reservations.&lt;library&gt;</code></td><td>Reserveringen met status en missed-teller</td></tr>
         <tr><td><code>book_requests.&lt;library&gt;</code></td><td>Boekaanvragen: (uuid, title, author, status open/gekocht/geweigerd, requested_by, created_at). Aanvragers en beheerders kunnen verwijderen; beheerders wijzigen de status</td></tr>
         <tr><td><code>book_request_votes.&lt;library&gt;</code></td><td>Stemmen per aanvraag: (id, request_uuid, user_uuid) met unieke-index op (request_uuid, user_uuid) zodat elke lener maximaal &eacute;&eacute;n stem per aanvraag uitbrengt</td></tr>
+        <tr><td><code>friendships.&lt;library&gt;</code></td><td>Vriendschappen (add-on <code>vrienden</code>): (id, user_a, user_b, created_at) met <code>CHECK (user_a &lt; user_b)</code> en <code>UNIQUE(user_a,user_b)</code>, zodat elke vriendschap &eacute;&eacute;n rij is en de volgorde vastligt</td></tr>
+        <tr><td><code>friend_requests.&lt;library&gt;</code></td><td>Vriendverzoeken: (id, sender_uuid, receiver_uuid, status pending/accepted/declined, created_at, decided_at). Parti&euml;le unieke index <code>(sender_uuid, receiver_uuid) WHERE status='pending'</code> voorkomt dubbele open verzoeken</td></tr>
+        <tr><td><code>book_recommendations.&lt;library&gt;</code></td><td>Boekaanbevelingen tussen vrienden: (id, sender_uuid, receiver_uuid, book_uuid, note, created_at, read_at)</td></tr>
         <tr><td><code>achievements.&lt;library&gt;</code></td><td>Prestaties per lid: (user_uuid, achievement_key, earned_at, xp). RLS-policy per bibliotheek; catalogus staat in <code>python/achievements.py</code></td></tr>
         <tr><td><code>xp_log.&lt;library&gt;</code></td><td>XP-regels buiten prestaties: (id, user_uuid, amount, reason, created_at) voor XP per uitlening en handmatige aanpassingen. RLS-policy per bibliotheek</td></tr>
         <tr><td><code>xp_boosts.&lt;library&gt;</code></td><td>Actieve XP-boost per lid: &eacute;&eacute;n rij per user_uuid (uniek) met (multiplier, source, expires_at). RLS-policy per bibliotheek; zie <code>add_xp_boost()</code>/<code>get_xp_multiplier()</code></td></tr>
@@ -402,7 +407,9 @@ ConnectionPool(
     <h3>Exports</h3>
     <p><code>/export/{books,members,genres,loans}.{csv,json}</code> respecteren kolom- en filterkeuzes uit de exportmodal en streamen via <code>csv_response</code>/<code>json_response</code> (utils.py). Daarnaast bestaat <code>/export/{books,members,loans}.pdf</code>: A4 staand, zelfde kolom- en filterkeuzes, NL-kolomkoppen (rollen en boekenstatus vertaald) en paginering via <code>pdf_response()</code> (fpdf2).</p>
     <h3>Boek aanvragen (book requests)</h3>
-    <p>Leden kunnen via <code>/book-requests/</code> boeken aanvragen (<code>POST /api/book-requests</code> met titel + optionele auteur) en stemmen op aanvragen van anderen (<code>POST</code>/<code>DELETE /api/book-requests/&lt;uuid&gt;/vote</code>; maximaal &eacute;&eacute;n stem per lener per aanvraag via unieke-index). Beheerders (admin+) wijzigen de status (<code>open</code>/<code>gekocht</code>/<code>geweigerd</code>) via <code>POST /api/book-requests/&lt;uuid&gt;/status</code>; beheerders en de aanvrager zelf kunnen verwijderen (<code>DELETE /api/book-requests/&lt;uuid&gt;</code>). De hele feature is gekoppeld aan de subscriptions-feature <code>boek_aanvragen</code> (pro+): pagina en alle API-routes gaten server-side met <code>subscription_allows("boek_aanvragen")</code> en redirecten/weigeren fail-closed.</p>
+    <p>Leden kunnen via <code>/book-requests/</code> boeken aanvragen (<code>POST /api/book-requests</code> met titel + optionele auteur) en stemmen op aanvragen van anderen (<code>POST</code>/<code>DELETE /api/book-requests/&lt;uuid&gt;/vote</code>; maximaal &eacute;&eacute;n stem per lener per aanvraag via unieke-index). Beheerders (admin+) wijzigen de status (<code>open</code>/<code>gekocht</code>/<code>geweigerd</code>) via <code>POST /api/book-requests/&lt;uuid&gt;/status</code>; beheerders en de aanvrager zelf kunnen verwijderen (<code>DELETE /api/book-requests/&lt;uuid&gt;</code>). De hele feature is gekoppeld aan de subscriptions-feature <code>boek_aanvragen</code>: pagina en alle API-routes gaten server-side met <code>subscription_allows("boek_aanvragen")</code> en redirecten/weigeren fail-closed. De feature staat op <code>in_development=true</code>, waardoor <code>subscription_allows()</code> hem vooralsnog altijd toestaat.</p>
+    <h3>Vrienden (add-on)</h3>
+    <p>Leden van dezelfde bibliotheek kunnen elkaar als vriend toevoegen via <code>/friends/</code>: een verzoek sturen (<code>POST /api/friends/request</code>), aanvaarden of weigeren (de vriendschap is dan wederzijds &mdash; &eacute;&eacute;n rij in <code>friendships.&lt;library&gt;</code>) en boeken aanbevelen aan een vriend (<code>POST /api/friends/recommend</code> met optionele notitie). De hele feature is de <strong>betaalde add-on</strong> <code>vrienden</code>: de pagina en alle <code>/api/friends/*</code>-routes gaten server-side met <code>subscription_allows("vrienden")</code> en weigeren fail-closed (redirect op de pagina, <code>403</code> op de API) als de bibliotheek de add-on niet heeft.</p>
     <h3>Prestaties (achievements)</h3>
     <p>Acties in de <code>site_routes/api_*.py</code>-modules kennen via <code>python/achievements.py</code> idempotent prestaties toe (sleutel-catalogus, bv. <code>first_loan</code>, <code>ten_loans</code>, <code>star_collector</code>). Elke prestatie levert <strong>XP</strong> op (catalogusveld <code>xp</code>, opgeslagen in de <code>xp</code>-kolom); het level volgt uit <code>LVL = (xp / 70)^(5/6)</code> gecapt op <strong>level 50</strong> (zie <code>get_level_progress()</code>). Daarnaast geeft elke uitlening <code>XP_PER_LOAN</code> en kan de eigenaar handmatig XP toevoegen/afnemen; beide gaan via de <code>xp_log.&lt;library&gt;</code>-tabel (zie <code>add_xp_log()</code>). Een deel heeft een <em>badge</em> die naast het profiel, in de ledenlijst en op <code>/achievements/</code> getoond wordt. Toekenning faalt nooit de hoofdaactie: `ON CONFLICT DO NOTHING` + try/except, en de RLS-bibliotheek wordt actief gezet in <code>_library_context</code>. Bij intrekken vervalt ook de XP van die prestatie.</p>
     <p>Eigenaar en super-eigenaar kunnen op de ledenpagina (<code>/members/&lt;uuid&gt;/</code>) handmatig prestaties toekennen of intrekken per lid via <code>POST /api/members/&lt;uuid&gt;/achievements/&lt;key&gt;</code> respectievelijk <code>DELETE</code> (alleen geldige catalogus-sleutels; herverdeelt ook <code>star_collector</code> o.b.v. badge-aantal bij toekennen).</p>
@@ -539,6 +546,24 @@ ConnectionPool(
     </div></details>
 
     <details><div>
+    <h3>Vrienden (add-on)</h3>
+    <p>Alle routes hieronder vereisen de betaalde add-on <code>vrienden</code> en gaten server-side met <code>subscription_allows("vrienden")</code> (<code>403</code> zonder). Mutaties vereisen het CSRF-token.</p>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/friends/list</code></td><td>Eigen vriendenlijst</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/friends/requests</code></td><td>Inkomende + uitgaande vriendverzoeken</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/friends/request</code></td><td>Vriendverzoek sturen (<code>receiver_uuid</code>)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/friends/request/&lt;id&gt;/accept</code></td><td>Vriendverzoek aanvaarden (alleen ontvanger)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/friends/request/&lt;id&gt;/decline</code></td><td>Vriendverzoek weigeren (alleen ontvanger)</td></tr>
+        <tr><td><span class="tag tag-del">DEL</span><code>/api/friends/&lt;uuid&gt;</code></td><td>Vriendschap be&euml;indigen</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/friends/recommendations</code></td><td>Ontvangen + verzonden boekaanbevelingen</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/friends/recommend</code></td><td>Boek aanbevelen aan een vriend (<code>receiver_uuid</code>, <code>book_uuid</code>, optionele <code>note</code>)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/friends/recommendation/&lt;id&gt;/read</code></td><td>Aanbeveling als gelezen markeren</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/friends/search-books?q=</code></td><td>Boeken zoeken om aan te bevelen</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
     <h3>GDPR &amp; Privacy</h3>
     <table>
         <tr><th>Endpoint</th><th>Doel</th></tr>
@@ -588,7 +613,8 @@ ConnectionPool(
     <h3>Abonnement-aanvragen (landingspagina)</h3>
     <ul class="clean">
         <li>De landingspagina (<code>/</code>) toont de wizard &lsquo;bouw je abonnement&rsquo;: er zijn <strong>geen tiers meer</strong>. De bezoeker start met het basispakket (prijs uit de meta-rij <code>tier</code> van <code>public.subscription_features</code>) en zet daar optionele add-ons bovenop. Links staat de prijs + &lsquo;Altijd inbegrepen&rsquo; (features met <code>free=true</code>), rechts de add-ons. Met de toggle kies je <strong>maandelijks of jaarlijks</strong> (zowel het basispakket als de add-ons hebben <code>monthly_pricing</code>/<code>yearly_pricing</code> in de DB). De catalogus komt serverside uit <code>subscription_catalog()</code> en wordt als <code>window.SUBSCRIPTION_CATALOG</code> in <code>main.html</code> ge&iuml;njecteerd; <code>static/js/plan-builder.js</code> rendert de add-on-rijen en het planoverzicht.</li>
-        <li>Alleen features met <code>purchasable=true</code> &eacute;n <code>in_development=false</code> verschijnen als add-on; een feature met <code>in_development=true</code> wordt verborgen. Een optionele <code>badge</code> (bv. &lsquo;Nieuw&rsquo;) wordt als label naast de add-on-naam getoond. Er is geen server-side paywall meer (<code>subscription_allows()</code> geeft fail-open <code>True</code> terug).</li>
+        <li>Alleen features met <code>purchasable=true</code> &eacute;n <code>in_development=false</code> verschijnen als add-on; een feature met <code>in_development=true</code> wordt verborgen. Een optionele <code>badge</code> (bv. &lsquo;Nieuw&rsquo;) wordt als label naast de add-on-naam getoond.</li>
+        <li><strong>Server-side gating</strong> gebeurt met <code>subscription_allows("<em>feature</em>")</code> (utils.py): features met <code>free=true</code>, <code>in_development=true</code> of <code>purchasable=false</code> zijn altijd toegestaan; een echte betaalde add-on vereist dat de bibliotheek de feature-sleutel in de <code>all_dbs.add_ons</code>-array heeft. Bij een DB-fout is de functie fail-closed voor betaalde add-ons. De feature <code>boek_aanvragen</code> staat op <code>in_development=true</code> en is daardoor (nog) vrij toegankelijk; <code>vrienden</code> is de eerste echte add-on.</li>
         <li>De knop <strong>Abonnement aanvragen</strong> opent een formulier (bibliotheeknaam, e-mail, bericht). Bij verzenden bouwt de pagina een <code>mailto:</code>-link naar <code>subscriptions@aperiolibrum.com</code> met het basispakket, de betaalperiode, de add-ons en het totaal in de onderwerp/body. Er is <strong>geen backend</strong>: de aanvraag loopt via het e-mailprogramma van de bezoeker.</li>
     </ul>
 </section>

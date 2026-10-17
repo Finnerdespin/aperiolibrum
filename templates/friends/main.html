@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}Vrienden{% endblock %}
+
+{% block content %}
+    <div class="card-form">
+        <h3>Vriend toevoegen</h3>
+        <label>Zoek een lid:</label>
+        <div class="autocomplete-wrap">
+            <input type="text" id="friend-search" placeholder="Zoek een lid..." autocomplete="off">
+            <div id="friend-search-results" class="autocomplete-results"></div>
+        </div>
+        <p id="friend-selected" class="status-message"></p>
+        <div class="file-actions">
+            <button id="friend-request-btn" class="primary">Vriendverzoek sturen</button>
+        </div>
+        <p id="friend-status" class="status-message"></p>
+    </div>
+
+    <h3>Vriendverzoeken</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Lid</th>
+                    <th>Richting</th>
+                    <th>Acties</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in incoming %}
+                    <tr data-request-id="{{ req.id }}">
+                        <td>{{ req.name }}</td>
+                        <td><span class="badge">Inkomend</span></td>
+                        <td>
+                            <button class="request-accept-btn primary" data-id="{{ req.id }}">Aanvaarden</button>
+                            <button class="request-decline-btn danger" data-id="{{ req.id }}">Weigeren</button>
+                        </td>
+                    </tr>
+                {% endfor %}
+                {% for req in outgoing %}
+                    <tr data-request-id="{{ req.id }}">
+                        <td>{{ req.name }}</td>
+                        <td><span class="badge loaned">Uitgaand</span></td>
+                        <td><span class="status-message">Wacht op antwoord</span></td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if not incoming and not outgoing %}
+        <p class="status-message">Geen openstaande vriendverzoeken.</p>
+    {% endif %}
+
+    <h3>Vrienden</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Lid</th>
+                    <th>Acties</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for friend in friends %}
+                    <tr data-uuid="{{ friend.uuid }}">
+                        <td>{{ friend.name }}</td>
+                        <td>
+                            <button class="friend-recommend-btn" data-uuid="{{ friend.uuid }}" data-name="{{ friend.name }}">Boek aanbevelen</button>
+                            <button class="friend-remove-btn danger" data-uuid="{{ friend.uuid }}" data-name="{{ friend.name }}">Verwijderen</button>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if not friends %}
+        <p class="status-message">Je hebt nog geen vrienden.</p>
+    {% endif %}
+
+    <h3>Aanbevolen aan jou</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Boek</th>
+                    <th>Van</th>
+                    <th>Bericht</th>
+                    <th>Acties</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in received %}
+                    <tr data-recommendation-id="{{ rec.id }}">
+                        <td>{{ rec.book_name }}{% if rec.book_code %} ({{ rec.book_code }}){% endif %}</td>
+                        <td>{{ rec.person }}</td>
+                        <td>{{ rec.note or '-' }}</td>
+                        <td>
+                            {% if rec.read %}
+                                <span class="badge available">Gelezen</span>
+                            {% else %}
+                                <button class="recommendation-read-btn" data-id="{{ rec.id }}">Markeer als gelezen</button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if not received %}
+        <p class="status-message">Nog geen aanbevelingen ontvangen.</p>
+    {% endif %}
+
+    <h3>Door jou aanbevolen</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Boek</th>
+                    <th>Aan</th>
+                    <th>Bericht</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in sent %}
+                    <tr data-recommendation-id="{{ rec.id }}">
+                        <td>{{ rec.book_name }}{% if rec.book_code %} ({{ rec.book_code }}){% endif %}</td>
+                        <td>{{ rec.person }}</td>
+                        <td>{{ rec.note or '-' }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if not sent %}
+        <p class="status-message">Je hebt nog niets aanbevolen.</p>
+    {% endif %}
+
+    <div id="recommendModal" class="modal-overlay hidden">
+        <div class="member-edit-panel">
+            <h3>Boek aanbevelen</h3>
+            <p id="recommendTo" class="status-message"></p>
+            <label>Boek:</label>
+            <div class="autocomplete-wrap">
+                <input type="text" id="recommend-book-search" placeholder="Zoek een boek..." autocomplete="off">
+                <div id="recommend-book-results" class="autocomplete-results"></div>
+            </div>
+            <p id="recommend-book-selected" class="status-message"></p>
+            <label for="recommend-note">Bericht (optioneel):</label>
+            <input type="text" id="recommend-note" maxlength="500" autocomplete="off">
+            <div class="file-actions">
+                <button id="recommend-save" class="primary">Aanbevelen</button>
+                <button id="recommend-cancel">Annuleren</button>
+            </div>
+            <p id="recommend-status" class="status-message"></p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script type="application/json" id="friends-data">{"members": [{% for m in members %}{"uuid": {{ m.uuid | tojson }}, "name": {{ m.name | tojson }}}{{ "," if not loop.last }}{% endfor %}], "friends": [{% for f in friends %}{"uuid": {{ f.uuid | tojson }}, "name": {{ f.name | tojson }}}{{ "," if not loop.last }}{% endfor %}]}</script>
+    <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/pages/friends.js') }}"></script>
+{% endblock %}
