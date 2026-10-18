@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Boek aanvragen{% endblock %}
+
+{% block content %}
+    <div class="file-actions">
+        <button id="newRequestBtn" class="primary">+ Boek aanvragen</button>
+    </div>
+
+    <div id="newRequestModal" class="modal-overlay hidden">
+        <div class="member-edit-panel">
+            <h3>Boek aanvragen</h3>
+            <label for="newRequestTitle">Titel:</label>
+            <input type="text" id="newRequestTitle" placeholder="Titel van het boek" autocomplete="off">
+            <label for="newRequestAuthor">Auteur:</label>
+            <input type="text" id="newRequestAuthor" placeholder="Auteur (optioneel)" autocomplete="off">
+            <div class="file-actions">
+                <button id="newRequestSave" class="primary">Aanvragen</button>
+                <button id="newRequestCancel">Annuleren</button>
+            </div>
+            <p id="newRequestStatus" class="status-message"></p>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Titel</th>
+                    <th>Auteur</th>
+                    <th>Status</th>
+                    <th>Stemmen</th>
+                    <th>Acties</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for request in requests %}
+                    <tr data-uuid="{{ request.uuid }}">
+                        <td>{{ request.title }}</td>
+                        <td>{{ request.author or '-' }}</td>
+                        <td>
+                            {% if request.status == 'open' %}
+                                <span class="badge available">Open</span>
+                            {% elif request.status == 'gekocht' %}
+                                <span class="badge loaned">Gekocht</span>
+                            {% else %}
+                                <span class="badge">Geweigerd</span>
+                            {% endif %}
+                        </td>
+                        <td class="vote-count">{{ request.votes }}</td>
+                        <td>
+                            <button class="request-vote-btn" data-uuid="{{ request.uuid }}" data-voted="{{ 'true' if request.voted else 'false' }}">
+                                {{ 'Stem ingetrokken' if request.voted else 'Stemmen' }}
+                            </button>
+                            {% if is_admin or request.created_by == session.get('user') %}
+                                <button class="request-delete-btn danger" data-uuid="{{ request.uuid }}">Verwijderen</button>
+                            {% endif %}
+                            {% if is_admin %}
+                                <select class="request-status-select" data-uuid="{{ request.uuid }}">
+                                    <option value="open" {{ 'selected' if request.status == 'open' }}>Open</option>
+                                    <option value="gekocht" {{ 'selected' if request.status == 'gekocht' }}>Gekocht</option>
+                                    <option value="geweigerd" {{ 'selected' if request.status == 'geweigerd' }}>Geweigerd</option>
+                                </select>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if not requests %}
+        <p class="status-message">Er zijn nog geen boekaanvragen.</p>
+    {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/book_requests.js') }}"></script>
+{% endblock %}

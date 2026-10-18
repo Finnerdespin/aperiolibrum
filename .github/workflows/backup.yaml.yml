@@ -18,7 +18,7 @@ jobs:
         # De dumps worden als losse bestanden in de backups-branch bewaard.
         # Zonder expliciete ref checkt checkout de default branch (main) uit;
         # dan belanden de commits op main i.p.v. op backups.
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: backups
 
@@ -47,6 +47,11 @@ jobs:
         # pg_dump faalt met "permission denied for schema ...". De app gebruikt
         # ze niet, dus sluit ze uit (alle app-data zit in public + de
         # bibliotheek-schema's).
+        env:
+          # Secrets via env i.p.v. direct in het script: zo belanden ze niet in
+          # de commandoregel/het procesargument (security review M9).
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           set -o pipefail
           YEAR=$(date +%Y)
@@ -55,17 +60,16 @@ jobs:
           mkdir -p "$YEAR/$MONTH"
           PG_DUMP=/usr/lib/postgresql/17/bin/pg_dump
           if [ ! -x "$PG_DUMP" ]; then PG_DUMP=pg_dump; fi
-          "$PG_DUMP" "${{ secrets.SUPABASE_DB_URL }}" \
+          "$PG_DUMP" "$SUPABASE_DB_URL" \
             --clean --if-exists \
             --exclude-schema=auth \
             --exclude-schema=storage \
             --exclude-schema=realtime \
             --exclude-schema=vault \
-            --exclude-schema=moderation_examples \
             | gpg --batch --yes --pinentry-mode loopback \
-                --passphrase "${{ secrets.GPG_PASSPHRASE }}" \
+                --passphrase-fd 3 \
                 --symmetric --cipher-algo AES256 \
-                > "$YEAR/$MONTH/$DAY.sql.gpg"
+                > "$YEAR/$MONTH/$DAY.sql.gpg" 3< <(printf '%s' "$GPG_PASSPHRASE")
 
       - name: "Opschonen (retentie: 50 nieuwste + laatste van elke maand)"
         # Bewaar de 50 meest recente dagelijkse back-ups, PLUS voor altijd de
@@ -112,7 +116,7 @@ jobs:
           git add -u
 
       - name: Sla versleutelde back-up op in GitHub (Private Commit)
-        uses: stefanzweifel/git-auto-commit-action@v5
+        uses: stefanzweifel/git-auto-commit-action@b863ae1933cb653a53c021fe36dbb774e1fb9403 # v5
         with:
           commit_message: "Automated daily Supabase backup (encrypted)"
           file_pattern: '**/*.sql.gpg'

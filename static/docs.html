@@ -158,7 +158,7 @@ footer.end { color: var(--muted); font-size: .88rem; text-align: center; margin-
     <h2 class="sec">1. Overzicht</h2>
     <p class="lead">AperioLibrum is een multi-tenant bibliotheekbeheersysteem: meerdere bibliotheken delen &eacute;&eacute;n applicatie en &eacute;&eacute;n PostgreSQL-database, maar elk krijgt een eigen set tabellen.</p>
     <ul class="clean">
-        <li><strong>Backend</strong>: Python + Flask, opgedeeld in twee blueprints (<code>non_api_routes</code> voor pagina's en exports, <code>api_routes</code> voor de JSON-API).</li>
+        <li><strong>Backend</strong>: Python + Flask, opgedeeld in twee blueprints (<code>non_api_routes</code> voor pagina's en exports, <code>api_routes</code> voor de JSON-API). Alle routes staan in de package <code>python/site_routes/</code>, opgesplitst per onderwerp in modules van max. 500 regels; <code>app.py</code> haalt beide blueprints, <code>csrf</code> en <code>limiter</code> uit <code>python.site_routes</code>.</li>
         <li><strong>Database</strong>: PostgreSQL bij Supabase, benaderd via de Supavisor transaction pooler met <code>psycopg</code> 3 en een verbindingspool.</li>
         <li><strong>Frontend</strong>: Server-side gerenderde Jinja2-templates met vanilla JavaScript per pagina (geen framework, geen build-stap).</li>
         <li><strong>E-mail</strong>: Brevo (verificatiecodes, wachtwoordherstel, leenherinneringen, abonnement-aanvragen).</li>
@@ -174,8 +174,10 @@ footer.end { color: var(--muted); font-size: .88rem; text-align: center; margin-
    │  fetch()/form POST  (+ X-CSRFToken header)
    ▼
 Render (gunicorn → Flask app.py)
-   ├── non_api_routes   → Jinja2 templates (pagina's, CSV/JSON-export)
-   ├── api_routes       → JSON-API (/api/...)
+├── non_api_routes   → Jinja2 templates (pagina's, CSV/JSON-export)
+    │                       eigen modules: python/site_routes/pages_*.py
+    ├── api_routes       → JSON-API (/api/...)
+    │                       eigen modules: python/site_routes/api_*.py
    │      │
    │      ▼
    │   sql_utils.ConnectionPool ──► Supavisor pooler (:6543) ──► PostgreSQL
@@ -197,20 +199,46 @@ Render (gunicorn → Flask app.py)
     <h2 class="sec">3. Projectstructuur</h2>
 <pre><code>app.py                     Flask-app, blueprints, error-handlers, Discord-hook, scheduler-start
 python/
-  non_api_routes.py        Alle pagina-routes + export-routes (Blueprint "non_api_routes")
-  api_routes.py            Alle /api/-routes + limiter (Blueprint "api_routes")
+  site_routes/              Alle routes, opgesplitst per onderwerp (max. 500 regels/module)
+    __init__.py             Importeert alle modules; app.py haalt blueprints/csrf/limiter hier
+    _shared.py              De twee blueprint-objecten, csrf, limiter, logger
+    _constants.py           Constanten uit de oude api_routes.py / non_api_routes.py
+    api_login.py            Inloggen, wachtwoord vergeten/resetten
+    api_secret.py           Inloggen via een eenmalige verificatielink
+    api_register.py         Registratie en eerste login
+    api_members.py          Ledenbeheer (CRUD, rol, wachtwoord, anonimiseren)
+    api_me.py               Eigen account: GDPR, avatar, profiel, instellingen
+    api_achievements.py     Prestaties, XP en boosts
+    api_books.py            Boeken: overzicht, unieke code-suggestie, CRUD
+    api_loans.py            Uitlenen, terugbrengen, verlengen
+    api_reservations.py     Reserveren/annuleren, snel lid toevoegen
+    api_genres.py           Genre-CRUD
+    api_import.py           Import vanuit Excel (boeken, leden, genres)
+    api_book_requests.py    Boek-aanvragen
+    api_friends.py          Vrienden: vriendenlijst, verzoeken, aanbevelingen (add-on 'vrienden')
+    api_misc.py             robots.txt, demoboeken, bibliotheeklijst, instellingen, retentie
+    api_webhooks.py         GitHub-webhook voor issues
+    pages_public.py         Landingspagina, ping, docs
+    pages_auth.py           Login/register/verificatielink-pagina, bug-melder
+    pages_catalog.py        Boeken, genres, leden, profiel, prestaties
+    pages_dashboard.py      Dashboard, reserveringen, aanvragen, instellingen, historie
+    pages_social.py         Vriendenpagina (/friends/)
+    pages_loans.py          Uitlenen/terugbrengen/verlengen (pagina's)
+    pages_export_*.py       CSV/JSON/PDF-exporten (boeken, leden, uitleneningen)
   utils.py                 Sessie-hulpjes, rollen, e-mailchecks, client-ip, logincode-verzending
   sql_utils.py             Verbindingspool + generieke query-hulpfuncties
   sql_commands.py          Gedeelde SQL-operaties (reserveringen laten vervallen)
   loan_notifications.py    Dagelijkse herinneringen + achtergrondthread
   mail.py                  Brevo-integratie (send_email, templates uit templates/emails/)
   discord.py               Foutpayload's + verzenden naar Discord-webhook
+  bug_reports.py           Label-allowlist (public.bug_report_labels) + markdown issue-body
 add_indexes.py             Idempotent index-script (handmatig draaien tegen productie-DB)
 templates/
   base.html                Layout met sidebar, CSRF-meta, toast-container
   &lt;pagina&gt;/main.html       E&eacute;n map per pagina; bevat nauwelijks JS meer
 static/
-  style.css                Globale stijl
+css/01-base.css ...       13 CSS-bestanden, max. 500 regels elk; 01-11 app,
+  css/13-landing-*.css      12-13 landingpagina. Laadvolgorde via templates/_stylesheets.html
   js/common.js             showToast()
   js/base.js               Sessie-timeout, input-sanitizing, CSRF-fetch-patch, handleRefresh()
   js/password-strength.js  Wachtwoordsterkte-meter
@@ -225,19 +253,24 @@ static/
     <p class="lead">Elke bibliotheek heeft per domein een eigen tabel. De tabelnaam wordt veilig opgebouwd met <code>sql.Identifier("schema", library)</code>, zodat bibliotheeknamen nooit ge&iuml;njecteerd kunnen worden.</p>
     <table>
         <tr><th>Tabel</th><th>Inhoud</th></tr>
-        <tr><td><code>all_dbs</code></td><td>Register van alle bibliotheken: naam, instellingen (book_code_system, email_suffix, discord_webhook)</td></tr>
+        <tr><td><code>all_dbs</code></td><td>Register van alle bibliotheken: naam, instellingen (book_code_system, email_suffix, discord_webhook) en <code>add_ons</code> &mdash; JSONB-array met de actieve betaalde add-on-sleutels per bibliotheek (bv. <code>["vrienden"]</code>), gelezen door <code>subscription_allows()</code></td></tr>
         <tr><td><code>library_sessions</code></td><td>Sessietokens uit loginstap 1 (bibliotheek ontgrendelen), max. 30 dagen geldig</td></tr>
         <tr><td><code>db_users.&lt;library&gt;</code></td><td>Leden: uuid, naam, rol, code, e-mail, hashed_password, use_password, missed, login_code(+ip/expiry). <code>avatar_url</code> is de <strong>publieke Supabase Storage-URL</strong>; de foto zelf ligt in bucket <code>profile_pictures</code> (objectnaam = <code>user_uuid</code>).</td></tr>
         <tr><td><code>books.&lt;library&gt;</code></td><td>Boeken: uuid, name, genre, state (available/loaned/reserved), code, cover_url, isbn. <code>cover_url</code> is altijd een <strong>publieke Supabase Storage-URL</strong> (bucket <code>book_covers</code>, objectnaam = <code>book_uuid</code>); de cover wordt bij het aanmaken van een boek als bestand ge&uuml;pload.</td></tr>
         <tr><td><code>loans.&lt;library&gt;</code></td><td>Uitleningen: book_uuid, user_uuid, uitgifte- en retourdatum</td></tr>
         <tr><td><code>genres.&lt;library&gt;</code></td><td>Genres met afgekorte code die als boekcode-prefix dient</td></tr>
         <tr><td><code>reservations.&lt;library&gt;</code></td><td>Reserveringen met status en missed-teller</td></tr>
+        <tr><td><code>book_requests.&lt;library&gt;</code></td><td>Boekaanvragen: (uuid, title, author, status open/gekocht/geweigerd, requested_by, created_at). Aanvragers en beheerders kunnen verwijderen; beheerders wijzigen de status</td></tr>
+        <tr><td><code>book_request_votes.&lt;library&gt;</code></td><td>Stemmen per aanvraag: (id, request_uuid, user_uuid) met unieke-index op (request_uuid, user_uuid) zodat elke lener maximaal &eacute;&eacute;n stem per aanvraag uitbrengt</td></tr>
+        <tr><td><code>friendships.&lt;library&gt;</code></td><td>Vriendschappen (add-on <code>vrienden</code>): (id, user_a, user_b, created_at) met <code>CHECK (user_a &lt; user_b)</code> en <code>UNIQUE(user_a,user_b)</code>, zodat elke vriendschap &eacute;&eacute;n rij is en de volgorde vastligt</td></tr>
+        <tr><td><code>friend_requests.&lt;library&gt;</code></td><td>Vriendverzoeken: (id, sender_uuid, receiver_uuid, status pending/accepted/declined, created_at, decided_at). Parti&euml;le unieke index <code>(sender_uuid, receiver_uuid) WHERE status='pending'</code> voorkomt dubbele open verzoeken</td></tr>
+        <tr><td><code>book_recommendations.&lt;library&gt;</code></td><td>Boekaanbevelingen tussen vrienden: (id, sender_uuid, receiver_uuid, book_uuid, note, created_at, read_at)</td></tr>
         <tr><td><code>achievements.&lt;library&gt;</code></td><td>Prestaties per lid: (user_uuid, achievement_key, earned_at, xp). RLS-policy per bibliotheek; catalogus staat in <code>python/achievements.py</code></td></tr>
         <tr><td><code>xp_log.&lt;library&gt;</code></td><td>XP-regels buiten prestaties: (id, user_uuid, amount, reason, created_at) voor XP per uitlening en handmatige aanpassingen. RLS-policy per bibliotheek</td></tr>
         <tr><td><code>xp_boosts.&lt;library&gt;</code></td><td>Actieve XP-boost per lid: &eacute;&eacute;n rij per user_uuid (uniek) met (multiplier, source, expires_at). RLS-policy per bibliotheek; zie <code>add_xp_boost()</code>/<code>get_xp_multiplier()</code></td></tr>
         <tr><td><code>public.demo_books</code></td><td>Publieke demogegevens voor de zoekfunctie op de landingspagina</td></tr>
         <tr><td><code>public.verify_links</code></td><td>Eenmalige verificatielinks: token, bibliotheek, user_uuid, used_at, expires_at</td></tr>
-        <tr><td><code>public.subscriptions</code></td><td>Abonnementstiers: &eacute;&eacute;n rij per tier (starter/pro/ultra) met per feature een BOOLEAN-kolom plus <code>monthly_pricing</code>/<code>yearly_pricing</code> (NUMERIC). De prijspagina-sectie op de landingspagina leest hier live uit via <code>subscription_plans()</code>; display-namen staan in <code>public.subscription_features</code></td></tr>
+        <tr><td><code>public.subscription_features</code></td><td>Enige bron voor het abonnement: <code>display_name</code> (&eacute;&eacute;n rij per feature, plus de meta-rij <code>tier</code>=&lsquo;Abonnement&rsquo; die de <strong>basisprijs</strong> in <code>monthly_pricing</code>/<code>yearly_pricing</code> draagt), <code>free</code> (true = altijd inbegrepen), <code>purchasable</code> (true = betaalde add-on), <code>monthly_pricing</code>, <code>yearly_pricing</code>, <code>badge</code> (optioneel label), <code>in_development</code> (true = niet tonen) en <code>icon</code>. De wizard op de landingspagina leest dit live via <code>subscription_catalog()</code>. Er zijn <strong>geen abonnementstiers meer</strong>: de oude <code>public.subscriptions</code>-tabel is verwijderd. Opscripts: <code>test/remove_subscription_tiers.py</code> (<code>free</code>-kolom + drop) en <code>test/add_subscription_feature_meta.py</code> (add-on-meta).</td></tr>
     </table>
     <p>Bibliotheekcodesystemen worden bepaald door <code>all_dbs.book_code_system</code>: <code>genre</code> (genrecode + volgnummer), <code>initials</code> (initialen + volgnummer), <code>custom_prefix</code> of <code>custom</code> (vrij veld).</p>
 </section>
@@ -294,7 +327,8 @@ ConnectionPool(
     <ul class="clean">
         <li>Flask-sessie (ondertekende cookie) met <code>library</code>, <code>user</code>, <code>user_name</code>, <code>user_role</code>.</li>
         <li>CSRF via Flask-WTF: token staat in <code>&lt;meta name="csrf-token"&gt;</code>; <code>base.js</code> plakt hem op elke niet-GET <code>fetch()</code>.</li>
-        <li>Rate limiting door Flask-Limiter: standaard 120 req/min per IP, plus strakere limieten op gevoelige endpoints (o.a. 5/min op code-checks).</li>
+        <li>Rate limiting door Flask-Limiter: standaard 120 req/min per IP, plus strakere limieten op gevoelige endpoints (o.a. 5/min op code-checks, 3/10 min op registreren en wachtwoord-vergeten, 5/min op de bug-melder).</li>
+        <li>Let op bij nieuwe endpoints: <code>@limiter.limit(...)</code> moet <em>onder</em> <code>@api_routes.route(...)</code> staan (en <code>@csrf.exempt</code> erboven). <code>Blueprint.route</code> registreert de functie zoals die op dat moment is; staat de limiter erboven, dan wordt de limiter-wrapper overschreven en wordt de limiet stilzwijgend nooit afgedwongen.</li>
         <li><code>base.js</code> logt na 60 minuten inactiviteit automatisch uit.</li>
     </ul>
 </section>
@@ -311,7 +345,7 @@ ConnectionPool(
         <tr><td><code>admin</code></td><td>+ boeken/genres beheren, uitlenen/terugbrengen/verlengen, leden toevoegen/bewerken, historie en exports</td></tr>
         <tr><td><code>co-owner</code></td><td>+ instellingen (webhook, codesysteem, e-mailsuffix), importeren</td></tr>
         <tr><td><code>owner</code></td><td>+ rollen wijzigen, leden verwijderen, gemiste reserveringen resetten</td></tr>
-        <tr><td><code>super_owner</code></td><td>Alles wat een eigenaar kan, plus toegang tot <a href="/secret_settings/">/secret_settings/</a>. Alleen via de database toe te kennen; niet zichtbaar in de rol-dropdowns van de UI.</td></tr>
+        <tr><td><code>super_owner</code></td><td>Alles wat een eigenaar kan. Alleen via de database toe te kennen; niet zichtbaar in de rol-dropdowns van de UI. Het beheer van bibliotheken, globale configuratie en gebruikersvlaggen gebeurt in het aparte administrator-portaal (eigen app/repo).</td></tr>
     </table>
     <h3>Leerkrachten</h3>
     <ul class="clean">
@@ -323,17 +357,26 @@ ConnectionPool(
     </ul>
     <h3>Geheime pagina &amp; loginverificatie</h3>
     <ul class="clean">
-        <li><code>/secret_settings/</code> is alleen bruikbaar voor de <code>super_owner</code>: daar kiest hij een bibliotheek en een persoon en genereert een unieke link (<code>/secret_settings/&lt;token&gt;</code>, 7 dagen geldig, &eacute;&eacute;nmalig). Links worden opgeslagen in <code>public.verify_links</code>.</li>
+        <li>Het <b>aanmaken en beheren</b> van verificatielinks gebeurt in het aparte administrator-portaal (super_owner-only); de app zelf genereert geen links meer. De link zelf is <code>/secret_settings/&lt;token&gt;</code> (7 dagen geldig, &eacute;&eacute;nmalig). Links worden opgeslagen in <code>public.verify_links</code>.</li>
         <li>De persoon logt via die link in met het eigen account (<code>POST /api/secret/verify-login</code>). De backend checkt token (bestaat/niet gebruikt/niet verlopen), de inloggegevens en dat het account overeenkomt met degene voor wie de link bedoeld was.</li>
         <li>Bij succes wordt de link verbruikt, krijgt de persoon een normale sessie en gaat er async een mail naar alle accounts met rol <code>super_owner</code> (opgezocht via <code>_find_super_owner_emails()</code>) met naam, bibliotheek, tijdstip, IP en browser.</li>
         <li>De authenticatieketen (lockout, bcrypt, pogingen-teller) wordt gedeeld via <code>_check_credentials()</code> door zowel <code>login_form_handler_2</code> als het verify-endpoint.</li>
-        <li>De super_owner kan per gebruiker van elke bibliotheek <code>can_report</code> wisselen (kolom <code>db_users.&lt;bibl&gt;.can_report BOOLEAN DEFAULT TRUE</code>). Via hetzelfde secret-scherm kiest hij bibliotheek + persoon en post hij naar <code>POST /api/secret/can-report</code>.</li>
+        <li>Het per gebruiker wisselen van <code>can_report</code> (kolom <code>db_users.&lt;bibl&gt;.can_report BOOLEAN DEFAULT TRUE</code>) gebeurt in het administrator-portaal.</li>
     </ul>
     <h3>Bug melden (can_report)</h3>
     <ul class="clean">
         <li>De bug-melder (<code>/report-bug</code>, bereikt via het zwevende snelmenu &raquo; "Bug melden") vereist nu inloggen. De backend-check gebeurt in <code>POST /webhook/create-issue</code>: niet ingelogd &rarr; 401; <code>session["can_report"]</code> onwaar &rarr; 403.</li>
         <li><code>can_report</code> wordt bij elke login in de sessie opgeslagen (<code>session["can_report"]</code>), precies zoals <code>session["is_beta"]</code>. Daarnaast verversen zowel <code>/report-bug</code> als <code>POST /webhook/create-issue</code> de toestemming rechtstreeks uit de database, zodat ook bestaande sessies (zonder <code>can_report</code>) direct de juiste waarde krijgen zonder opnieuw in te loggen. De pagina <code>/report-bug</code> toont 3 staten: formulier (ingelogd + toegestaan), "uitgeschakeld" (ingelogd, niet toegestaan) en "inloggen vereist".</li>
         <li>Bij succes wordt de melder ("naam (rol in bibliotheek)") automatisch achteraan de issue-body toegevoegd.</li>
+        <li>Het formulier vraagt 8 dingen: soort melding (bug/verbetering/vraag), titel, onderdeel (dropdown uit <code>BUG_COMPONENTS</code> in <code>site_routes/_constants.py</code>), wat er gebeurde, wat er verwacht werd, stappen om te reproduceren (dynamische lijst, max 12), ernst, labels en &laquo;mag contact opnemen&raquo;. Browser/scherm/taal/pagina worden door <code>js/report-bug.js</code> automatisch meegestuurd.</li>
+        <li>Het endpoint heeft een rate limit van <code>5 per minute</code> per IP naast de standaardlimiet, zodat de issue-stroom niet als spam kan worden gebruikt.</li>
+    </ul>
+    <h3>Labels bij een melding</h3>
+    <ul class="clean">
+        <li>Welke labels een melder mag kiezen staat in de globale tabel <code>public.bug_report_labels</code>: per label een <code>name</code> (NL weergavenaam), <code>color</code> (hex voor de chip) en <code>git_name</code> (exacte GitHub-label), plus een <code>sort_order</code>. De tabel wordt beheerd via het administrator-portaal; wijzigingen werken direct door (geen herstart).</li>
+        <li><code>python/bug_reports.py</code> bevat de hele label-logica: <code>load_allowed_labels()</code> (lezen uit de database), <code>resolve_labels()</code> (handmatige keuzes case-insensitief valideren tegen de allowlist, plus de automatische basislabels) en <code>build_issue_body()</code> (markdown: wat gebeurde / verwacht / genummerde stappen / context / melder-footer).</li>
+        <li>Automatische basislabels: soort &rarr; <code>bug</code>, <code>enhancement</code> of <code>question</code>; ernst &laquo;blokkerend&raquo; &rarr; <code>critical</code>. Een label dat niet in de allowlist staat wordt genegeerd (max. 6 labels per issue), zodat een melder geen willekeurige labels op issues kan plakken.</li>
+        <li>Het e-mailadres van de melder wordt alleen opgehaald uit <code>db_users.&lt;bibl&gt;.email</code> wanneer &laquo;contact opnemen mag&raquo; is aangevinkt; de browser stuurt nooit zelf een e-mailadres mee.</li>
     </ul>
     <h3>Beta-testers</h3>
     <ul class="clean">
@@ -362,9 +405,13 @@ ConnectionPool(
     <h3>Importeren (CSV/JSON)</h3>
     <p>De drie import-endpoints (<code>/api/import/{books,users,genres}</code>) parsen het bestand server-side, lossen code-conflicten op en schrijven alles via <code>sql_transaction_bulk</code> in &eacute;&eacute;n transactie. Conflicten worden in het antwoord teruggegeven en in de UI getoond.</p>
     <h3>Exports</h3>
-    <p><code>/export/{books,members,genres,loans}.{csv,json}</code> respecteren kolom- en filterkeuzes uit de exportmodal en streamen via <code>csv_response</code>/<code>json_response</code> (utils.py, met fpdf2 beschikbaar voor toekomstige PDF-export).</p>
+    <p><code>/export/{books,members,genres,loans}.{csv,json}</code> respecteren kolom- en filterkeuzes uit de exportmodal en streamen via <code>csv_response</code>/<code>json_response</code> (utils.py). Daarnaast bestaat <code>/export/{books,members,loans}.pdf</code>: A4 staand, zelfde kolom- en filterkeuzes, NL-kolomkoppen (rollen en boekenstatus vertaald) en paginering via <code>pdf_response()</code> (fpdf2).</p>
+    <h3>Boek aanvragen (book requests)</h3>
+    <p>Leden kunnen via <code>/book-requests/</code> boeken aanvragen (<code>POST /api/book-requests</code> met titel + optionele auteur) en stemmen op aanvragen van anderen (<code>POST</code>/<code>DELETE /api/book-requests/&lt;uuid&gt;/vote</code>; maximaal &eacute;&eacute;n stem per lener per aanvraag via unieke-index). Beheerders (admin+) wijzigen de status (<code>open</code>/<code>gekocht</code>/<code>geweigerd</code>) via <code>POST /api/book-requests/&lt;uuid&gt;/status</code>; beheerders en de aanvrager zelf kunnen verwijderen (<code>DELETE /api/book-requests/&lt;uuid&gt;</code>). De hele feature is gekoppeld aan de subscriptions-feature <code>boek_aanvragen</code>: pagina en alle API-routes gaten server-side met <code>subscription_allows("boek_aanvragen")</code> en redirecten/weigeren fail-closed. De feature staat op <code>in_development=true</code>, waardoor <code>subscription_allows()</code> hem vooralsnog altijd toestaat.</p>
+    <h3>Vrienden (add-on)</h3>
+    <p>Leden van dezelfde bibliotheek kunnen elkaar als vriend toevoegen via <code>/friends/</code>: een verzoek sturen (<code>POST /api/friends/request</code>), aanvaarden of weigeren (de vriendschap is dan wederzijds &mdash; &eacute;&eacute;n rij in <code>friendships.&lt;library&gt;</code>) en boeken aanbevelen aan een vriend (<code>POST /api/friends/recommend</code> met optionele notitie). De hele feature is de <strong>betaalde add-on</strong> <code>vrienden</code>: de pagina en alle <code>/api/friends/*</code>-routes gaten server-side met <code>subscription_allows("vrienden")</code> en weigeren fail-closed (redirect op de pagina, <code>403</code> op de API) als de bibliotheek de add-on niet heeft.</p>
     <h3>Prestaties (achievements)</h3>
-    <p>Acties in <code>api_routes.py</code> kennen via <code>python/achievements.py</code> idempotent prestaties toe (sleutel-catalogus, bv. <code>first_loan</code>, <code>ten_loans</code>, <code>star_collector</code>). Elke prestatie levert <strong>XP</strong> op (catalogusveld <code>xp</code>, opgeslagen in de <code>xp</code>-kolom); het level volgt uit <code>LVL = (xp / 70)^(5/6)</code> gecapt op <strong>level 50</strong> (zie <code>get_level_progress()</code>). Daarnaast geeft elke uitlening <code>XP_PER_LOAN</code> en kan de eigenaar handmatig XP toevoegen/afnemen; beide gaan via de <code>xp_log.&lt;library&gt;</code>-tabel (zie <code>add_xp_log()</code>). Een deel heeft een <em>badge</em> die naast het profiel, in de ledenlijst en op <code>/achievements/</code> getoond wordt. Toekenning faalt nooit de hoofdaactie: `ON CONFLICT DO NOTHING` + try/except, en de RLS-bibliotheek wordt actief gezet in <code>_library_context</code>. Bij intrekken vervalt ook de XP van die prestatie.</p>
+    <p>Acties in de <code>site_routes/api_*.py</code>-modules kennen via <code>python/achievements.py</code> idempotent prestaties toe (sleutel-catalogus, bv. <code>first_loan</code>, <code>ten_loans</code>, <code>star_collector</code>). Elke prestatie levert <strong>XP</strong> op (catalogusveld <code>xp</code>, opgeslagen in de <code>xp</code>-kolom); het level volgt uit <code>LVL = (xp / 70)^(5/6)</code> gecapt op <strong>level 50</strong> (zie <code>get_level_progress()</code>). Daarnaast geeft elke uitlening <code>XP_PER_LOAN</code> en kan de eigenaar handmatig XP toevoegen/afnemen; beide gaan via de <code>xp_log.&lt;library&gt;</code>-tabel (zie <code>add_xp_log()</code>). Een deel heeft een <em>badge</em> die naast het profiel, in de ledenlijst en op <code>/achievements/</code> getoond wordt. Toekenning faalt nooit de hoofdaactie: `ON CONFLICT DO NOTHING` + try/except, en de RLS-bibliotheek wordt actief gezet in <code>_library_context</code>. Bij intrekken vervalt ook de XP van die prestatie.</p>
     <p>Eigenaar en super-eigenaar kunnen op de ledenpagina (<code>/members/&lt;uuid&gt;/</code>) handmatig prestaties toekennen of intrekken per lid via <code>POST /api/members/&lt;uuid&gt;/achievements/&lt;key&gt;</code> respectievelijk <code>DELETE</code> (alleen geldige catalogus-sleutels; herverdeelt ook <code>star_collector</code> o.b.v. badge-aantal bij toekennen).</p>
     <h3>XP-boosts</h3>
     <p><strong>XP-boosts</strong> vermenigvuldigen de XP uit automatische bronnen (uitleningen en nieuwe prestaties). Een boost duurt <code>BOOST_DAYS</code> (3) dagen; nieuwe boosts stapelen vermenigvuldigend en zijn gecapt op <code>BOOST_MAX</code> (x10); de timer wordt altijd gereset naar 3 dagen (upsert op <code>user_uuid</code> in <code>xp_boosts.&lt;library&gt;</code>). Bronnen: bij <strong>inloggen</strong> gooit <code>roll_login_boost()</code> &eacute;&eacute;n worp &mdash; eerst <code>BOOST_X3_CHANCE</code> (1/30) op x3, anders <code>BOOST_X2_CHANCE</code> (1/10) op x2 (max telt, samen 10%); bij een <strong>nieuwe prestatie</strong> krijgt het lid automatisch een <code>ACHIEVEMENT_BOOST_MULTIPLIER</code> (x2)-boost (zie <code>award()</code>); en de eigenaar kan via <code>POST /api/members/&lt;uuid&gt;/xp-boost</code> (multiplier 2-10) een boost geven. De bonus-XP wordt bij een actieve boost op het moment zelf als <code>xp_log</code>-regel met reden <code>boost</code> weggeschreven (<code>_boost_bonus()</code>); handmatige XP-aanpassingen worden niet geboost. Bij een nieuwe boost tijdens het inloggen wordt <code>session["pending_xp_boost"]</code> gezet, die <code>base.html</code> &eacute;&eacute;n keer als banner toont en via <code>POST /api/session/notify-boost</code> opruimt.</p>
@@ -395,7 +442,9 @@ ConnectionPool(
     </ul>
     <h3>Thema (licht/donker)</h3>
     <ul class="clean">
-        <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/style.css</code> en <code>static/home.css</code>.</li>
+        <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/css/01-base.css</code>.</li>
+        <li>De styling is opgesplitst in 13 bestanden van max. 500 regels in <code>static/css/</code>: <code>01-</code> t/m <code>11-</code> zijn de app, <code>12-landing.css</code> en <code>13-landing-prijzen.css</code> de landingpagina. <code>base.html</code> en de pagina's die niet erven laden ze allemaal via <code>templates/_stylesheets.html</code>; die volgorde <em>is</em> de cascade, dus niet herschikken. Bij een hernoeming ook <code>static/js/sw.js</code> (PRECACHE) aanpassen en de <code>CACHE</code>-const bumpen.</li>
+        <li>De landingpagina en de andere pagina's die niet van <code>base.html</code> erven dragen <code>&lt;body class="standalone"&gt;</code> en gebruiken eigen <code>--home-*</code>-variabelen, zodat ze de app-variabelen (zoals <code>--primary</code>) niet overschrijven. Regels die een selector uit het app-gedeelte raken staan als <code>.standalone ...</code>.</li>
         <li>Een klein inline-script in elke <code>&lt;head&gt;</code> zet <code>data-theme</code> op <code>&lt;html&gt;</code> v&oacute;&oacute;r de eerste paint (uit <code>localStorage['aperioTheme']</code>, anders <code>prefers-color-scheme</code>), zodat er geen witte flits is.</li>
         <li><code>js/theme.js</code> injecteert rechtsonder een zwevend snelmenu (<code>#aperioFloat</code>): een instellingen-knop (stripes-icoon) die bij hover uitvouwt naar <em>"Donker thema"</em> en <em>"Bug melden"</em> (link naar <code>/report-bug</code>). Themapositie wordt opgeslagen in <code>localStorage['aperioTheme']</code> + <code>&lt;meta name="theme-color"&gt;</code>.</li>
         <li>Nieuwe kleuren op UI-elementen altijd via een CSS-variabele defini&euml;ren in <strong>beide</strong> blokken, nooit een hardgecodeerde hex in een template of stylesheet gebruiken.</li>
@@ -445,9 +494,6 @@ ConnectionPool(
         <tr><td><span class="tag tag-post">POST</span><code>/api/login/first-code</code></td><td>Nieuwe code aanvragen (3/10min)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/forgot-password</code></td><td>Herstellink mailen</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/reset-password</code></td><td>Wachtwoord herstellen met token</td></tr>
-        <tr><td><span class="tag tag-get">GET</span><code>/api/secret/members?library=</code></td><td>Ledenlijst voor de link-generator (super_owner)</td></tr>
-        <tr><td><span class="tag tag-post">POST</span><code>/api/secret/generate-link</code></td><td>Eenmalige verificatielink genereren (super_owner)</td></tr>
-        <tr><td><span class="tag tag-post">POST</span><code>/api/secret/can-report</code></td><td>can_report (bug melden) per gebruiker wisselen (super_owner, 30/min)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/secret/verify-login</code></td><td>Login via verificatielink + mail naar super-owner (10/min)</td></tr>
     </table>
     </div></details>
@@ -457,8 +503,9 @@ ConnectionPool(
     <table>
         <tr><th>Endpoint</th><th>Doel</th></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/books/all</code></td><td>Alle boeken + genres + reserveringsstatus (gedrosseerd)</td></tr>
-        <tr><td><span class="tag tag-post">POST</span><code>/api/books</code></td><td>Boek toevoegen (multipart: name, genre, isbn, optioneel bestand <code>cover</code>; leerkracht+)</td></tr>
-        <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek bewerken (admin+)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/books/suggest-code</code></td><td>Voorgestelde boekcode o.b.v. <code>?name=</code> en <code>?genre=</code> (leerkracht+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/books</code></td><td>Boek toevoegen (multipart: name, genre, isbn, <code>code</code> (optioneel, anders voorgesteld), optioneel bestand <code>cover</code>; leerkracht+). Eigen code wordt gevalideerd op uniekheid binnen de bibliotheek (409 bij conflict)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek bewerken (admin+). <code>code</code> wordt gevalideerd op uniekheid, het boek zelf uitgezonderd</td></tr>
         <tr><td><span class="tag tag-del">DEL</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek verwijderen (admin+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;/reserve</code></td><td>Reserveren (POST) / annuleren (DELETE)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/genres</code></td><td>Genre aanmaken</td></tr>
@@ -499,12 +546,32 @@ ConnectionPool(
     </div></details>
 
     <details><div>
+    <h3>Vrienden (add-on)</h3>
+    <p>Alle routes hieronder vereisen de betaalde add-on <code>vrienden</code> en gaten server-side met <code>subscription_allows("vrienden")</code> (<code>403</code> zonder). Mutaties vereisen het CSRF-token.</p>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/friends/list</code></td><td>Eigen vriendenlijst</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/friends/requests</code></td><td>Inkomende + uitgaande vriendverzoeken</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/friends/request</code></td><td>Vriendverzoek sturen (<code>receiver_uuid</code>)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/friends/request/&lt;id&gt;/accept</code></td><td>Vriendverzoek aanvaarden (alleen ontvanger)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/friends/request/&lt;id&gt;/decline</code></td><td>Vriendverzoek weigeren (alleen ontvanger)</td></tr>
+        <tr><td><span class="tag tag-del">DEL</span><code>/api/friends/&lt;uuid&gt;</code></td><td>Vriendschap be&euml;indigen</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/friends/recommendations</code></td><td>Ontvangen + verzonden boekaanbevelingen</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/friends/recommend</code></td><td>Boek aanbevelen aan een vriend (<code>receiver_uuid</code>, <code>book_uuid</code>, optionele <code>note</code>)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/friends/recommendation/&lt;id&gt;/read</code></td><td>Aanbeveling als gelezen markeren</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/friends/search-books?q=</code></td><td>Boeken zoeken om aan te bevelen</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
     <h3>GDPR &amp; Privacy</h3>
     <table>
         <tr><th>Endpoint</th><th>Doel</th></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/me/export</code></td><td>Eigen gegevens exporteren (GDPR art. 15)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/me/delete</code></td><td>Eigen gegevens laten verwijderen (GDPR art. 17)</td></tr>
         <tr><td><span class="tag tag-mix">POST</span><code>/api/me/avatar</code></td><td>Eigen profielfoto opslaan/verwijderen; afbeelding wordt opgeslagen in Supabase Storage (bucket <code>profile_pictures</code>, objectnaam = <code>user_uuid</code>), <code>avatar_url</code> wordt de publieke Storage-URL; <code>avatar: ''</code> wist foto én opslagobject. Client stuurt een base64 data-URL (max ~300&nbsp;KB, max 1024&times;1024&nbsp;px).</td></tr>
+        <tr><td><span class="tag tag-mix">POST</span><code>/api/me/profile</code></td><td>Eigen persoonlijke profielgegevens opslaan: <code>bio</code> (max 600 tekens) en <code>favorite_book</code> (dict met <code>gid</code>/<code>title</code>/<code>author</code>/<code>cover</code>/<code>link</code>; <code>null</code> wist het favoriete boek)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/books/search</code></td><td>Zoekproxy naar de Google&nbsp;Books API (<code>?q=...</code>, ingelogd) voor het favoriete boek op het profiel</td></tr>
         <tr><td><span class="tag tag-mix">POST</span><code>/api/me/settings</code></td><td>Eigen voorkeuren opslaan (bijv. <code>email_notifications</code>: booleaanse e-mailopt-out)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/members/&lt;uuid&gt;/anonymize</code></td><td>Lid anonimiseren (owner)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/admin/retention</code></td><td>Verlopen data opschonen (owner)</td></tr>
@@ -543,9 +610,12 @@ ConnectionPool(
     <ul class="clean">
         <li>Alle mails worden als <strong>Jinja2-templates</strong> in <code>templates/emails/</code> gebouwd met een gedeelde <code>base.html</code>-shell. De <code>send_email(template_id, sender_name, sender_email, recipient_email, **variables)</code>-signature kiest het bestand <code>&lt;template_id&gt;.html</code> en rendert daarin de meegegeven variabelen.</li>
     </ul>
-    <h3>Abonnement-aanvragen (prijspagina)</h3>
+    <h3>Abonnement-aanvragen (landingspagina)</h3>
     <ul class="clean">
-        <li>De <code>Betaal</code>-knop op de landingspagina is een <code>mailto:</code>-link naar <code>subscriptions@aperiolibrum.com</code> (onderwerp vooraf gevuld met het gekozen plan).</li>
+        <li>De landingspagina (<code>/</code>) toont de wizard &lsquo;bouw je abonnement&rsquo;: er zijn <strong>geen tiers meer</strong>. De bezoeker start met het basispakket (prijs uit de meta-rij <code>tier</code> van <code>public.subscription_features</code>) en zet daar optionele add-ons bovenop. Links staat de prijs + &lsquo;Altijd inbegrepen&rsquo; (features met <code>free=true</code>), rechts de add-ons. Met de toggle kies je <strong>maandelijks of jaarlijks</strong> (zowel het basispakket als de add-ons hebben <code>monthly_pricing</code>/<code>yearly_pricing</code> in de DB). De catalogus komt serverside uit <code>subscription_catalog()</code> en wordt als <code>window.SUBSCRIPTION_CATALOG</code> in <code>main.html</code> ge&iuml;njecteerd; <code>static/js/plan-builder.js</code> rendert de add-on-rijen en het planoverzicht.</li>
+        <li>Alleen features met <code>purchasable=true</code> &eacute;n <code>in_development=false</code> verschijnen als add-on; een feature met <code>in_development=true</code> wordt verborgen. Een optionele <code>badge</code> (bv. &lsquo;Nieuw&rsquo;) wordt als label naast de add-on-naam getoond.</li>
+        <li><strong>Server-side gating</strong> gebeurt met <code>subscription_allows("<em>feature</em>")</code> (utils.py): features met <code>free=true</code>, <code>in_development=true</code> of <code>purchasable=false</code> zijn altijd toegestaan; een echte betaalde add-on vereist dat de bibliotheek de feature-sleutel in de <code>all_dbs.add_ons</code>-array heeft. Bij een DB-fout is de functie fail-closed voor betaalde add-ons. De feature <code>boek_aanvragen</code> staat op <code>in_development=true</code> en is daardoor (nog) vrij toegankelijk; <code>vrienden</code> is de eerste echte add-on.</li>
+        <li>De knop <strong>Abonnement aanvragen</strong> opent een formulier (bibliotheeknaam, e-mail, bericht). Bij verzenden bouwt de pagina een <code>mailto:</code>-link naar <code>subscriptions@aperiolibrum.com</code> met het basispakket, de betaalperiode, de add-ons en het totaal in de onderwerp/body. Er is <strong>geen backend</strong>: de aanvraag loopt via het e-mailprogramma van de bezoeker.</li>
     </ul>
 </section>
 

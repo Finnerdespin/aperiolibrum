@@ -19,10 +19,9 @@
                 } catch (e) {}
             })();
         </script>
-        <link rel="stylesheet" href="../../static/style.css">
-        <link rel="stylesheet" href="../../static/home.css">
+    {% include '_stylesheets.html' %}
     </head>
-    <body>
+    <body class="standalone">
 
         <nav class="navbar">
             <div class="logo">AperioLibrum | Registreren</div>
@@ -62,7 +61,8 @@
                 <div id="step3" class="invisible">
                     <p>De verificatiecode is verstuurd naar <strong id="sentToEmail"></strong>. Voer de code hieronder in.</p>
                     <form id="codeVerifyForm">
-                        <input type="text" id="codeInput" maxlength="6" pattern="[0-9]{6}" placeholder="000000" autocomplete="one-time-code" required><br><br>
+                        <div id="otpInput" class="otp-input" aria-label="Verificatiecode"></div>
+                        <p id="otpTryHint" class="otp-try-hint"></p>
                         <input type="submit" value="Verifieer">
                     </form>
                     <p id="codeVerifyStatus" class="status-message"></p>
@@ -88,6 +88,7 @@
     <div class="toast-container" id="toastContainer"></div>
     <script src="../../static/js/common.js"></script>
     <script src="../../static/js/password-strength.js"></script>
+    <script src="../../static/js/otp-input.js"></script>
     <script src="../../static/js/auth/register.js"></script>
     <script src="../../static/js/theme.js"></script>
         <script src="../../static/js/pwa.js"></script>

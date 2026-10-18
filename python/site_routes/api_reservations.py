@@ -1,0 +1,187 @@
+"""Reserveren en annuleren van boeken, plus snel een lid toevoegen.
+
+Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
+"""
+
+import hmac
+import bcrypt
+import json
+import secrets
+from uuid import uuid4
+from flask import jsonify
+
+from python.sql_utils import *
+from python.utils import *
+from python.utils import _save_session_user
+from python.mail import send_email
+from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
+from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
+from python.bug_reports import build_issue_body, clean_text, resolve_labels
+from python.achievements import (
+    ACHIEVEMENT_BY_KEY,
+    award_welcome,
+    award_after_lending,
+    award_after_reservation,
+    award_after_return,
+    sync_badge_achievement,
+    award,
+    revoke,
+    add_xp_log,
+    total_xp,
+    get_level_progress,
+    add_xp_boost,
+    get_active_boost,
+    roll_login_boost,
+    award_loan_xp,
+)
+
+from ._shared import api_routes, csrf, limiter, logger
+from ._constants import *
+
+
+@api_routes.route("/api/books/<book_uuid>/reserve", methods=["POST"])
+def reserve_book(book_uuid):
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        expire_reservations(library)
+
+        strike_rows = sql_command(
+            sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
+            (user_uuid,),
+        )
+        missed = strike_rows[0][0] if strike_rows and strike_rows[0][0] else 0
+        if missed >= RESERVATION_MAX_MISSED:
+            return jsonify({"status": "fail", "message": f"Je kunt niet meer reserveren: je hebt {missed} van de maximaal {RESERVATION_MAX_MISSED} gemiste reserveringen bereikt. Vraag de beheerder om dit te resetten."}), 403
+
+        count_rows = sql_command(
+            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active'").format(
+                find_table("reservations", library)
+            ),
+            (user_uuid,),
+        )
+        active_count = count_rows[0][0] if count_rows and count_rows[0][0] else 0
+        if active_count >= RESERVATION_MAX_ACTIVE:
+            return jsonify({"status": "fail", "message": f"Maximaal {RESERVATION_MAX_ACTIVE} actieve reserveringen"}), 400
+
+        rows = sql_command(
+            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            (book_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
+        state = rows[0][0]
+
+        existing = sql_command(
+            sql.SQL("""SELECT id FROM {0}
+                       WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format(
+                find_table("reservations", library)
+            ),
+            (book_uuid, user_uuid),
+        )
+        if existing:
+            return jsonify({"status": "fail", "message": "Je hebt dit boek al gereserveerd"}), 400
+
+        if state == "available":
+            queries = [
+                (sql.SQL("UPDATE {0} SET state = 'reserved' WHERE uuid = %s").format(find_table("books", library)), (book_uuid,)),
+                (sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
+                            VALUES (%s, %s, 'active', now() + make_interval(days => %s))""").format(find_table("reservations", library)), (book_uuid, user_uuid, RESERVATION_HOLD_DAYS)),
+            ]
+        else:
+            queries = [
+                (sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
+                            VALUES (%s, %s, 'active', NULL)""").format(find_table("reservations", library)), (book_uuid, user_uuid)),
+            ]
+        sql_transaction(queries)
+    except Exception:
+        logger.exception("Database error bij reserve_book")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if state == "available":
+        notify_available_reservations([(book_uuid, user_uuid)], library)
+    elif state == "loaned":
+        notify_loaned_reservation(library, book_uuid, user_uuid)
+
+    award_after_reservation(library, user_uuid)
+    sync_badge_achievement(library, user_uuid)
+
+    return jsonify({"status": "success", "message": "Boek gereserveerd"}), 200
+
+@api_routes.route("/api/books/<book_uuid>/reserve", methods=["DELETE"])
+def cancel_reservation(book_uuid):
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        sql_execute(
+            sql.SQL("""UPDATE {0} SET status = 'cancelled'
+                       WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format(
+                find_table("reservations", library)
+            ),
+            (book_uuid, user_uuid),
+        )
+        update_reserved_books(library)
+    except Exception:
+        logger.exception("Database error bij cancel_reservation")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Reservering geannuleerd"}), 200
+
+@api_routes.route("/api/users/quick-add", methods=["POST"])
+def quick_add_user():
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    parts = (data.get("name") or "").split()
+    if len(parts) < 2:
+        return jsonify({"status": "fail", "message": "Gebruik een voornaam en achternaam."}), 400
+
+    first_name, last_name = parts[0], parts[-1]
+    middle_name = " ".join(parts[1:-1]) or None
+    if len(first_name) > 60 or len(last_name) > 60:
+        return jsonify({"status": "fail", "message": "De ingevulde naam is te lang."}), 400
+
+    full_name = " ".join(part for part in (first_name, middle_name, last_name) if part)
+
+    try:
+        existing = sql_command(
+            sql.SQL("SELECT uuid FROM {0} WHERE LOWER(TRIM({1})) = %s LIMIT 1").format(
+                find_table("db_users", library),
+                full_name_sql(),
+            ),
+            (full_name.lower(),),
+        )
+        if existing:
+            return jsonify({"status": "fail", "message": "Deze gebruiker bestaat al."}), 409
+
+        user_table = find_table("db_users", library)
+        prefix = initials_code(first_name, last_name)
+        code = f"{prefix}{next_code(user_table, prefix)}"
+
+        rows = sql_command(
+            sql.SQL("""INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email)
+                       VALUES (%s, %s, %s, 'user', FALSE, 'NULL', %s, NULL) RETURNING uuid""").format(
+                user_table
+            ),
+            (first_name, middle_name, last_name, code),
+        )
+        user_uuid = str(rows[0][0])
+    except Exception:
+        logger.exception("Database error bij quick_add_user")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({
+        "status": "success",
+        "uuid": user_uuid,
+        "name": full_name,
+        "message": "Gebruiker toegevoegd",
+    }), 201

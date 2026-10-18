@@ -2,7 +2,6 @@ const PAGE = document.currentScript;
 const BOOKS_CACHE_KEY = 'aperioBooks_' + PAGE.dataset.library;
 const BOOKS_CACHE_MAX_AGE = 5 * 60 * 1000;
 const ROLE = PAGE.dataset.role;
-const BOOK_CODE_SYSTEM = PAGE.dataset.codeSystem;
 const CAN_SEE_CODE = ROLE !== 'user';
 const TRASH_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
 let allBooks = [];
@@ -287,6 +286,22 @@ if (document.getElementById('newBookBtn')) {
     const newBookModal = document.getElementById('newBookModal');
     const editBookModal = document.getElementById('editBookModal');
     let editingBookUuid = null;
+    let lastRecommendedCode = null;
+
+    async function refreshBookCodeSuggestion() {
+        const codeInput = document.getElementById('newBookCode');
+        if (!codeInput) return;
+        try {
+            const response = await fetch('/api/books/suggest-code?name=' + encodeURIComponent(document.getElementById('newBookName').value) + '&genre=' + encodeURIComponent(document.getElementById('newBookGenre').value));
+            if (!response.ok) return;
+            const data = await response.json();
+            const code = data.code || '';
+            if (codeInput.value === '' || codeInput.value === lastRecommendedCode) {
+                codeInput.value = code;
+            }
+            lastRecommendedCode = code;
+        } catch (e) {}
+    }
 
     document.getElementById('newBookBtn').addEventListener('click', () => {
         document.getElementById('newBookName').value = '';
@@ -295,16 +310,16 @@ if (document.getElementById('newBookBtn')) {
         document.getElementById('newBookCover').value = '';
         document.getElementById('newBookStatus').className = 'status-message';
         document.getElementById('newBookStatus').textContent = '';
-        const codeWrap = document.getElementById('newBookCodeWrap');
-        if (BOOK_CODE_SYSTEM === 'custom') {
-            codeWrap.style.display = 'block';
-            document.getElementById('newBookCode').value = '';
-        } else {
-            codeWrap.style.display = 'none';
-        }
+        const codeInput = document.getElementById('newBookCode');
+        codeInput.value = '';
+        lastRecommendedCode = null;
         newBookModal.classList.remove('hidden');
+        refreshBookCodeSuggestion();
         document.getElementById('newBookName').focus();
     });
+
+    document.getElementById('newBookName').addEventListener('input', () => { refreshBookCodeSuggestion(); });
+    document.getElementById('newBookGenre').addEventListener('change', () => { refreshBookCodeSuggestion(); });
 
     function closeNewBookModal() { newBookModal.classList.add('hidden'); }
     document.getElementById('newBookCancel').addEventListener('click', closeNewBookModal);
@@ -317,9 +332,7 @@ if (document.getElementById('newBookBtn')) {
         const formData = new FormData();
         formData.append('name', document.getElementById('newBookName').value);
         formData.append('genre', document.getElementById('newBookGenre').value);
-        if (BOOK_CODE_SYSTEM === 'custom') {
-            formData.append('code', document.getElementById('newBookCode').value);
-        }
+        formData.append('code', document.getElementById('newBookCode').value);
         formData.append('isbn', document.getElementById('newBookIsbn').value);
         const coverInput = document.getElementById('newBookCover');
         if (coverInput && coverInput.files && coverInput.files[0]) {
@@ -418,6 +431,7 @@ if (document.getElementById('newBookBtn')) {
         }
         document.getElementById('exportCsvBtn').addEventListener('click', () => { window.location.href = buildExportUrl('csv'); exportModal.classList.add('hidden'); });
         document.getElementById('exportJsonBtn').addEventListener('click', () => { window.location.href = buildExportUrl('json'); exportModal.classList.add('hidden'); });
+        document.getElementById('exportPdfBtn').addEventListener('click', () => { window.location.href = buildExportUrl('pdf'); exportModal.classList.add('hidden'); });
     }
 }
 

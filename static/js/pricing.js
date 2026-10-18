@@ -1,7 +1,7 @@
 (function () {
     const toggleBtns = document.querySelectorAll('.billing-btn');
-    const cards = document.querySelectorAll('.pricing-card');
-    if (!toggleBtns.length || !cards.length) return;
+    const tables = document.querySelectorAll('.pricing-table');
+    if (!toggleBtns.length || !tables.length) return;
 
     function applyPeriod(period) {
         toggleBtns.forEach(btn => {
@@ -9,10 +9,10 @@
             btn.classList.toggle('active', active);
             btn.setAttribute('aria-pressed', String(active));
         });
-        cards.forEach(card => {
+        tables.forEach(table => {
             const monthly = period === 'monthly';
-            card.querySelectorAll('.price-option-monthly').forEach(el => el.classList.toggle('active', monthly));
-            card.querySelectorAll('.price-option-yearly').forEach(el => el.classList.toggle('active', !monthly));
+            table.querySelectorAll('.price-option-monthly').forEach(el => el.classList.toggle('active', monthly));
+            table.querySelectorAll('.price-option-yearly').forEach(el => el.classList.toggle('active', !monthly));
         });
     }
 

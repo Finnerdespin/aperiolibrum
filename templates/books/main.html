@@ -37,6 +37,7 @@
                 <div class="file-actions" style="margin-top: 12px;">
                     <button id="exportCsvBtn" class="primary">CSV</button>
                     <button id="exportJsonBtn" class="primary">JSON</button>
+                    <button id="exportPdfBtn" class="primary">PDF</button>
                     <button id="exportCancel">Annuleren</button>
                 </div>
             </div>
@@ -89,9 +90,10 @@
                 <select id="newBookGenre">
                     <option value="">Geen genre</option>
                 </select>
-                <div id="newBookCodeWrap" style="display:none">
-                    <label for="newBookCode">Code:</label>
-                    <input type="text" id="newBookCode" placeholder="bijv. ISBN12345">
+                <div id="newBookCodeWrap">
+                    <label for="newBookCode">Code (voorgesteld, bewerkbaar):</label>
+                    <input type="text" id="newBookCode" placeholder="bijv. FVR1">
+                    <p style="font-size: 12px; color: var(--text-muted);">De code wordt automatisch voorgesteld. Pas hem aan als je een eigen code wilt.</p>
                 </div>
                 <div class="file-actions">
                     <button id="newBookSave" class="primary">Toevoegen</button>

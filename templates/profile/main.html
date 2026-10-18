@@ -70,6 +70,55 @@
 
     <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
 
+    <h3>Over mij</h3>
+    <div class="profile-bio">
+        <label for="bioInput">Vertel iets over jezelf:</label>
+        <textarea id="bioInput" maxlength="600" rows="4" placeholder="Bijv. wat voor boeken je graag leest, je favoriete genre, of een korte introductie..."
+                  style="width: 100%; margin-top: 6px; resize: vertical;">{{ member.bio }}</textarea>
+        <small style="color: var(--text-muted);" id="bioCount"></small>
+        <div class="file-actions" style="margin-top: 8px;">
+            <button id="saveBioBtn" class="primary">Bio opslaan</button>
+        </div>
+        <p class="status-message" id="bioStatus" style="margin-top: 10px;"></p>
+    </div>
+
+    <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
+
+    <h3>Mijn favoriete boek</h3>
+    <div class="fav-book">
+        <div id="favBookCurrent" class="fav-book-current">
+            {% if member.favorite_book %}
+                <div class="fav-book-item">
+                    {% if member.favorite_book.cover %}
+                        <img src="{{ member.favorite_book.cover }}" alt="" class="fav-book-cover" referrerpolicy="no-referrer" loading="lazy">
+                    {% endif %}
+                    <div class="fav-book-info">
+                        {% if member.favorite_book.link %}
+                            <a href="{{ member.favorite_book.link }}" target="_blank" rel="noopener"><strong>{{ member.favorite_book.title }}</strong></a>
+                        {% else %}
+                            <strong>{{ member.favorite_book.title }}</strong>
+                        {% endif %}
+                        {% if member.favorite_book.author %}
+                            <span>{{ member.favorite_book.author }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% else %}
+                <p class="status-message" style="margin-bottom: 8px;">Nog geen favoriet boek gekozen.</p>
+            {% endif %}
+        </div>
+        <input type="text" id="favBookSearch" placeholder="Zoek een boek via Google Books..." autocomplete="off"
+               style="width: 100%; margin-top: 6px;">
+        <div class="fav-book-results" id="favBookResults"></div>
+        <div class="file-actions" style="margin-top: 8px;">
+            <button id="favBookSaveBtn" class="primary" disabled>Favoriet opslaan</button>
+            <button id="favBookRemoveBtn" class="danger">Verwijderen</button>
+        </div>
+        <p class="status-message" id="favBookStatus" style="margin-top: 10px;"></p>
+    </div>
+
+    <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
+
     <h3>Voorkeuren</h3>
     <div class="profile-preferences">
         <label class="pref-toggle">

@@ -252,3 +252,191 @@ if (deleteAccountBtn) {
         }
     });
 }
+
+/* ── Over mij (bio) ────────────────────────────────────────────── */
+const saveBioBtn = document.getElementById('saveBioBtn');
+if (saveBioBtn) {
+    const bioInput = document.getElementById('bioInput');
+    const bioCount = document.getElementById('bioCount');
+    const refreshCount = () => {
+        if (bioCount) bioCount.textContent = `${bioInput.value.length}/600 tekens`;
+    };
+    bioInput.addEventListener('input', refreshCount);
+    refreshCount();
+
+    saveBioBtn.addEventListener('click', async () => {
+        const statusEl = document.getElementById('bioStatus');
+        saveBioBtn.disabled = true;
+        statusEl.className = 'status-message';
+        statusEl.textContent = '';
+        try {
+            const response = await fetch('/api/me/profile', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({bio: bioInput.value.trim()})
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+            statusEl.className = 'status-message success';
+            statusEl.textContent = data.message || 'Bio opgeslagen.';
+        } catch (error) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = error.message;
+        } finally {
+            saveBioBtn.disabled = false;
+        }
+    });
+}
+
+/* ── Mijn favoriete boek (Google Books) ────────────────────────── */
+function _escHtml(str) {
+    return String(str === undefined || str === null ? '' : str).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
+const favBookSearch = document.getElementById('favBookSearch');
+const favBookResults = document.getElementById('favBookResults');
+const favBookSaveBtn = document.getElementById('favBookSaveBtn');
+const favBookRemoveBtn = document.getElementById('favBookRemoveBtn');
+const favBookStatus = document.getElementById('favBookStatus');
+const favBookCurrent = document.getElementById('favBookCurrent');
+let stagedFavorite = null;
+let favBookTimer = null;
+
+function renderFavorite(item) {
+    if (!favBookCurrent) return;
+    if (!item) {
+        favBookCurrent.innerHTML = '<p class="status-message" style="margin-bottom: 8px;">Nog geen favoriet boek gekozen.</p>';
+        return;
+    }
+    favBookCurrent.innerHTML =
+        '<div class="fav-book-item">' +
+        (item.cover ? `<img src="${_escHtml(item.cover)}" alt="" class="fav-book-cover" referrerpolicy="no-referrer" loading="lazy">` : '') +
+        '<div class="fav-book-info">' +
+        (item.link ? `<a href="${_escHtml(item.link)}" target="_blank" rel="noopener"><strong>${_escHtml(item.title)}</strong></a>` : `<strong>${_escHtml(item.title)}</strong>`) +
+        (item.author ? `<span>${_escHtml(item.author)}</span>` : '') +
+        '</div></div>';
+}
+
+if (favBookSearch) {
+    favBookSearch.addEventListener('input', () => {
+        clearTimeout(favBookTimer);
+        const q = favBookSearch.value.trim();
+        if (q.length < 2) {
+            favBookResults.innerHTML = '';
+            favBookResults.classList.remove('visible');
+            return;
+        }
+        favBookTimer = setTimeout(async () => {
+            favBookStatus.className = 'status-message';
+            favBookStatus.textContent = '';
+            try {
+                const response = await fetch(`/api/books/search?q=${encodeURIComponent(q)}`);
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Zoeken mislukt');
+                favBookResults.innerHTML = '';
+                if (!data.items || data.items.length === 0) {
+                    favBookResults.innerHTML = '<div class="autocomplete-item fav-book-result empty">Geen resultaten</div>';
+                } else {
+                    data.items.forEach(item => {
+                        const div = document.createElement('div');
+                        div.className = 'autocomplete-item fav-book-result';
+                        div.dataset.gid = item.gid;
+                        div.dataset.title = item.title;
+                        div.dataset.author = item.author || '';
+                        div.dataset.cover = item.cover || '';
+                        div.dataset.link = item.link || '';
+                        div.innerHTML =
+                            (item.cover ? `<img src="${_escHtml(item.cover)}" alt="" class="fav-book-thumb" referrerpolicy="no-referrer" loading="lazy">` : '') +
+                            `<span>${_escHtml(item.title)}${item.author ? ' &mdash; ' + _escHtml(item.author) : ''}</span>`;
+                        div.addEventListener('click', () => {
+                            stagedFavorite = {
+                                gid: div.dataset.gid,
+                                title: div.dataset.title,
+                                author: div.dataset.author,
+                                cover: div.dataset.cover,
+                                link: div.dataset.link
+                            };
+                            favBookResults.classList.remove('visible');
+                            favBookSearch.value = '';
+                            renderFavorite(stagedFavorite);
+                            favBookSaveBtn.disabled = false;
+                            favBookStatus.className = 'status-message';
+                            favBookStatus.textContent = 'Klaar om op te slaan.';
+                        });
+                        favBookResults.appendChild(div);
+                    });
+                }
+                favBookResults.classList.add('visible');
+            } catch (error) {
+                favBookStatus.className = 'status-message error';
+                favBookStatus.textContent = error.message;
+            }
+        }, 250);
+    });
+
+    favBookSearch.addEventListener('focus', () => {
+        if (favBookSearch.value.trim().length >= 2) favBookSearch.dispatchEvent(new Event('input'));
+    });
+
+    favBookSearch.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') favBookResults.classList.remove('visible');
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!favBookSearch.contains(e.target) && !favBookResults.contains(e.target)) {
+            favBookResults.classList.remove('visible');
+        }
+    });
+}
+
+if (favBookSaveBtn) {
+    favBookSaveBtn.addEventListener('click', async () => {
+        if (!stagedFavorite) return;
+        favBookSaveBtn.disabled = true;
+        favBookStatus.className = 'status-message';
+        favBookStatus.textContent = '';
+        try {
+            const response = await fetch('/api/me/profile', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({favorite_book: stagedFavorite})
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+            favBookStatus.className = 'status-message success';
+            favBookStatus.textContent = data.message || 'Favoriete boek opgeslagen.';
+        } catch (error) {
+            favBookStatus.className = 'status-message error';
+            favBookStatus.textContent = error.message;
+        } finally {
+            favBookSaveBtn.disabled = false;
+        }
+    });
+}
+
+if (favBookRemoveBtn) {
+    favBookRemoveBtn.addEventListener('click', async () => {
+        if (!confirm('Favoriete boek verwijderen?')) return;
+        favBookRemoveBtn.disabled = true;
+        favBookStatus.className = 'status-message';
+        favBookStatus.textContent = '';
+        try {
+            const response = await fetch('/api/me/profile', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({favorite_book: null})
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Verwijderen mislukt');
+            stagedFavorite = null;
+            renderFavorite(null);
+            favBookStatus.className = 'status-message success';
+            favBookStatus.textContent = data.message || 'Favoriete boek verwijderd.';
+        } catch (error) {
+            favBookStatus.className = 'status-message error';
+            favBookStatus.textContent = error.message;
+        } finally {
+            favBookRemoveBtn.disabled = false;
+        }
+    });
+}

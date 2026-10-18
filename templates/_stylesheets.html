@@ -1,0 +1,17 @@
+{# Stylesheets in cascade-volgorde. De volgorde is load-bearing: 01 t/m 11 zijn de
+   app, 12 en 13 de landingpagina (`.standalone`). Bij hernoemen of verplaatsen ook
+   static/js/sw.js (PRECACHE) en static/docs.html bijwerken. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/01-base.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/02-thema-pwa.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/03-controls.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/04-bugmelder.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/05-dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/06-boosts-modal.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/07-login.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/08-boekdetail.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/09-import-responsive.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/10-tabel-toast.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/11-profiel-boek.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/12-landing.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/13-landing-prijzen.css') }}">
+<link rel='stylesheet' href='{{ url_for('static', filename='css/14-landing-abonnement.css') }}'>

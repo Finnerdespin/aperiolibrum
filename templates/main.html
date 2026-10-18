@@ -1,4 +1,5 @@
 <!doctype html>
+{% import "_icons.html" as icons %}
 <html lang="nl">
 <head>
     <meta charset="UTF-8">
@@ -19,10 +20,9 @@
             } catch (e) {}
         })();
     </script>
-    <link rel="stylesheet" href="../static/style.css">
-    <link rel="stylesheet" href="../static/home.css">
+    {% include '_stylesheets.html' %}
 </head>
-<body>
+<body class="standalone">
 
     <nav class="navbar">
         <div class="logo">AperioLibrum</div>
@@ -35,7 +35,7 @@
         <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="AperioLibrum logo" class="brand-logo">
         <br><br>
         <span class="hero-pill">Bibliotheekbeheer zonder gedoe</span>
-        <h1>De bib, maar dan <span class="highlight">simpel</span>.</h1>
+        <h1>De bib, maar dan <span class="th th-bg th-in-view" data-th-trigger="true"><span class="th-bg-fill"></span><span class="th-content"><span class="highlight">simpel</span></span></span>.</h1>
         <p class="hero-sub">Boeken beheren, leningen bijhouden en reserveringen regelen. Zonder gedoe, zonder ingewikkelde software. Gewoon lekker simpel.</p>
         <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
             <a href="./login/" class="btn-cta btn-cta-large">Inloggen</a>
@@ -110,47 +110,67 @@
         </div>
     </section>
 
-    <section class="pricing-section" id="prijzen">
-        <h2>Kies jouw abonnement</h2>
-        <p class="section-sub">Eén bibliotheek per abonnement. Betaal maandelijks of jaarlijks &mdash; en schakel elk moment.</p>
-        <div class="billing-toggle" role="group" aria-label="Betaalperiode">
-            <button type="button" class="billing-btn active" data-period="monthly" aria-pressed="true">Maandelijks</button>
-            <button type="button" class="billing-btn" data-period="yearly" aria-pressed="false">Jaarlijks</button>
-        </div>
-        <div class="pricing-grid">
-            {% for plan in pricing_plans %}
-                <div class="pricing-card" data-tier="{{ plan.tier }}">
-                    <h3 class="pricing-name">{{ plan.display_name }}</h3>
-                    <p class="pricing-price">
-                        <span class="price-option price-option-monthly active">
-                            &euro; {{ "%.2f"|format(plan.monthly_pricing) }} <span class="price-period">/maand</span>
-                        </span>
-                        <span class="price-option price-option-yearly">
-                            &euro; {{ "%.2f"|format(plan.yearly_pricing) }} <span class="price-period">/jaar</span>
-                        </span>
-                    </p>
-                    {% if plan.tier == 'starter' %}
-                        <ul class="pricing-features">
-                            {% for feature in plan.features %}
-                                <li>{{ feature }}</li>
-                            {% endfor %}
-                        </ul>
-                    {% else %}
-                        <ul class="pricing-features">
-                            <li><strong>Alles van {{ pricing_plans[loop.index0 - 1].display_name }} + de volgende extra&rsquo;s:</strong></li>
-                            {% for feature in plan.new_features %}
-                                <li>{{ feature }}</li>
-                            {% endfor %}
-                        </ul>
-                    {% endif %}
-                    <a class="btn-cta pricing-pay"
-                       href="mailto:subscriptions@aperiolibrum.com?subject={{ ('Aanvraag abonnement: ' ~ plan.display_name) | urlencode }}"
-                       title="Mail naar subscriptions@aperiolibrum.com">
-                        Betaal
-                    </a>
+    <section class="plan-builder" id="prijzen">
+        <div class="builder">
+            <div class="builder-head">
+                <span class="builder-badge">Bouw je abonnement</span>
+                <h2>Stel het abonnement samen dat bij jouw bibliotheek past</h2>
+                <p class="builder-sub">Je start met het basispakket en zet optionele add-ons aan. Kies maandelijks of jaarlijks en zie meteen wat je betaalt.</p>
+            </div>
+
+            <div class="builder-grid">
+                <div class="card" id="summaryStep">
+                    <div class="billing-toggle" id="billingToggle" role="group" aria-label="Betaalperiode">
+                        <button type="button" class="billing-opt is-active" data-period="monthly">Maandelijks</button>
+                        <button type="button" class="billing-opt" data-period="yearly">Jaarlijks</button>
+                    </div>
+                    <div class="plan-price">
+                        <span class="plan-price-amount" id="planTotal">&euro;0</span>
+                        <span class="plan-price-per" id="planPer">/maand</span>
+                    </div>
+                    <p class="plan-breakdown" id="planBreakdown"></p>
+                    <button type="button" class="plan-cta" id="planCta">Abonnement aanvragen <span class="plan-cta-arrow">&rarr;</span></button>
+
+                    <h3 class="included-title">Altijd inbegrepen</h3>
+                    <ul class="included-list" id="includedList"></ul>
                 </div>
-            {% endfor %}
+
+                <div class="card" id="addonStep">
+                    <h2>Stel je pakket samen</h2>
+                    <p class="card-sub">Zet de extra's aan die je nodig hebt.</p>
+                    <ul class="addon-list" id="addonList"></ul>
+                    <p class="addon-empty invisible" id="addonEmpty">Alle extra's zitten al in dit pakket.</p>
+                </div>
+            </div>
         </div>
+
+        <div class="modal-backdrop invisible" id="requestModal">
+            <div class="modal">
+                <div class="card">
+                    <h2>Aanvraag versturen</h2>
+                    <p class="card-sub">We nemen snel contact op om je abonnement te activeren.</p>
+                    <div class="modal-recap" id="modalRecap"></div>
+                    <form id="requestForm" novalidate>
+                        <label for="reqLibrary">Bibliotheeknaam <span class="opt">(optioneel)</span></label>
+                        <input type="text" id="reqLibrary" name="library" autocomplete="organization" placeholder="Naam van je bibliotheek">
+
+                        <label for="reqEmail">E-mailadres</label>
+                        <input type="email" id="reqEmail" name="email" autocomplete="email" placeholder="jij@bibliotheek.be" required>
+
+                        <label for="reqMessage">Bericht <span class="opt">(optioneel)</span></label>
+                        <textarea id="reqMessage" name="message" rows="3" placeholder="Vragen of opmerkingen..."></textarea>
+
+                        <p class="form-error invisible" id="formError"></p>
+                        <div class="modal-actions">
+                            <button type="button" class="btn-ghost" id="modalCancel">Annuleren</button>
+                            <button type="submit" class="plan-cta">Versturen <span class="plan-cta-arrow">&rarr;</span></button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="pb-toast invisible" id="toast" role="status" aria-live="polite"></div>
     </section>
 
     <section class="cta-section">
@@ -164,12 +184,14 @@
 
     <footer class="footer">
         <p>Gemaakt door Finn Rijnhout &hearts;</p>
-        <p><a href="/static/documents/privacybeleid.pdf" target="_blank" rel="noopener" class="privacy-link">Privacybeleid (PDF)</a></p>
+        <p><a href="/static/documents/privacybeleid.pdf" target="_blank" rel="noopener" class="privacy-link">Privacybeleid (PDF)</a> &middot; <a href="https://github.com/Finnerdespin/aperiolibrum" target="_blank" rel="noopener" class="privacy-link">Bekijk de code op GitHub</a></p>
     </footer>
 
     <script src="../static/js/theme.js"></script>
-    <script src="../static/js/pricing.js"></script>
+    <script src="../static/js/text-highlight.js"></script>
     <script src="../static/js/pwa.js"></script>
+    <script>window.SUBSCRIPTION_CATALOG = {{ catalog | tojson }};</script>
+    <script src="../static/js/plan-builder.js"></script>
 
 </body>
 </html>

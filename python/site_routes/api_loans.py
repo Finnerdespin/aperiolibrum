@@ -1,0 +1,185 @@
+"""Uitlenen, terugbrengen en verlengen van een uitlening.
+
+Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
+"""
+
+import hmac
+import bcrypt
+import json
+import secrets
+from uuid import uuid4
+from flask import jsonify
+
+from python.sql_utils import *
+from python.utils import *
+from python.utils import _save_session_user
+from python.mail import send_email
+from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
+from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
+from python.bug_reports import build_issue_body, clean_text, resolve_labels
+from python.achievements import (
+    ACHIEVEMENT_BY_KEY,
+    award_welcome,
+    award_after_lending,
+    award_after_reservation,
+    award_after_return,
+    sync_badge_achievement,
+    award,
+    revoke,
+    add_xp_log,
+    total_xp,
+    get_level_progress,
+    add_xp_boost,
+    get_active_boost,
+    roll_login_boost,
+    award_loan_xp,
+)
+
+from ._shared import api_routes, csrf, limiter, logger
+from ._constants import *
+
+
+@api_routes.route("/api/loans", methods=["POST"])
+def create_loan():
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    book_uuid = (data.get("book_uuid") or "").strip()
+    user_uuid = (data.get("user_uuid") or "").strip()
+    due_date = (data.get("due_date") or "").strip() or None
+    class_name = (data.get("class_name") or "").strip() or None
+    subject = (data.get("subject") or "").strip() or None
+
+    if not book_uuid or not user_uuid:
+        return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
+
+    if role == "leerkracht" and (not class_name or not subject):
+        return jsonify({"status": "fail", "message": "Klas en vak zijn verplicht bij het uitlenen"}), 400
+
+    my_uuid = session.get("user")
+    if role == "leerkracht" and str(user_uuid) != str(my_uuid):
+        return jsonify({"status": "fail", "message": "Een leerkracht kan alleen aan zichzelf uitlenen"}), 403
+
+    try:
+        expire_reservations(library)
+
+        rows = sql_command(
+            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            (book_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
+        state = rows[0][0]
+        if state == "loaned":
+            return jsonify({"status": "fail", "message": "Dit boek is al uitgeleend"}), 400
+
+        queries = [
+            (sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date, class_name, subject) VALUES (%s, %s, %s, %s, %s)").format(find_table("loans", library)), (book_uuid, user_uuid, due_date, class_name, subject)),
+            (sql.SQL("UPDATE {0} SET state = 'loaned' WHERE uuid = %s").format(find_table("books", library)), (book_uuid,)),
+        ]
+
+        if state == "reserved":
+            reserver = sql_command(
+                sql.SQL("""SELECT user_uuid FROM {0}
+                           WHERE book_uuid = %s AND status = 'active'
+                           ORDER BY reserved_at LIMIT 1""").format(find_table("reservations", library)),
+                (book_uuid,),
+            )
+            if not reserver:
+                return jsonify({"status": "fail", "message": "Serverfout"}), 500
+            if str(reserver[0][0]) != str(user_uuid):
+                return jsonify({"status": "fail", "message": "Dit boek is gereserveerd voor iemand anders"}), 403
+            queries.append(
+                (sql.SQL("""UPDATE {0} SET status = 'fulfilled' WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format(
+                    find_table("reservations", library)
+                ), (book_uuid, user_uuid))
+            )
+        else:
+            queries.append(
+                (sql.SQL("""DELETE FROM {0} WHERE book_uuid = %s AND user_uuid = %s""").format(
+                    find_table("reservations", library)
+                ), (book_uuid, user_uuid))
+            )
+        sql_transaction(queries)
+    except Exception:
+        logger.exception("Database error bij create_loan")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    award_after_lending(library, user_uuid)
+    sync_badge_achievement(library, user_uuid)
+    award_loan_xp(library, user_uuid)
+
+    return jsonify({"status": "success", "message": "Boek uitgeleend"}), 200
+
+@api_routes.route("/api/loans/<book_uuid>/return", methods=["POST"])
+def return_loan(book_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    try:
+        borrower_rows = sql_command(
+            sql.SQL("SELECT user_uuid FROM {0} WHERE book_uuid = %s AND returned_at IS NULL LIMIT 1").format(
+                find_table("loans", library)
+            ),
+            (book_uuid,),
+        )
+        borrower_uuid = str(borrower_rows[0][0]) if borrower_rows and borrower_rows[0][0] else None
+
+        if role == "leerkracht" and borrower_uuid != str(session.get("user")):
+            return jsonify({"status": "fail", "message": "Een leerkracht kan alleen eigen uitleningen terugbrengen"}), 403
+
+        sql_transaction(
+            [
+                (sql.SQL("UPDATE {0} SET returned_at = now() WHERE book_uuid = %s AND returned_at IS NULL").format(find_table("loans", library)), (book_uuid,)),
+                (sql.SQL("UPDATE {0} SET state = 'available' WHERE uuid = %s").format(find_table("books", library)), (book_uuid,)),
+            ]
+        )
+        update_reserved_books(library)
+    except Exception:
+        logger.exception("Database error bij return_loan")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if borrower_uuid:
+        award_after_return(library, borrower_uuid)
+        sync_badge_achievement(library, borrower_uuid)
+
+    return jsonify({"status": "success", "message": "Boek teruggebracht"}), 200
+
+@api_routes.route("/api/loans/<book_uuid>/extend", methods=["POST"])
+def extend_loan(book_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    due_date = (data.get("due_date") or "").strip()
+    if not due_date:
+        return jsonify({"status": "fail", "message": "Nieuwe inleverdatum is verplicht"}), 400
+
+    try:
+        if role == "leerkracht":
+            borrower_rows = sql_command(
+                sql.SQL("SELECT user_uuid FROM {0} WHERE book_uuid = %s AND returned_at IS NULL LIMIT 1").format(
+                    find_table("loans", library)
+                ),
+                (book_uuid,),
+            )
+            borrower_uuid = str(borrower_rows[0][0]) if borrower_rows and borrower_rows[0][0] else None
+            if borrower_uuid != str(session.get("user")):
+                return jsonify({"status": "fail", "message": "Een leerkracht kan alleen eigen uitleningen verlengen"}), 403
+
+        sql_execute(
+            sql.SQL("UPDATE {0} SET due_date = %s, overdue_notified_at = NULL WHERE book_uuid = %s AND returned_at IS NULL").format(find_table("loans", library)),
+            (due_date, book_uuid),
+        )
+    except Exception:
+        logger.exception("Database error bij extend_loan")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Inleverdatum verlengd"}), 200

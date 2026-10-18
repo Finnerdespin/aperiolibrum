@@ -10,8 +10,7 @@ from werkzeug.exceptions import HTTPException
 from python.discord import *
 from python.utils import *
 from python.sql_utils import set_current_library, clear_current_library
-from python.non_api_routes import non_api_routes, csrf
-from python.api_routes import limiter, api_routes
+from python.site_routes import non_api_routes, csrf, api_routes, limiter
 from python.loan_notifications import start_scheduler
 
 
@@ -35,6 +34,7 @@ def inject_session_context():
         "role": session.get("user_role"),
         "user_name": session.get("user_name"),
         "user_uuid": session.get("user"),
+        "subscription_allows": subscription_allows,
     }
 
 
@@ -142,4 +142,4 @@ if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0")
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1", host="0.0.0.0")

@@ -1,0 +1,44 @@
+name: Feature-aanvraag
+description: Stel een verbetering of nieuwe functie voor
+title: "[Feature] Korte beschrijving van het idee"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bedankt voor je idee! Vertel ons wat je graag anders of extra zou willen zien.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Wat wil je oplossen?
+      description: Welk probleem of gemis lost deze functie op?
+      placeholder: "bijv. Ik kan het reserveringslimiet nergens aanpassen..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Jouw voorstel
+      description: Hoe zou de functie eruit moeten zien?
+      placeholder: "bijv. Een instelling onder instellingen waarmee..."
+    validations:
+      required: true
+  - type: input
+    id: audience
+    attributes:
+      label: Voor wie is dit bedoeld?
+      description: Welke rollen of gebruikers hebben hier voordeel bij?
+      placeholder: "bijv. beheerders, leerkrachten, alle leden"
+    validations:
+      required: false
+  - type: checkboxes
+    id: tier
+    attributes:
+      label: Abonnementsniveau
+      description: Mag de functie voor iedereen zijn, of alleen voor een specifiek abonnement (Starter / Pro / Ultra)
+      options:
+        - label: Starter
+        - label: Pro
+        - label: Ultra
+    validations:
+      required: false

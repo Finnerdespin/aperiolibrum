@@ -1,0 +1,332 @@
+/* 02-thema-pwa.css - Thema-acties, PWA-knop en -modal, sidebarzoek, hoofdgebied en tabellen
+   Onderdeel van de AperioLibrum-stylesheet. Alle 13 bestanden laden in deze
+   volgorde via templates/_stylesheets.html: de volgorde is de cascade, dus niet
+   herschikken en geen bestand hernoemen zonder de linktemplate mee te nemen. */
+/* Icoon (maan/zon) in de thema-actie */
+.float-action .icon-moon,
+.float-action .icon-sun {
+    width: 22px;
+    height: 22px;
+    position: absolute;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.float-action .icon-moon { opacity: 1; transform: rotate(0deg) scale(1); }
+.float-action .icon-sun  { opacity: 0; transform: rotate(-90deg) scale(0.6); }
+
+.float-action.is-dark .icon-moon { opacity: 0; transform: rotate(90deg) scale(0.6); }
+.float-action.is-dark .icon-sun  { opacity: 1; transform: rotate(0deg) scale(1); }
+
+.float-action .icon-bug {
+    width: 22px;
+    height: 22px;
+}
+
+/* Label naast de actieknoppen */
+.float-action-label {
+    position: absolute;
+    right: 62px;
+    white-space: nowrap;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+    background: var(--card-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 12px;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(8px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.float-action:hover .float-action-label,
+.float-action:focus .float-action-label {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+}
+
+/* ── PWA installatieknop (rechtsonder, boven het snelmenu) ── */
+.pwa-install {
+    position: fixed;
+    right: 22px;
+    bottom: 92px;
+    z-index: 9997;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    margin: 0;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--card-bg);
+    color: var(--text-main);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+    cursor: pointer;
+    transition: background-color 0.3s ease, color 0.3s ease, box-shadow 0.15s, transform 0.15s;
+}
+
+.pwa-install svg {
+    width: 24px;
+    height: 24px;
+}
+
+.pwa-install:hover {
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+    transform: translateY(-1px);
+}
+
+.pwa-install:active {
+    transform: scale(0.95);
+}
+
+/* ── PWA instructie-modal ── */
+.pwa-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.pwa-modal-content {
+    background: var(--card-bg);
+    color: var(--text-main);
+    width: 100%;
+    max-width: 500px;
+    padding: 22px 24px 26px;
+    border-radius: 18px 18px 0 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    box-shadow: var(--shadow-lg);
+}
+
+.pwa-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.pwa-modal-header h3 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.pwa-close-btn {
+    background: none;
+    border: none;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--text-muted);
+}
+
+.pwa-steps p {
+    margin: 10px 0;
+    line-height: 1.5;
+    font-size: 15px;
+    color: var(--text-main);
+}
+
+@media (min-width: 769px) {
+    .pwa-modal {
+        align-items: center;
+    }
+
+    .pwa-modal-content {
+        border-radius: 16px;
+    }
+}
+
+/* ── Visibility helpers ── */
+.visible {
+    display: block !important;
+}
+
+.invisible {
+    display: none !important;
+}
+
+.hidden {
+    display: none;
+}
+
+/* ── Sidebar search ── */
+#sidebar-search-input {
+    margin-bottom: 8px;
+    background: var(--input-bg);
+    color: var(--text-main);
+    width: 100%;
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 14px;
+    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+#sidebar-search-input::placeholder {
+    color: var(--text-muted);
+}
+
+.sidebar-search-results {
+    margin-bottom: 12px;
+    font-size: 13px;
+    max-height: 190px;
+    overflow: auto;
+    border-radius: 10px;
+}
+
+.search-item,
+.search-empty {
+    background: var(--dropdown-bg);
+    color: var(--text-main);
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+    transition: background 0.15s;
+    border: 1px solid var(--dropdown-border);
+}
+
+.search-item:hover {
+    background: var(--dropdown-hover);
+}
+
+.search-empty {
+    color: var(--text-muted);
+}
+
+/* ── Main content ── */
+.content {
+    flex: 1;
+    min-width: 0;
+    padding: 28px 32px;
+    height: 100vh;
+    overflow-y: auto;
+    animation: fadeIn 0.25s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.content::-webkit-scrollbar {
+    width: 6px;
+}
+
+.content::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 3px;
+}
+
+.content-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 12px;
+}
+
+.content-header h2 {
+    margin: 0;
+    font-size: 22px;
+    color: var(--text-main);
+}
+
+/* ── Refresh button ── */
+.refresh-btn {
+    background: var(--refresh-bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 7px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+.refresh-btn:hover {
+    background: var(--refresh-hover);
+    box-shadow: 0 2px 8px rgba(8, 64, 102, 0.12);
+    transform: translateY(-1px);
+}
+
+.refresh-btn img {
+    display: block;
+}
+
+.refresh-btn.spinning img {
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ── Tables ── */
+.table-wrap {
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card-bg);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 700px;
+}
+
+th,
+td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+th {
+    background: var(--table-header-bg);
+    font-weight: 700;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-main);
+}
+
+tbody tr {
+    transition: background 0.15s;
+}
+
+tbody tr:hover {
+    background: var(--hover-row);
+}
+
+tbody tr:last-child td {
+    border-bottom: none;
+}
+
+td a,
+.book-meta-item a {
+    color: var(--text-main);
+    text-decoration: none;
+    font-weight: 600;
+    transition: color 0.15s;
+}
+
+td a:hover,
+.book-meta-item a:hover {
+    text-decoration: underline;
+}
+

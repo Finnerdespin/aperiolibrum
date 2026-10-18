@@ -26,6 +26,33 @@
         </div>
     </div>
 
+    {% if member.bio or member.favorite_book %}
+        <h3>Persoonlijk</h3>
+        <div class="member-personal">
+            {% if member.bio %}
+                <p class="member-bio">{{ member.bio }}</p>
+            {% endif %}
+            {% if member.favorite_book %}
+                <div class="fav-book-item">
+                    {% if member.favorite_book.cover %}
+                        <img src="{{ member.favorite_book.cover }}" alt="" class="fav-book-cover" referrerpolicy="no-referrer" loading="lazy">
+                    {% endif %}
+                    <div class="fav-book-info">
+                        {% if member.favorite_book.link %}
+                            <a href="{{ member.favorite_book.link }}" target="_blank" rel="noopener"><strong>{{ member.favorite_book.title }}</strong></a>
+                        {% else %}
+                            <strong>{{ member.favorite_book.title }}</strong>
+                        {% endif %}
+                        {% if member.favorite_book.author %}
+                            <span>{{ member.favorite_book.author }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+        <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
+    {% endif %}
+
     {% if role in ('super_owner', 'owner') and manage_achievements %}
         <h3>Prestaties beheren</h3>
         <div class="achievement-grid">
