@@ -1,6 +1,6 @@
 (function () {
     const dataEl = document.getElementById('friends-data');
-    const data = dataEl ? JSON.parse(dataEl.textContent) : {members: [], friends: []};
+    const data = dataEl ? JSON.parse(dataEl.textContent) : {members: [], friends: [], recommend_blocked: false};
 
     let selectedMember = null;
     let selectedBook = null;
@@ -115,6 +115,7 @@
 
     function openRecommendModal(friendUuid, friendName) {
         selectedBook = null;
+        const statusEl = document.getElementById('recommend-status');
         document.getElementById('recommendTo').textContent = 'Aan: ' + friendName;
         document.getElementById('recommendTo').dataset.uuid = friendUuid;
         bookInput.value = '';
@@ -122,9 +123,12 @@
         bookResults.classList.remove('visible');
         bookSelectedEl.textContent = '';
         document.getElementById('recommend-note').value = '';
-        const statusEl = document.getElementById('recommend-status');
         statusEl.className = 'status-message';
         statusEl.textContent = '';
+        if (data.recommend_blocked) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = 'Je kunt geen boeken meer aanbevelen.';
+        }
         modal.classList.remove('hidden');
         bookInput.focus();
     }
@@ -191,6 +195,11 @@
             const statusEl = document.getElementById('recommend-status');
             statusEl.className = 'status-message';
             statusEl.textContent = '';
+            if (data.recommend_blocked) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = 'Je kunt geen boeken meer aanbevelen.';
+                return;
+            }
             if (!selectedBook) {
                 statusEl.className = 'status-message error';
                 statusEl.textContent = 'Kies eerst een boek.';
