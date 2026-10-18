@@ -1,6 +1,7 @@
 import json
 import urllib.request
 import os
+import re
 import psycopg
 import logging
 from datetime import datetime, timezone
@@ -16,13 +17,92 @@ LIBRARY_ERROR_DESCRIPTIONS = {
     405: "This action is not allowed",
 }
 
+SENSITIVE_HEADER_NAMES = {
+    "cookie", "set-cookie", "authorization", "proxy-authorization",
+    "x-csrftoken", "x-api-key", "x-auth-token",
+}
+SENSITIVE_FIELD_FRAGMENTS = (
+    "password", "passwd", "secret", "token", "apikey", "api_key",
+    "authorization", "cookie", "credential",
+)
+# Paden met een token erin (eenmalige verificatie-/resetlinks).
+URL_TOKEN_RE = re.compile(r"/(secret_settings|reset-password|reset_password|verify)/([^/?\s\"']+)")
+
+
+def _is_sensitive_field(key):
+    key = str(key).lower()
+    return any(fragment in key for fragment in SENSITIVE_FIELD_FRAGMENTS)
+
+
+def _mask_urls(text):
+    """Vervangt tokens in URL-paden (bv. /secret_settings/<token>) door [redacted]."""
+    return URL_TOKEN_RE.sub(r"/\1/[redacted]", text or "")
+
+
+def _redact_object(obj):
+    if isinstance(obj, dict):
+        return {k: ("[redacted]" if _is_sensitive_field(k) else _redact_object(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_redact_object(item) for item in obj]
+    return obj
+
+
+def _redact_form_line(line):
+    """Vervangt `key=value`-paren met een gevoelige sleutel in één regel."""
+    def repl(match):
+        key = match.group(1)
+        return match.group(0) if not _is_sensitive_field(key) else f"{key}=[redacted]"
+    return re.sub(r"([A-Za-z0-9_\-\.]+)=([^&\r\n]*)", repl, line)
+
+
+def _redact_raw_body(body):
+    """Vervangt gevoelige waarden in een niet-JSON-body (urlencoded/multipart)."""
+    lines = body.splitlines()
+    out = []
+    state = None  # None | "pending" (naam gezien) | "in" (waarde-blok)
+    for line in lines:
+        if state == "pending":
+            if line.strip() == "":
+                out.append(line)
+                state = "in"
+                continue
+            state = None  # geen multipart-waarde; gewoon doorverwerken
+        if state == "in":
+            if line.startswith("--"):
+                out.append(line)
+                state = None
+                continue
+            out.append("[redacted]")
+            continue
+        match = re.search(r'name="([^"]+)"', line)
+        if match and _is_sensitive_field(match.group(1)):
+            out.append(line)
+            state = "pending"
+            continue
+        out.append(_redact_form_line(line))
+    return "\n".join(out)
+
+
+def _redact_body(body):
+    """Vervangt gevoelige velden in een request-/responsebody vóór logging."""
+    if not body:
+        return body
+    try:
+        parsed = json.loads(body)
+    except (TypeError, ValueError):
+        return _redact_raw_body(body)
+    try:
+        return json.dumps(_redact_object(parsed), ensure_ascii=False)
+    except (TypeError, ValueError):
+        return body
+
 
 def discord_error_payload(status_code, ip, target_url, full_request, full_response):
     """Bouwt het Discord webhook payload op uit het discord_error template."""
     embeds = [
         {
             "title": "Details",
-            "description": f"**IP**: {ip}\n**STATUS CODE**: {status_code}\n**TARGET URL**: {target_url}",
+            "description": f"**IP**: {ip}\n**STATUS CODE**: {status_code}\n**TARGET URL**: {_mask_urls(target_url)}",
             "color": 11608379,
             "image": {"url": f"https://http.cat/{status_code}"},
         }
@@ -42,13 +122,21 @@ def discord_error_payload(status_code, ip, target_url, full_request, full_respon
 
 
 def build_full_request():
-    """Bouwt een tekstuele weergave van het huidige verzoek."""
-    lines = [f"{request.method} {request.url}"]
-    lines += [f"{k}: {v}" for k, v in request.headers.items()]
+    """Bouwt een tekstuele weergave van het huidige verzoek, zonder secrets.
+
+    De preview gaat naar Discord; headers met cookies/tokens en wachtwoord-
+    en tokenvelden in de body worden vervangen voordat ze gelogd worden.
+    """
+    lines = [f"{request.method} {_mask_urls(request.url)}"]
+    lines += [
+        f"{k}: {'[redacted]' if k.lower() in SENSITIVE_HEADER_NAMES else v}"
+        for k, v in request.headers.items()
+    ]
     try:
         body = request.get_data(as_text=True)
     except Exception:
         body = ""
+    body = _redact_body(body)
     if body:
         lines.append("")
         lines.append(body)
@@ -56,14 +144,23 @@ def build_full_request():
 
 
 def build_full_response(response):
-    """Bouwt een tekstuele weergave van de gegeven Flask response."""
+    """Bouwt een tekstuele weergave van de gegeven Flask response, zonder secrets.
+
+    Net als bij het request worden gevoelige headers (o.a. `Set-Cookie`, dat de
+    sessie-cookie met tenant-/rolgegevens bevat) geredigeerd en wordt de body
+    door `_redact_body` gehaald.
+    """
     lines = [f"HTTP {response.status_code} {response.status}"]
-    lines += [f"{k}: {v}" for k, v in response.headers.items()]
+    lines += [
+        f"{k}: {'[redacted]' if k.lower() in SENSITIVE_HEADER_NAMES else v}"
+        for k, v in response.headers.items()
+    ]
     if not response.direct_passthrough:
         try:
             body = response.get_data(as_text=True)
         except Exception:
             body = ""
+        body = _redact_body(body)
         if body:
             lines.append("")
             lines.append(body)
@@ -104,7 +201,7 @@ def discord_library_payload(status_code, target_url):
         "content": "",
         "embeds": [{
             "title": "AperioLibrum Alert",
-            "description": f"**What happened:** {description}\n**Page:** {target_url}\n**Time:** {timestamp}",
+            "description": f"**What happened:** {description}\n**Page:** {_mask_urls(target_url)}\n**Time:** {timestamp}",
             "color": 16711680,
         }],
         "attachments": [],

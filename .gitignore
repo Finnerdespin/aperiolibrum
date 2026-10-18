@@ -7,3 +7,4 @@ test/*
 notes
 /static/images/feature-grid
 accounts
+mod_test.py

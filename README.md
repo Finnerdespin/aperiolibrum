@@ -59,8 +59,9 @@ Er is geen Node/npm-buildproces: de frontend gebruikt gewone JavaScript.
 ```text
 app.py                     Flask-entrypoint
 python/
-  api_routes.py            JSON API-routes en rate limiting
-  non_api_routes.py        Pagina- en export-routes
+  site_routes/              Routes per onderwerp (api_*.py en pages_*.py, max. 500 regels)
+    _shared.py              Blueprint-objecten, csrf, limiter
+    _constants.py           Gedeelde constanten
   utils.py                 Sessies, rollen en algemene helpers
   sql_utils.py             PostgreSQL-verbindingspool en queryhelpers
   sql_commands.py          Gedeelde database-operaties
@@ -68,7 +69,7 @@ python/
   mail.py                  Brevo-integratie (templates uit templates/emails/)
   discord.py               Discord-foutmeldingen
 static/
-  style.css                Globale styling
+  css/                      13 CSS-bestanden (max. 500 regels): 01-11 app, 12-13 landingpagina
   js/                      Frontend-JavaScript
 templates/                 Jinja2-paginatemplates
 requirements.txt            Python-dependencies

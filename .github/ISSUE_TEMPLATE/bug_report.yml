@@ -1,0 +1,73 @@
+name: Bug melden
+description: Meld een probleem of fout in AperioLibrum
+title: "[Bug] Korte beschrijving van het probleem"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bedankt voor het melden! Hoe vollediger je dit formulier invult, hoe sneller we het probleem kunnen oplossen.
+  - type: input
+    id: page
+    attributes:
+      label: Pagina of endpoint
+      description: Op welke pagina of API zie je het probleem?
+      placeholder: "bijv. /books/ of /api/books"
+    validations:
+      required: true
+  - type: input
+    id: library
+    attributes:
+      label: Bibliotheek
+      description: In welke bibliotheek treedt het probleem op?
+      placeholder: "bijv. Groenhout Kasteel"
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Jouw rol
+      description: Met welke rol heb je het probleem ondervonden?
+      options:
+        - Eigenaar
+        - Co-eigenaar
+        - Beheerder
+        - Leerkracht
+        - Lid
+        - Gast / niet ingelogd
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: Wat ging er mis?
+      description: Beschrijf het probleem zo duidelijk mogelijk.
+      placeholder: "Vertel wat er gebeurde..."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproductiestappen
+      description: Hoe kunnen we het probleem zelf reproduceren?
+      placeholder: |
+        1. Ga naar ...
+        2. Klik op ...
+        3. Er verschijnt ...
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: Wat had je verwacht?
+      placeholder: "bijv. een duidelijke foutmelding, of dat het gewoon werkte"
+    validations:
+      required: false
+  - type: input
+    id: browser
+    attributes:
+      label: Browser / apparaat
+      description: In welke omgeving zag je het probleem? (alleen indien van toepassing)
+      placeholder: "bijv. Chrome 126 op Windows 11, of een iPad"
+    validations:
+      required: false

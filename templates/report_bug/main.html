@@ -19,34 +19,131 @@
                 } catch (e) {}
             })();
         </script>
-        <link rel="stylesheet" href="../../static/style.css">
-        <link rel="stylesheet" href="../../static/home.css">
+    {% include '_stylesheets.html' %}
     </head>
-    <body>
+    <body class="standalone">
 
         <nav class="navbar">
             <div class="logo">AperioLibrum | Bug rapporteren</div>
         </nav>
 
         <div class="hero-container">
-            <main class="hero-card" style="text-align: left;">
+            <main class="hero-card bug-card">
                 {% if state.logged_in and state.can_report %}
                     <h2>Bug rapporteren</h2>
-                    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">
-                        Bedankt dat je een bug wilt melden. Leg in het kort uit wat er misging.
-                        We bekijken het zo snel mogelijk.
+                    <p class="bug-intro">
+                        Bedankt dat je iets meldt. Hoe completer je invult, hoe sneller we het kunnen oplossen.
+                        Met stappen om te reproduceren kunnen we het zelf nagaan.
                     </p>
 
                     <form id="bugReportForm">
-                        <label for="bugTitle">Titel:</label><br>
-                        <input type="text" id="bugTitle" name="title" maxlength="120" placeholder="Korte samenvatting van het probleem" required><br><br>
+                        <fieldset class="bug-group">
+                            <legend>1. Wat voor soort melding is dit?</legend>
+                            <div class="bug-choice-row">
+                                <label class="bug-choice">
+                                    <input type="radio" name="bugKind" value="Bug" checked>
+                                    <span>Bug<i>Er is iets mis</i></span>
+                                </label>
+                                <label class="bug-choice">
+                                    <input type="radio" name="bugKind" value="Verbetering">
+                                    <span>Verbetering<i>Mis een functionaliteit</i></span>
+                                </label>
+                                <label class="bug-choice">
+                                    <input type="radio" name="bugKind" value="Vraag">
+                                    <span>Vraag<i>Weet ik niet hoe het werkt</i></span>
+                                </label>
+                            </div>
+                        </fieldset>
 
-                        <label for="bugBody">Beschrijving:</label><br>
-                        <textarea id="bugBody" name="body" rows="6" style="width: 100%; border: 2px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 15px; font-family: inherit; color: var(--text-main); background: var(--input-bg);" placeholder="Wat deed je, wat verwachtte je en wat gebeurde er?" required></textarea><br><br>
+                        <div class="bug-field">
+                            <label for="bugTitle">2. Titel<span class="bug-req">verplicht</span></label>
+                            <input type="text" id="bugTitle" name="title" maxlength="120" placeholder="Kort en concreet, bv. 'Uitlenen op naam lukt niet'" required>
+                            <p class="bug-hint">Begin met wat er misging, niet met 'Bug in...'.</p>
+                        </div>
 
-                        <button type="button" id="backToHomeBtn" onclick="window.location.href='/home/'">Terug</button>
+                        <div class="bug-field">
+                            <label for="bugComponent">3. Waar gebeurde het?</label>
+                            <select id="bugComponent" name="component">
+                                {% for component in bug_components %}
+                                    <option value="{{ component }}">{{ component }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
 
-                        <input type="submit" value="Bug versturen" style="width: 100%;">
+                        <div class="bug-field">
+                            <label for="bugActual">4. Wat gebeurde er?<span class="bug-req">verplicht</span></label>
+                            <textarea id="bugActual" name="actual" rows="5" maxlength="4000" placeholder="Wat zag je op het scherm? Welke melding kreeg je? Wat gebeurde er daarna?" required></textarea>
+                        </div>
+
+                        <div class="bug-field">
+                            <label for="bugExpected">5. Wat verwachtte je dat er zou gebeuren?</label>
+                            <textarea id="bugExpected" name="expected" rows="3" maxlength="2000" placeholder="Optioneel, maar vaak heel handig."></textarea>
+                        </div>
+
+                        <fieldset class="bug-group">
+                            <legend>6. Stappen om te reproduceren</legend>
+                            <ol class="bug-steps" id="bugSteps"></ol>
+                            <button type="button" class="bug-add-step" id="bugAddStep">+ Stap toevoegen</button>
+                            <p class="bug-hint" id="bugStepsHint">Bijvoorbeeld: 'Klik op Boeken' → 'Open het boek' → 'Klik op Uitlenen'. Hoe concreter, hoe beter.</p>
+                        </fieldset>
+
+                        <fieldset class="bug-group">
+                            <legend>7. Hoe erg is het?</legend>
+                            <div class="bug-choice-row">
+                                <label class="bug-choice">
+                                    <input type="radio" name="bugSeverity" value="Blokkerend">
+                                    <span>Blokkerend<i>Ik kan niet verder</i></span>
+                                </label>
+                                <label class="bug-choice">
+                                    <input type="radio" name="bugSeverity" value="Serieus" checked>
+                                    <span>Serieus<i>Werkt niet goed</i></span>
+                                </label>
+                                <label class="bug-choice">
+                                    <input type="radio" name="bugSeverity" value="Kleinigheid">
+                                    <span>Kleinigheid<i>Lastig of lelijk</i></span>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        {% if bug_labels %}
+                        <fieldset class="bug-group">
+                            <legend>8. Labels <span class="bug-optional">optioneel</span></legend>
+                            <div class="bug-chips">
+                                {% for label in bug_labels %}
+                                    <label class="bug-chip" style="--chip-color: {{ label.color or 'var(--primary)' }}">
+                                        <input type="checkbox" name="bugLabel" value="{{ label.git_name }}">
+                                        <span>{{ label.name }}</span>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                            <p class="bug-hint">Soort melding en ernst zetten al automatisch een label ('bug' of 'critical'); je kunt ze hier bijstellen.</p>
+                        </fieldset>
+                        {% endif %}
+
+                        <details class="bug-context" id="bugContextBox">
+                            <summary>Technische informatie</summary>
+                            <p class="bug-hint">Deze gegevens worden automatisch meegestuurd, zodat we het probleem kunnen nakijken.</p>
+                            <dl class="bug-context-list">
+                                <dt>Browser</dt><dd data-bug-context="browser">Wordt opgehaald…</dd>
+                                <dt>Scherm</dt><dd data-bug-context="screen">–</dd>
+                                <dt>Taal</dt><dd data-bug-context="language">–</dd>
+                                <dt>Pagina</dt><dd data-bug-context="page">–</dd>
+                                <dt>Tijd</dt><dd data-bug-context="time">–</dd>
+                            </dl>
+                        </details>
+
+                        <div class="bug-field bug-contact">
+                            <label class="bug-checkbox">
+                                <input type="checkbox" id="bugContactOk">
+                                <span>Je mag contact met mij opnemen als je meer informatie nodig hebt.</span>
+                            </label>
+                            <p class="bug-hint">Je e-mailadres uit je account wordt dan in de melding meegestuurd, zodat we kunnen doorvragen.</p>
+                        </div>
+
+                        <div class="bug-actions">
+                            <button type="button" id="backToHomeBtn" onclick="window.location.href='/home/'">Terug</button>
+                            <button type="submit" class="primary" id="bugSubmit">Melding versturen</button>
+                        </div>
                         <p id="bugStatus" class="status-message"></p>
                     </form>
                 {% elif state.logged_in and not state.can_report %}

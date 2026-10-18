@@ -12,7 +12,7 @@ Opmerkingen:
     - De PR-body bevat "Closes #xx" voor elk opgegeven issue (autoclose op GitHub).
     - Merge-methode = merge commit (behoudt alle commits).
 """
-import subprocess, sys, os, re
+import subprocess, sys, os, re, base64
 
 try:
     from dotenv import load_dotenv
@@ -23,10 +23,19 @@ except Exception:
 import requests
 
 
-def run(cmd, check=True):
-    r = subprocess.run(cmd, capture_output=True, text=True)
+def _redact(text):
+    """Haalt inloggegevens (user:pass in een URL) en de token uit tekst."""
+    text = re.sub(r"(https?://)[^/@\s]+@", r"\1[redacted]@", text or "")
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        text = text.replace(token, "[redacted]")
+    return text
+
+
+def run(cmd, check=True, env=None):
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if check and r.returncode != 0:
-        sys.exit(f"FAAL: {' '.join(cmd)}\n{r.stderr.strip()}")
+        sys.exit(f"FAAL: {_redact(' '.join(cmd))}\n{_redact(r.stderr.strip())}")
     return r.stdout.strip()
 
 
@@ -102,21 +111,31 @@ def main():
     if not pr_title:
         pr_title = commit_msg
 
-    # 1. Commit + push
-    run(["git", "add", "-A"])
-    run(["git", "commit", "-m", commit_msg])
-    print(f"[OK] Gecommit op development: {commit_msg}")
-
-    run(["git", "push", "origin", "development"])
-    print("[OK] Pushed naar development")
-
-    # 2. Token + repo info
+    # 1. Token + repo info (vóór de push). De token gaat NIET via de
+    #    commandoregel (zichtbaar in proceslijsten én in foutmeldingen) maar via
+    #    de omgeving: git leest de auth-header uit GIT_CONFIG_* (http.extraHeader).
     token = os.environ.get("GITHUB_TOKEN")
     if not token:
         sys.exit("GITHUB_TOKEN niet gevonden in .env")
     remote = run(["git", "ls-remote", "--get-url", "origin"], check=False) or "https://github.com/Finnerdespin/aperiolibrum.git"
     owner, repo = api_base_from_remote(remote)
     api = f"https://api.github.com/repos/{owner}/{repo}"
+
+    auth = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    git_env = {
+        **os.environ,
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "http.extraHeader",
+        "GIT_CONFIG_VALUE_0": f"Authorization: Basic {auth}",
+    }
+
+    # 2. Commit + push
+    run(["git", "add", "-A"])
+    run(["git", "commit", "-m", commit_msg])
+    print(f"[OK] Gecommit op development: {commit_msg}")
+
+    run(["git", "push", "origin", "development"], env=git_env)
+    print("[OK] Pushed naar development")
 
     head_ref = "development"
 
@@ -162,8 +181,7 @@ def main():
         print(f"[OK] PR #{pr_number} gemerged op main: {pr_title}")
 
     # 6. haal main + development lokaal op (sync na merge op GitHub)
-    run(["git", "fetch", "origin", "main"])
-    run(["git", "fetch", "origin", "development"])
+    run(["git", "fetch", "origin", "main:refs/remotes/origin/main", "development:refs/remotes/origin/development"], env=git_env)
     print("[OK] Klaar. main is gemerged en lokaal bijgewerkt.")
 
 
