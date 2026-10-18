@@ -1,62 +1,76 @@
-"""Client voor de AperioLibrum Moderator-service (aparte Flask-app).
-
-De moderator beoordeelt berichten (nu: de notitie bij een boekaanbeveling) en
-geeft een oordeel terug: `allow`, `block`, `queue` of `escalate`. Zie
-`web_apps/moderation_ai` voor de service zelf.
-
-De service draait los (eigen Render-service, eigen repo); wij roepen haar aan
-met een gedeelde geheim via `MODERATOR_SECRET`. Net als `python/storage.py`
-lezen we de env-lazy zodat `import app` niet faalt zonder moderator-config.
-"""
 import json
-import logging
 import os
-import urllib.error
-import urllib.request
-
-logger = logging.getLogger(__name__)
-
-# Korte timeout: een haperende moderator mag een aanbeveling nooit blokkeren.
-_TIMEOUT = 8
+from typing import Any, Dict, Optional
+from urllib import error, request
 
 
-def _settings():
-    url = os.getenv("MODERATOR_URL", "").rstrip("/")
-    secret = os.getenv("MODERATOR_SECRET", "")
-    return url, secret
+MODERATOR_URL = (os.getenv("MODERATOR_URL") or "").rstrip("/")
+MODERATOR_SECRET = os.getenv("MODERATOR_SECRET", "")
 
 
-def moderator_configured():
-    """True als er een moderator-URL is ingesteld."""
-    return bool(_settings()[0])
-
-
-def moderate_text(text):
-    """Geeft het oordeel van de moderator terug, of None als die onbereikbaar is.
-
-    Bij onbereikbaarheid/storing返回 None — de aanroeper behandelt dat als
-    `queue` (bericht wél versturen maar laten nakijken), zodat een storing nooit
-    content blokkeert.
+def moderate_text(text: str) -> Optional[Dict[str, Any]]:
     """
-    url, secret = _settings()
-    if not url:
-        return None
+    Roept de moderation_ai-service aan voor tekstmoderatie.
 
-    body = json.dumps({"text": text}).encode("utf-8")
-    req = urllib.request.Request(
-        f"{url}/moderate",
-        data=body,
-        method="POST",
-        headers={"Content-Type": "application/json", "X-Mod-Secret": secret},
-    )
+    Returns:
+        Dict met keys: action, category, severity, reason, toxicity (optioneel)
+        of None bij ernstige configuratiefout (maar we vallen terug op queue).
+    """
+    if not MODERATOR_URL:
+        return {
+            "action": "queue",
+            "category": "no_moderator",
+            "severity": 1,
+            "reason": "Moderator URL niet ingesteld",
+            "toxicity": None,
+        }
+
+    payload = json.dumps({"text": text or ""}).encode("utf-8")
     try:
-        with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, urllib.error.HTTPError, ValueError, OSError) as exc:
-        logger.warning("Moderator onbereikbaar: %s", exc)
-        return None
-
-    if payload.get("status") != "success":
-        logger.warning("Moderator gaf onverwacht antwoord: %s", str(payload)[:200])
-        return None
-    return payload
+        req = request.Request(
+            f"{MODERATOR_URL}/moderate",
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "X-Mod-Secret": MODERATOR_SECRET,
+            },
+            method="POST",
+        )
+        with request.urlopen(req, timeout=3.5) as resp:
+            body = resp.read().decode("utf-8")
+        try:
+            data = json.loads(body)
+        except json.JSONDecodeError:
+            return {
+                "action": "queue",
+                "category": "moderator_bad_response",
+                "severity": 1,
+                "reason": "Moderator gaf ongeldig antwoord",
+                "toxicity": None,
+            }
+        if data.get("status") != "success":
+            return {
+                "action": "queue",
+                "category": "moderator_error",
+                "severity": 1,
+                "reason": data.get("message") or "Moderatorfout",
+                "toxicity": data.get("toxicity"),
+            }
+        res = {
+            "action": data.get("action"),
+            "category": data.get("category"),
+            "severity": data.get("severity"),
+            "reason": data.get("reason"),
+            "toxicity": data.get("toxicity"),
+        }
+        if res["action"] not in ("allow", "block", "queue", "escalate"):
+            res["action"] = "queue"
+        return res
+    except (error.URLError, OSError, Exception):
+        return {
+            "action": "queue",
+            "category": "moderator_error",
+            "severity": 1,
+            "reason": "Moderator onbereikbaar",
+            "toxicity": None,
+        }
