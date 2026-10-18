@@ -158,7 +158,9 @@
 {% endblock %}
 
 {% block scripts %}
-    <script type="application/json" id="friends-data">{"members": [{% for m in members %}{"uuid": {{ m.uuid | tojson }}, "name": {{ m.name | tojson }}}{{ "," if not loop.last }}{% endfor %}], "friends": [{% for f in friends %}{"uuid": {{ f.uuid | tojson }}, "name": {{ f.name | tojson }}}{{ "," if not loop.last }}{% endfor %}]}</script>
+    <script type="application/json" id="friends-data">
+        {{ {"members": members, "friends": friends, "recommend_blocked": recommend_blocked} | tojson }}
+    </script>
     <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pages/friends.js') }}"></script>
 {% endblock %}

@@ -21,6 +21,7 @@ from python.mail import send_email
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.bug_reports import build_issue_body, clean_text, resolve_labels
+from python.moderation import moderate_text
 from python.achievements import (
     ACHIEVEMENT_BY_KEY,
     award_welcome,
@@ -38,6 +39,7 @@ from python.achievements import (
     roll_login_boost,
     award_loan_xp,
 )
+from python.moderation import moderate_text
 
 from ._shared import api_routes, csrf, limiter, logger
 from ._constants import *
@@ -88,6 +90,17 @@ def _member_exists(library, user_uuid):
         (user_uuid,),
     )
     return bool(rows)
+
+
+def _is_recommend_blocked(library, user_uuid):
+    """True als deze gebruiker geband is voor het aanbevelen van boeken."""
+    rows = sql_command(
+        sql.SQL("SELECT recommend_blocked FROM {0} WHERE uuid = %s").format(
+            find_table("db_users", library)
+        ),
+        (user_uuid,),
+    )
+    return bool(rows) and bool(rows[0][0])
 
 
 @api_routes.route("/api/friends/list", methods=["GET"])
@@ -325,7 +338,7 @@ def list_recommendations():
                 FROM {0} r
                 JOIN {1} b ON b.uuid = r.book_uuid
                 JOIN {2} u ON u.uuid = r.sender_uuid
-                WHERE r.receiver_uuid = %s
+                WHERE r.receiver_uuid = %s AND r.moderation_status <> 'blocked'
                 ORDER BY r.created_at DESC
             """).format(
                 find_table("book_recommendations", library),
@@ -342,7 +355,7 @@ def list_recommendations():
                 FROM {0} r
                 JOIN {1} b ON b.uuid = r.book_uuid
                 JOIN {2} u ON u.uuid = r.receiver_uuid
-                WHERE r.sender_uuid = %s
+                WHERE r.sender_uuid = %s AND r.moderation_status <> 'blocked'
                 ORDER BY r.created_at DESC
             """).format(
                 find_table("book_recommendations", library),
@@ -390,7 +403,15 @@ def recommend_book():
     if not receiver or not book_uuid:
         return jsonify({"status": "fail", "message": "Kies een vriend en een boek"}), 400
 
+    action = "allow"
     try:
+        if _is_recommend_blocked(library, user_uuid):
+            return jsonify({
+                "status": "fail",
+                "message": "Je kunt geen boeken meer aanbevelen.",
+                "code": "blocked",
+            }), 403
+
         if not _are_friends(library, user_uuid, receiver):
             return jsonify({"status": "fail", "message": "Je kunt alleen aan vrienden aanbevelen"}), 403
 
@@ -401,16 +422,71 @@ def recommend_book():
         if not book:
             return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
 
-        sql_execute(
-            sql.SQL("INSERT INTO {0} (sender_uuid, receiver_uuid, book_uuid, note) VALUES (%s, %s, %s, %s)").format(
-                find_table("book_recommendations", library)
-            ),
-            (user_uuid, receiver, book_uuid, note or None),
+        # ---- moderatie van de notitie ----
+        verdict = moderate_text(note) if note else {
+            "action": "allow", "category": "safe", "severity": 0,
+            "toxicity": None, "reason": "Geen notitie om te beoordelen.",
+        }
+        if verdict is None:
+            # Moderator onbereikbaar: wél versturen, maar laten nakijken.
+            verdict = {
+                "action": "queue", "category": "unavailable", "severity": 1,
+                "toxicity": None, "reason": "Moderator onbereikbaar.",
+            }
+        action = verdict.get("action", "allow")
+
+        if action == "block":
+            # Afzender permanent bannen; bericht niet versturen.
+            sql_execute(
+                sql.SQL("UPDATE {0} SET recommend_blocked = true WHERE uuid = %s").format(
+                    find_table("db_users", library)
+                ),
+                (user_uuid,),
+            )
+            return jsonify({
+                "status": "fail",
+                "message": "Je bericht is geblokkeerd door de moderatie.",
+                "code": "blocked",
+            }), 403
+
+        moderation_status = "approved" if action == "allow" else "pending"
+        rows = sql_command(
+            sql.SQL("""
+                INSERT INTO {0} (sender_uuid, receiver_uuid, book_uuid, note,
+                                  moderation_status, ai_action, ai_toxicity)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
+            """).format(find_table("book_recommendations", library)),
+            (user_uuid, receiver, book_uuid, note or None,
+             moderation_status, action, verdict.get("toxicity")),
         )
+        recommendation_id = int(rows[0][0]) if rows else None
+
+        # Verdachte berichten naar de globale wachtrij voor de super_owner.
+        # Best-efforts: als dit faalt blijft de aanbeveling gewoon staan.
+        if moderation_status == "pending" and recommendation_id is not None:
+            try:
+                sql_execute(
+                    "INSERT INTO public.moderation_queue "
+                    "(library, recommendation_id, sender_uuid, receiver_uuid, book_uuid, "
+                    " message, ai_action, ai_category, ai_severity, ai_toxicity, ai_reason) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (library, recommendation_id, user_uuid, receiver, book_uuid,
+                     note or None, action, verdict.get("category"),
+                     verdict.get("severity"), verdict.get("toxicity"),
+                     verdict.get("reason")),
+                )
+            except Exception:
+                logger.exception("Kon moderatiewachtrij niet vullen")
     except Exception:
         logger.exception("Database error bij recommend_book")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
+    if action == "queue":
+        return jsonify({
+            "status": "success",
+            "message": "Boek aanbevolen (wordt nog even nagekeken)",
+        }), 200
     return jsonify({"status": "success", "message": "Boek aanbevolen"}), 200
 
 
