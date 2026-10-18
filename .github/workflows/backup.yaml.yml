@@ -61,6 +61,7 @@ jobs:
             --exclude-schema=storage \
             --exclude-schema=realtime \
             --exclude-schema=vault \
+            --exclude-schema=moderation_examples \
             | gpg --batch --yes --pinentry-mode loopback \
                 --passphrase "${{ secrets.GPG_PASSPHRASE }}" \
                 --symmetric --cipher-algo AES256 \
