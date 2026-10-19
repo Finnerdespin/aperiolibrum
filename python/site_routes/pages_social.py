@@ -10,7 +10,6 @@ from python.utils import *
 
 from ._shared import non_api_routes, logger
 from ._constants import *
-from .api_friends import _is_recommend_blocked
 
 
 @non_api_routes.route("/friends/")
@@ -165,11 +164,6 @@ def friends_menu():
     except psycopg.Error:
         logger.exception("Database error bij friends_menu")
 
-    try:
-        recv_blocked = _is_recommend_blocked(library, user_uuid)
-    except Exception:
-        recv_blocked = False
-
     return render_template(
         "friends/main.html",
         friends=friends,
@@ -178,6 +172,5 @@ def friends_menu():
         received=received,
         sent=sent,
         members=members,
-        recommend_blocked=recv_blocked,
         active="friends",
     )
