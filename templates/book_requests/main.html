@@ -52,6 +52,9 @@
                             <button class="request-vote-btn" data-uuid="{{ request.uuid }}" data-voted="{{ 'true' if request.voted else 'false' }}">
                                 {{ 'Stem ingetrokken' if request.voted else 'Stemmen' }}
                             </button>
+                            {% if request.created_by != session.get('user') %}
+                                <button class="report-btn" data-entity-type="book_request" data-entity-id="{{ request.uuid }}">Rapporteer</button>
+                            {% endif %}
                             {% if is_admin or request.created_by == session.get('user') %}
                                 <button class="request-delete-btn danger" data-uuid="{{ request.uuid }}">Verwijderen</button>
                             {% endif %}
@@ -76,4 +79,5 @@
 
 {% block scripts %}
     <script src="{{ url_for('static', filename='js/pages/book_requests.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/report.js') }}"></script>
 {% endblock %}

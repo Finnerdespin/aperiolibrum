@@ -41,6 +41,7 @@ from . import api_import
 from . import api_book_requests
 from . import api_friends
 from . import api_webhooks
+from . import api_reports
 
 # HTML-pagina's
 from . import pages_public

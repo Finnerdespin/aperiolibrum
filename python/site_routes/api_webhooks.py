@@ -17,6 +17,8 @@ from python.mail import send_email
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.bug_reports import build_issue_body, clean_text, resolve_labels
+from python.moderation import moderate_text
+from python.moderation_queue import enqueue
 from python.achievements import (
     ACHIEVEMENT_BY_KEY,
     award_welcome,
@@ -101,6 +103,24 @@ def handle_webhook():
         full_body = build_issue_body(payload, reporter)
         repo = g.get_repo(REPO_NAME)
         issue = repo.create_issue(title=title, body=full_body, labels=labels)
+
+        # AI-moderatie van de meldingstekst; een verdachte melding komt in de
+        # wachtrij voor de super_owner (het issue zelf is al aangemaakt).
+        report_text = " | ".join(
+            t for t in (title, actual, clean_text(payload.get("expected"))) if t
+        )
+        verdict = moderate_text(report_text)
+        if verdict.get("action") != "allow":
+            enqueue(
+                library=session.get("library"),
+                entity_type="bug_report",
+                entity_id=str(issue.number),
+                message=report_text,
+                author_uuid=session.get("user"),
+                source="ai",
+                verdict=verdict,
+                entity_label=title,
+            )
 
         return jsonify({"status": "success", "issue_url": issue.html_url, "labels": labels}), 200
 
