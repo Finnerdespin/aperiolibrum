@@ -21,6 +21,7 @@ from python.mail import send_email
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.bug_reports import build_issue_body, clean_text, resolve_labels
+from python.moderation_queue import moderate_and_queue
 from python.achievements import (
     ACHIEVEMENT_BY_KEY,
     award_welcome,
@@ -390,27 +391,44 @@ def recommend_book():
     if not receiver or not book_uuid:
         return jsonify({"status": "fail", "message": "Kies een vriend en een boek"}), 400
 
+    recommendation_id = None
+    book_name = None
     try:
         if not _are_friends(library, user_uuid, receiver):
             return jsonify({"status": "fail", "message": "Je kunt alleen aan vrienden aanbevelen"}), 403
 
         book = sql_command(
-            sql.SQL("SELECT 1 FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            sql.SQL("SELECT name FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if not book:
             return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
+        book_name = book[0][0]
 
-        sql_execute(
+        rows = sql_command(
             sql.SQL("""
                 INSERT INTO {0} (sender_uuid, receiver_uuid, book_uuid, note)
                 VALUES (%s, %s, %s, %s)
+                RETURNING id
             """).format(find_table("book_recommendations", library)),
             (user_uuid, receiver, book_uuid, note or None),
         )
+        recommendation_id = int(rows[0][0]) if rows else None
     except Exception:
         logger.exception("Database error bij recommend_book")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    # AI-moderatie van de notitie; verdachte notities blijven staan maar komen in
+    # de wachtrij voor de super_owner (die kan ze alsnog blokkeren).
+    if note and recommendation_id is not None:
+        moderate_and_queue(
+            library=library,
+            entity_type="book_recommendation",
+            entity_id=recommendation_id,
+            message=note,
+            author_uuid=user_uuid,
+            entity_label=book_name,
+        )
 
     return jsonify({"status": "success", "message": "Boek aanbevolen"}), 200
 
