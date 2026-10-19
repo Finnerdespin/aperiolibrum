@@ -159,7 +159,7 @@
 
 {% block scripts %}
     <script type="application/json" id="friends-data">
-        {{ {"members": members, "friends": friends, "recommend_blocked": recommend_blocked} | tojson }}
+        {{ {"members": members, "friends": friends} | tojson }}
     </script>
     <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pages/friends.js') }}"></script>

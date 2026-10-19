@@ -1,6 +1,6 @@
 (function () {
     const dataEl = document.getElementById('friends-data');
-    const data = dataEl ? JSON.parse(dataEl.textContent) : {members: [], friends: [], recommend_blocked: false};
+    const data = dataEl ? JSON.parse(dataEl.textContent) : {members: [], friends: []};
 
     let selectedMember = null;
     let selectedBook = null;
@@ -125,10 +125,6 @@
         document.getElementById('recommend-note').value = '';
         statusEl.className = 'status-message';
         statusEl.textContent = '';
-        if (data.recommend_blocked) {
-            statusEl.className = 'status-message error';
-            statusEl.textContent = 'Je kunt geen boeken meer aanbevelen.';
-        }
         modal.classList.remove('hidden');
         bookInput.focus();
     }
@@ -195,11 +191,6 @@
             const statusEl = document.getElementById('recommend-status');
             statusEl.className = 'status-message';
             statusEl.textContent = '';
-            if (data.recommend_blocked) {
-                statusEl.className = 'status-message error';
-                statusEl.textContent = 'Je kunt geen boeken meer aanbevelen.';
-                return;
-            }
             if (!selectedBook) {
                 statusEl.className = 'status-message error';
                 statusEl.textContent = 'Kies eerst een boek.';
