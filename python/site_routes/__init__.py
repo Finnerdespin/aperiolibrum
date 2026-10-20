@@ -42,6 +42,7 @@ from . import api_book_requests
 from . import api_friends
 from . import api_webhooks
 from . import api_reports
+from . import api_kiosk
 
 # HTML-pagina's
 from . import pages_public
@@ -53,5 +54,6 @@ from . import pages_loans
 from . import pages_export_books
 from . import pages_export_members
 from . import pages_export_loans
+from . import pages_kiosk
 
 __all__ = ["api_routes", "non_api_routes", "csrf", "limiter"]

@@ -82,6 +82,12 @@
                     {{ icons.icon('plus-circle') }}
                     <span>Verlengen</span>
                 </a>
+                {%- if subscription_allows('kiosk') %}
+                <a href="/kiosk/" class="nav-btn {{ 'active' if active == 'kiosk' }}">
+                    {{ icons.icon('monitor') }}
+                    <span>Kiosk</span>
+                </a>
+                {%- endif %}
                 <hr class="sidebar-divider">
                 <a href="/history/" class="nav-btn {{ 'active' if active == 'history' }}">
                     {{ icons.icon('history') }}
