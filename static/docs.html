@@ -217,7 +217,8 @@ python/
     api_book_requests.py    Boek-aanvragen
     api_friends.py          Vrienden: vriendenlijst, verzoeken, aanbevelingen (add-on 'vrienden')
     api_reports.py          Melding van andermans inhoud door leden -> moderatiewachtrij
-    api_misc.py             robots.txt, demoboeken, bibliotheeklijst, instellingen, retentie
+    api_kiosk.py            Kiosk: boek op code zoeken, lid op code/naam zoeken, leningen van een lid, PIN-ontgrendeling
+    api_misc.py             robots.txt, demoboeken, bibliotheeklijst, instellingen (incl. kiosk-PIN), retentie
     api_webhooks.py         GitHub-webhook voor issues
     pages_public.py         Landingspagina, ping, docs
     pages_auth.py           Login/register/verificatielink-pagina, bug-melder
@@ -225,6 +226,7 @@ python/
     pages_dashboard.py      Dashboard, reserveringen, aanvragen, instellingen, historie
     pages_social.py         Vriendenpagina (/friends/)
     pages_loans.py          Uitlenen/terugbrengen/verlengen (pagina's)
+    pages_kiosk.py          Kiosk-scherm (/kiosk/)
     pages_export_*.py       CSV/JSON/PDF-exporten (boeken, leden, uitleneningen)
   utils.py                 Sessie-hulpjes, rollen, e-mailchecks, client-ip, logincode-verzending
   sql_utils.py             Verbindingspool + generieke query-hulpfuncties
@@ -240,8 +242,8 @@ templates/
   base.html                Layout met sidebar, CSRF-meta, toast-container
   &lt;pagina&gt;/main.html       E&eacute;n map per pagina; bevat nauwelijks JS meer
 static/
-css/01-base.css ...       13 CSS-bestanden, max. 500 regels elk; 01-11 app,
-  css/13-landing-*.css      12-13 landingpagina. Laadvolgorde via templates/_stylesheets.html
+css/01-base.css ...       14 CSS-bestanden, max. 500 regels elk; 01-11 app,
+  css/13-landing-*.css      12-14 landingpagina (14 = gescopete .plan-builder-wizard). Laadvolgorde via templates/_stylesheets.html
   js/common.js             showToast()
   js/base.js               Sessie-timeout, input-sanitizing, CSRF-fetch-patch, handleRefresh()
   js/password-strength.js  Wachtwoordsterkte-meter
@@ -405,6 +407,9 @@ ConnectionPool(
     </ul>
     <h3>Uitlenen</h3>
     <p><code>POST /api/loans</code> controleert dat het boek <code>available</code> is (eventueel na expiratie) en de lener bestaat, zet de staat op <code>loaned</code> en maakt de lening aan &mdash; alles in &eacute;&eacute;n transactie. Terugbrengen en verlengen werken vergelijkbaar; bij terugbrengen wordt een eventuele wachtende reservering gepromoveerd en gemaild.</p>
+    <h3>Kiosk (zelfbediening)</h3>
+    <p><code>/kiosk/</code> is een standalone scherm (geen sidebar) voor een ingesteld toestel in de bibliotheek, toegankelijk voor <code>super_owner</code>/<code>owner</code>/<code>co-owner</code>/<code>admin</code> &mdash; niet voor <code>leerkracht</code> &mdash; en server-side ge-gated met <code>subscription_allows("kiosk")</code> (fail-closed). De volgorde is strikt <em>eerst boeken, dan de pas</em>: een beschikbaar boek komt in het mandje (met verwijderknop v&oacute;&oacute;r bevestigen), een uitgeleend boek wordt direct teruggenomen via <code>POST /api/loans/&lt;uuid&gt;/return</code>, en een onbekende code geeft een fout-flits (met een hint als de code op een ledenpas blijkt te passen). Pas na het tappen op &laquo;Bevestigen&raquo; scant de lener zijn pas of zoekt zichzelf op, waarna er per boek via <code>POST /api/loans</code> wordt uitgeleend (vervaldatum +3 weken, dezelfde default als <code>/loans/lend/</code>). Doordat de bestaande lening-endpoints gebruikt worden, blijven reserveringen, XP en prestaties intact. Het resultaatscherm toont naam, avatar, actieve leningen (aantal, eerstvolgende inleverdatum, te late leningen) en de uitgeleende boeken, en hervat na 15 seconden automatisch.</p>
+    <p>Verlaten kan alleen met de bibliotheek-PIN: <code>all_dbs.kiosk_pin</code> bewaart een <em>bcrypt-hash</em> (kolom idempotent aangemaakt via <code>test/kiosk_setup.py</code>), gecontroleerd door de rate-limited <code>POST /api/kiosk/unlock</code> (10/min). De PIN wordt ingesteld bij Instellingen (owner+, <code>POST /api/settings/kiosk-pin</code>); zonder PIN toont <code>/kiosk/</code> alleen een setup-melding. De feature-rij <code>kiosk</code> staat op <code>in_development=true</code> (nog niet zichtbaar op de landingspagina): later gratis of betaalde add-on maken is een kwestie van <code>free</code>/<code>purchasable</code> omdraaien, zonder codewijziging. In de sidebar staat de link achter <code>subscription_allows('kiosk')</code>.</p>
     <h3>Boek-covers (bestands-upload)</h3>
     <p>Bij het aanmaken van een boek kan een cover-afbeelding worden gekozen (bestands-upload). De cover wordt ge&uuml;pload naar Supabase Storage-bucket <code>book_covers</code> (objectnaam = <code>book_uuid</code>, max 5 MB via <code>upload_book_cover()</code>); <code>books.cover_url</code> bevat de publieke Storage-URL. Verwijderen van een boek wist ook de cover uit Storage (<code>delete_book_cover</code>).</p>
     <h3>Importeren (CSV/JSON)</h3>
@@ -450,7 +455,7 @@ ConnectionPool(
     <h3>Thema (licht/donker)</h3>
     <ul class="clean">
         <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/css/01-base.css</code>.</li>
-        <li>De styling is opgesplitst in 13 bestanden van max. 500 regels in <code>static/css/</code>: <code>01-</code> t/m <code>11-</code> zijn de app, <code>12-landing.css</code> en <code>13-landing-prijzen.css</code> de landingpagina. <code>base.html</code> en de pagina's die niet erven laden ze allemaal via <code>templates/_stylesheets.html</code>; die volgorde <em>is</em> de cascade, dus niet herschikken. Bij een hernoeming ook <code>static/js/sw.js</code> (PRECACHE) aanpassen en de <code>CACHE</code>-const bumpen.</li>
+        <li>De styling is opgesplitst in 14 bestanden van max. 500 regels in <code>static/css/</code>: <code>01-</code> t/m <code>11-</code> zijn de app, <code>12-landing.css</code>, <code>13-landing-prijzen.css</code> en <code>14-landing-abonnement.css</code> de landingpagina (14 is gescopete op <code>.plan-builder</code> en laadt nooit globaal). <code>base.html</code> en de pagina's die niet erven laden ze allemaal via <code>templates/_stylesheets.html</code>; die volgorde <em>is</em> de cascade, dus niet herschikken. Bij een hernoeming ook <code>static/js/sw.js</code> (PRECACHE) aanpassen en de <code>CACHE</code>-const bumpen.</li>
         <li>De landingpagina en de andere pagina's die niet van <code>base.html</code> erven dragen <code>&lt;body class="standalone"&gt;</code> en gebruiken eigen <code>--home-*</code>-variabelen, zodat ze de app-variabelen (zoals <code>--primary</code>) niet overschrijven. Regels die een selector uit het app-gedeelte raken staan als <code>.standalone ...</code>.</li>
         <li>Een klein inline-script in elke <code>&lt;head&gt;</code> zet <code>data-theme</code> op <code>&lt;html&gt;</code> v&oacute;&oacute;r de eerste paint (uit <code>localStorage['aperioTheme']</code>, anders <code>prefers-color-scheme</code>), zodat er geen witte flits is.</li>
         <li><code>js/theme.js</code> injecteert rechtsonder een zwevend snelmenu (<code>#aperioFloat</code>): een instellingen-knop (stripes-icoon) die bij hover uitvouwt naar <em>"Donker thema"</em> en <em>"Bug melden"</em> (link naar <code>/report-bug</code>). Themapositie wordt opgeslagen in <code>localStorage['aperioTheme']</code> + <code>&lt;meta name="theme-color"&gt;</code>.</li>
@@ -533,6 +538,17 @@ ConnectionPool(
     </div></details>
 
     <details><div>
+    <h3>Kiosk</h3>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/kiosk/book?code=</code></td><td>Boek op (gegescande) code inclusief lener en reserveringshouder (120/min)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/kiosk/members?q=</code></td><td>Lid zoeken op code, e-mail of naam; exacte code-match eerst (60/min)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/kiosk/members/&lt;uuid&gt;/loans</code></td><td>Openstaande leningen van &eacute;&eacute;n lid (60/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/kiosk/unlock</code></td><td>Kiosk-PIN controleren om het scherm te verlaten (10/min)</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
     <h3>Leden &amp; beheer</h3>
     <table>
         <tr><th>Endpoint</th><th>Doel</th></tr>
@@ -548,6 +564,7 @@ ConnectionPool(
         <tr><td><span class="tag tag-post">POST</span><code>/api/settings/discord-webhook</code></td><td>Bibliotheek-webhook instellen (co-owner+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/settings/book-code-system</code></td><td>Codesysteem instellen (co-owner+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/settings/email-suffix</code></td><td>Toegestane e-mailsuffix (co-owner+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/settings/kiosk-pin</code></td><td>Kiosk-PIN instellen/wissen, bcrypt-gehasht (owner+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/import/{books|users|genres}</code></td><td>Bulkimport (co-owner+)</td></tr>
     </table>
     </div></details>

@@ -50,6 +50,13 @@ AVATAR_MAX_DIMENSION = 1024
 RETENTION_LOANS_DAYS = 730      # 2 jaar
 RETENTION_RESERVATIONS_DAYS = 365  # 1 jaar
 
+# KIOSK VARS
+# Rollen die op het kiosk-toestel mogen uitlenen en terugbrengen. `leerkracht`
+# valt af: die mag alleen aan zichzelf lenen, de kiosk werkt voor iedereen.
+KIOSK_ROLES = ("super_owner", "owner", "co-owner", "admin")
+KIOSK_PIN_MIN_DIGITS = 4
+KIOSK_PIN_MAX_DIGITS = 8
+
 # Onderdelen waar een melder kan aangeven waar het misging (bug-melder).
 BUG_COMPONENTS = [
     "Dashboard",
@@ -98,5 +105,8 @@ __all__ = [
     "AVATAR_MAX_DIMENSION",
     "RETENTION_LOANS_DAYS",
     "RETENTION_RESERVATIONS_DAYS",
+    "KIOSK_ROLES",
+    "KIOSK_PIN_MIN_DIGITS",
+    "KIOSK_PIN_MAX_DIGITS",
     "BUG_COMPONENTS",
 ]

@@ -49,6 +49,20 @@
     <p id="emailSuffixStatus" class="status-message"></p>
 
     <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
+
+    {% if role in ('super_owner', 'owner') %}
+    <h3>Kiosk-PIN</h3>
+    <p style="font-size: 14px; color: var(--text-muted);">De PIN die op het kiosk-toestel ingevoerd moet worden om terug te keren naar de gewone app. Stel eerst een PIN in voor je <a href="/kiosk/" style="color: var(--primary); font-weight: 600;">kiosk</a> start. De PIN wordt gehasht opgeslagen en is daarna niet meer terug te lezen &mdash; wissen en opnieuw instellen kan altijd.</p>
+
+    <div class="filter-bar" style="margin-top: 8px;">
+        <input type="password" id="kioskPin" placeholder="4 tot 8 cijfers" inputmode="numeric" autocomplete="new-password" maxlength="8" style="max-width: 200px;">
+        <button id="saveKioskPin" class="primary">Opslaan</button>
+        <button id="clearKioskPin">Wissen</button>
+    </div>
+    <p id="kioskPinStatus" class="status-message {{ 'ok' if kiosk_pin_set else '' }}">{{ 'Er is een kiosk-PIN ingesteld.' if kiosk_pin_set else '' }}</p>
+    {% endif %}
+
+    <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
     {% endif %}
 
     <h3>Gegevens importeren</h3>

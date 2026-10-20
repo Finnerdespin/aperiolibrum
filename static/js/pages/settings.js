@@ -108,6 +108,44 @@ if (document.getElementById('saveWebhook')) {
             statusEl.textContent = error.message;
         }
     });
+
+    // Kiosk-PIN (alleen owner+; bij co-owner bestaat dit blok niet).
+    if (document.getElementById('saveKioskPin')) {
+        const kioskStatus = document.getElementById('kioskPinStatus');
+        const kioskInput = document.getElementById('kioskPin');
+
+        const sendKioskPin = async (pin) => {
+            kioskStatus.className = 'status-message';
+            kioskStatus.textContent = '';
+            try {
+                const response = await fetch('/api/settings/kiosk-pin', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({pin: pin})
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+                kioskStatus.className = 'status-message ok';
+                kioskStatus.textContent = data.message;
+                kioskInput.value = '';
+            } catch (error) {
+                kioskStatus.className = 'status-message error';
+                kioskStatus.textContent = error.message;
+            }
+        };
+
+        document.getElementById('saveKioskPin').addEventListener('click', () => {
+            const pin = kioskInput.value.trim();
+            if (!pin) {
+                kioskStatus.className = 'status-message error';
+                kioskStatus.textContent = 'Vul eerst een PIN in.';
+                return;
+            }
+            sendKioskPin(pin);
+        });
+
+        document.getElementById('clearKioskPin').addEventListener('click', () => sendKioskPin(''));
+    }
 }
 
 const SAMPLES = {
