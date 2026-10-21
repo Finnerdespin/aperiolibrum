@@ -181,7 +181,7 @@
         margin: 6px 0;
     }
 
-    .sidebar > div {
+    .sidebar-footer {
         margin-top: auto !important;
         width: 100%;
         display: flex;

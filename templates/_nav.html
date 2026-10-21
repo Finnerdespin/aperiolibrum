@@ -1,0 +1,24 @@
+{# Macro's voor de zijbalk-navigatie. De groepen zijn uitklapbaar (accordion):
+   één groep tegelijk open, de groep met de actieve pagina staat standaard open. #}
+{% import "_icons.html" as icons %}
+
+{# nav_group(group_id, label, items, open) — items: lijst van dicts met
+   href, icon, label, active. #}
+{% macro nav_group(group_id, label, items, open=False) %}
+    <section class="nav-group {{ 'open' if open }}" data-group="{{ group_id }}">
+        <button type="button" class="nav-group-toggle" aria-expanded="{{ 'true' if open else 'false' }}" aria-controls="nav-group-{{ group_id }}">
+            <span class="nav-group-label">{{ label }}</span>
+            <span class="nav-group-chevron">{{ icons.icon('chevron-down', 14, 14) }}</span>
+        </button>
+        <div class="nav-group-items" id="nav-group-{{ group_id }}">
+            <div class="nav-group-items-inner">
+                {% for item in items %}
+                    <a href="{{ item.href }}" class="nav-btn {{ 'active' if item.active }}"{% if item.active %} aria-current="page"{% endif %}>
+                        {{ icons.icon(item.icon) }}
+                        <span>{{ item.label }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+{% endmacro %}
