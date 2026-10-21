@@ -213,6 +213,8 @@ def update_my_avatar():
         except Exception:
             logger.exception("Database error bij avatar wissen")
             return jsonify({"status": "fail", "message": "Serverfout"}), 500
+        session["avatar_url"] = ""
+        session["avatar_url_user"] = user_uuid
         return jsonify({"status": "success", "message": "Profielfoto verwijderd.", "avatar_url": ""}), 200
 
     mime, img_bytes = _validate_avatar_data_url(avatar)
@@ -235,6 +237,8 @@ def update_my_avatar():
     from python.audit import log_event
     log_event("avatar_changed", library=library, user_uuid=user_uuid,
               user_name=session.get("user_name"))
+    session["avatar_url"] = public_url
+    session["avatar_url_user"] = user_uuid
     return jsonify({"status": "success", "message": "Profielfoto opgeslagen.", "avatar_url": avatar_public_url(user_uuid)}), 200
 
 @csrf.exempt
