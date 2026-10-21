@@ -12,7 +12,8 @@ hebben het label `version upgrade`.
 
 | Action | Bestand | Trigger | Wat het doet |
 | --- | --- | --- | --- |
-| Release v1.1 – main = v1.1 | `.github/workflows/release-v1.1.yml` | `cron: '0 4 1 10 *'` + `workflow_dispatch` | Checkt de branch `v1.1` uit en force-pusht die naar `main` (`--force origin HEAD:main`), met `permissions: contents: write`. |
+| Release v1.2 – main = v1.2 | `.github/workflows/release-v1.2.yml` | `cron: '0 23 31 10 *'` + `workflow_dispatch` | Draait op **1 november 2026 00:00 NL-tijd** (= 31 oktober 23:00 UTC, want NL is dan op CET). Checkt eerst of de branch `v1.2` bestaat, checkt die uit en force-pusht die naar `main` (`--force origin HEAD:main`), met `permissions: contents: write`. |
+| Release v1.1 – main = v1.1 | `.github/workflows/release-v1.1.yml` (verwijderd) | `cron: '0 4 1 10 *'` + `workflow_dispatch` | Checkt de branch `v1.1` uit en force-pusht die naar `main` (`--force origin HEAD:main`), met `permissions: contents: write`. |
 | Dagelijkse Supabase Backup | `.github/workflows/backup.yaml.yml` | `cron: '0 2 * * *'` + `workflow_dispatch` | Maakt een `pg_dump` van Supabase en commit die naar de `backups`-branch. Geen versie-upgrade. |
 
 De release-action draaide voor het eerst (en tot nu toe eenmalig) op **1 oktober 2026**
@@ -21,6 +22,14 @@ De release-action draaide voor het eerst (en tot nu toe eenmalig) op **1 oktober
 > **Let op:** de branch `v1.1` is na die run verwijderd. De geplande run van
 > `release-v1.1.yml` op 1 november 2026 zal daardoor falen op
 > `actions/checkout@v4` (`couldn't find remote ref v1.1`).
+>
+> `release-v1.1.yml` is op 10 oktober 2026 verwijderd omdat de force-sync `main`
+> wegveegde; de v1.2-variant heeft dezelfde opzet, maar faalt nu met een duidelijke
+> melding als de branch `v1.2` ontbreekt. **De branch `v1.2` moet dus vóór
+> 1 november 2026 00:00 NL-tijd bestaan**, anders draait er geen release.
+>
+> GitHub Actions voert `schedule`-triggers alleen uit voor workflow-bestanden op
+> de standaardbranch (`main`); op alleen `development` wordt de run nooit gepland.
 
 ## [Unreleased]
 
