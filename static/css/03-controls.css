@@ -413,3 +413,9 @@ button.danger {
     color: var(--badge-loaned-text); border: 1px solid var(--badge-loaned-text);
     border-radius: 999px; padding: 2px 10px; vertical-align: middle;
 }
+
+.kiosk-search { margin-top: 18px; }
+.kiosk-search-label { display: block; font-size: 14px; color: var(--text-muted); margin-bottom: 6px; }
+.kiosk-search-input { font-size: 18px; padding: 12px 14px; margin-top: 0; }
+.kiosk-search .book-results { z-index: 60; }
+.kiosk-search .book-result { padding: 12px 16px; }
