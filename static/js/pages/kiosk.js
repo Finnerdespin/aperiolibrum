@@ -28,6 +28,8 @@
         clear: document.getElementById("kioskClearBtn"),
         toConfirm: document.getElementById("kioskToConfirmBtn"),
         memberCode: document.getElementById("kioskMemberCode"),
+        bookSearch: document.getElementById("kioskBookSearch"),
+        bookResults: document.getElementById("kioskBookResults"),
         memberSearch: document.getElementById("kioskMemberSearch"),
         memberResults: document.getElementById("kioskMemberResults"),
         back: document.getElementById("kioskBackBtn"),
@@ -238,8 +240,10 @@
     function confirmMember(member) {
         if (busy) return Promise.resolve();
         if (!basket.length) {
+            /* Zonder boeken is dit een opzoeking: toon de openstaande leningen. */
+            var host = window.KioskHost;
+            if (host && host.lookupMember) return host.lookupMember(member);
             flash("Scan eerst je boeken.", "error");
-            showPanel("scan");
             return Promise.resolve();
         }
         busy = true;
@@ -282,6 +286,7 @@
     }
 
     function renderResult(member, results, loans) {
+        els.again.textContent = "Volgende lener";
         var okCount = results.filter(function (r) { return r.ok; }).length;
         var active = (loans && loans.loans) || [];
         var overdue = active.filter(function (l) { return l.overdue; }).length;
@@ -475,4 +480,19 @@
 
     renderBasket();
     showPanel("start");
+
+    /* Gedeelde internals voor het zoekmenu (kiosk-search.js). */
+    window.KioskHost = {
+        els: els,
+        esc: esc,
+        flash: flash,
+        fmtDate: fmtDate,
+        addToBasket: addToBasket,
+        showPanel: showPanel,
+        fetchLoans: fetchLoans,
+        scheduleReset: function (ms) {
+            clearTimeout(resetTimer);
+            resetTimer = setTimeout(function () { showPanel("scan"); }, ms);
+        }
+    };
 })();

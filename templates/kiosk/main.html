@@ -57,6 +57,25 @@
                 <input type="text" id="kioskCode" class="kiosk-input" placeholder="Scan een boekcode of typ ze"
                        autocomplete="off" autocapitalize="characters" spellcheck="false">
                 <p class="kiosk-hint">Een boek dat uitgeleend is, wordt meteen teruggebracht.</p>
+
+                <div class="kiosk-search">
+                    <label class="kiosk-search-label" for="kioskBookSearch">Geen barcode? Zoek het boek op titel of genre:</label>
+                    <div class="autocomplete-wrap">
+                        <input type="text" id="kioskBookSearch" class="kiosk-input kiosk-search-input"
+                               placeholder="Titel of genre" autocomplete="off" spellcheck="false">
+                        <div id="kioskBookResults" class="book-results"></div>
+                    </div>
+                </div>
+
+                <div class="kiosk-search">
+                    <label class="kiosk-search-label" for="kioskMemberSearch">Geen pas bij de hand? Zoek jezelf op:</label>
+                    <div class="autocomplete-wrap">
+                        <input type="text" id="kioskMemberSearch" class="kiosk-input kiosk-search-input"
+                               placeholder="Naam, e-mailadres of lidcode" autocomplete="off" spellcheck="false">
+                        <div id="kioskMemberResults" class="book-results"></div>
+                    </div>
+                </div>
+
                 <ul class="kiosk-basket" id="kioskBasket"></ul>
                 <div class="kiosk-actions">
                     <button type="button" id="kioskClearBtn">Mandje legen</button>
@@ -68,11 +87,7 @@
                 <h2>Stap 2 &mdash; scan je ledenpas</h2>
                 <input type="text" id="kioskMemberCode" class="kiosk-input" placeholder="Scan je ledenpas of typ je lidcode"
                        autocomplete="off" spellcheck="false">
-                <p class="kiosk-hint">Geen pas bij de hand? Zoek jezelf op:</p>
-                <div class="autocomplete-wrap">
-                    <input type="text" id="kioskMemberSearch" class="kiosk-input" placeholder="Naam of e-mailadres" autocomplete="off">
-                    <div id="kioskMemberResults" class="book-results"></div>
-                </div>
+                <p class="kiosk-hint">Liever zoeken? Ga terug naar de vorige stap en zoek jezelf op via naam of e-mailadres.</p>
                 <div class="kiosk-actions">
                     <button type="button" id="kioskBackBtn">Terug naar scannen</button>
                 </div>
@@ -108,6 +123,7 @@
         <script src="../../static/js/base.js"></script>
         {% if pin_set %}
         <script src="../../static/js/pages/kiosk.js"></script>
+        <script src="../../static/js/pages/kiosk-search.js"></script>
         {% endif %}
         <script src="../../static/js/theme.js"></script>
         <script src="../../static/js/pwa.js"></script>

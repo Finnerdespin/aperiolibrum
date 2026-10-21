@@ -102,6 +102,63 @@ def kiosk_book_by_code():
     return jsonify({"status": "success", "book": book})
 
 
+@api_routes.route("/api/kiosk/books")
+@limiter.limit("60 per minute")
+def kiosk_books_search():
+    """Zoekt boeken op titel, genre of code.
+
+    Zonder barcode-scanner moet een lid een boek toch kunnen vinden; de
+    kiosk zit achter dezelfde poortwachter als de andere kiosk-endpoints.
+    """
+    library, err = _require_kiosk()
+    if err:
+        return err
+
+    q = (request.args.get("q") or "").strip()
+    if len(q) < 2:
+        return jsonify({"status": "success", "books": []})
+
+    code = normalize_code(q)
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT b.uuid, b.name, b.genre, b.cover_url, b.code,
+                              CASE WHEN l.book_uuid IS NOT NULL THEN 'loaned' ELSE b.state END,
+                              l.due_date, {0}
+                       FROM {1} b
+                       LEFT JOIN {2} l ON l.book_uuid = b.uuid AND l.returned_at IS NULL
+                       LEFT JOIN {3} u ON u.uuid = l.user_uuid
+                       WHERE b.name ILIKE %s
+                          OR COALESCE(b.genre, '') ILIKE %s
+                          OR regexp_replace(UPPER(COALESCE(b.code, '')), '[^A-Z0-9]', '', 'g') = %s
+                       ORDER BY b.name
+                       LIMIT 12""").format(
+                full_name_sql(),
+                find_table("books", library),
+                find_table("loans", library),
+                find_table("db_users", library),
+            ),
+            (f"%{q}%", f"%{q}%", code),
+        )
+    except Exception:
+        logger.exception("Database error bij kiosk_books_search")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    books = [
+        {
+            "uuid": str(r[0]),
+            "name": r[1],
+            "genre": r[2] or "",
+            "cover_url": r[3] or None,
+            "code": r[4] or "",
+            "state": r[5],
+            "due_date": r[6].isoformat() if r[6] else None,
+            "borrower": r[7],
+        }
+        for r in rows
+    ]
+    return jsonify({"status": "success", "books": books})
+
+
 @api_routes.route("/api/kiosk/members")
 @limiter.limit("60 per minute")
 def kiosk_members():
