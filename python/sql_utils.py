@@ -41,6 +41,40 @@ def _set_rls_context(cur):
     cur.execute("SET ROLE app_role")
     cur.execute(sql.SQL("SET LOCAL app.current_library = {}").format(sql.Literal(lib)))
 
+def _configure_connection(conn):
+    """Zet de sessie terug naar de rol van de connection-eigenaar.
+
+    De Supabase transaction-pooler (poort 6543) start de sessie als
+    `app_role` met `default_transaction_read_only = on`. Elke BEGIN is dan
+    read-only en elke schrijfactie faalt met "cannot execute ... in a
+    read-only transaction" (zo ook het inloggen: de sessie-token wordt in
+    `library_sessions` weggeschreven).
+
+    Een `RESET ROLE` buiten de transactie zet de sessie-instelling terug
+    naar de rol van de eigenaar (`default_transaction_read_only = off`).
+    Per query doet `_set_rls_context()` daarna weer `SET ROLE app_role`,
+    dus RLS en de tenant-context blijven ongewijzigd werken.
+
+    De controle is luidruchtig: als de verbinding als `app_role` blijft
+    hangen of read-only blijft, is het schrijven kapot en moet dat meteen
+    duidelijk zijn in plaats van stiekem 500'en.
+    """
+    with conn.cursor() as cur:
+        cur.execute("RESET ROLE")
+        cur.execute("SELECT current_user, current_setting('default_transaction_read_only')")
+        row = cur.fetchone()
+    conn.rollback()
+    role = row[0] if row else None
+    read_only = row[1] if row else None
+    if role == "app_role" or read_only == "on":
+        raise RuntimeError(
+            "DB-verbinding blijft read-only of draait als 'app_role' na RESET ROLE; "
+            f"rol={role!r} default_transaction_read_only={read_only!r}. "
+            "Controleer de DATABASE_URL (pooler-poort) en de rol-instellingen."
+        )
+    logger.debug("DB-verbinding gemaakt als rol '%s' (read_only=%s)", role, read_only)
+
+
 _pool = None
 _pool_lock = threading.Lock()
 
@@ -59,6 +93,9 @@ def get_pool():
                     # volgende query klapt ("SSL error: decryption failed").
                     max_lifetime=1800.0,
                     max_idle=300.0,
+                    # Sessie terugzetten naar de eigenaar, zodat transacties niet
+                    # read-only zijn (zie _configure_connection).
+                    configure=_configure_connection,
                     kwargs={"prepare_threshold": None},
                 )
     return _pool
