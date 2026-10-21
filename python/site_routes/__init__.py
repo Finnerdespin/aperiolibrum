@@ -45,6 +45,7 @@ from . import api_reports
 from . import api_kiosk
 
 # HTML-pagina's
+from . import pages_home
 from . import pages_public
 from . import pages_auth
 from . import pages_catalog

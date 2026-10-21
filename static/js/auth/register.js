@@ -27,11 +27,8 @@ function setStatus(id, message, isError) {
 }
 
 function redirectForRole(role) {
-    if (role && role !== 'user' && role !== 'leerkracht') {
-        window.location.href = "/home/";
-    } else {
-        window.location.href = "/books/";
-    }
+    // Alle rollen landen op de gedeelde startpagina ("Home").
+    window.location.href = "/start/";
 }
 
 async function loadLibraries() {

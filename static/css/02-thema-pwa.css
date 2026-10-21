@@ -158,50 +158,6 @@
     display: none;
 }
 
-/* ── Sidebar search ── */
-#sidebar-search-input {
-    margin-bottom: 8px;
-    background: var(--input-bg);
-    color: var(--text-main);
-    width: 100%;
-    border: 1px solid var(--input-border);
-    border-radius: 10px;
-    padding: 10px 12px;
-    font-size: 14px;
-    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
-}
-
-#sidebar-search-input::placeholder {
-    color: var(--text-muted);
-}
-
-.sidebar-search-results {
-    margin-bottom: 12px;
-    font-size: 13px;
-    max-height: 190px;
-    overflow: auto;
-    border-radius: 10px;
-}
-
-.search-item,
-.search-empty {
-    background: var(--dropdown-bg);
-    color: var(--text-main);
-    padding: 8px 12px;
-    border-radius: 8px;
-    margin-bottom: 4px;
-    transition: background 0.15s;
-    border: 1px solid var(--dropdown-border);
-}
-
-.search-item:hover {
-    background: var(--dropdown-hover);
-}
-
-.search-empty {
-    color: var(--text-muted);
-}
-
 /* ── Main content ── */
 .content {
     flex: 1;

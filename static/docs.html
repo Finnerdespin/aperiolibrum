@@ -222,6 +222,7 @@ python/
     api_webhooks.py         GitHub-webhook voor issues
     pages_public.py         Landingspagina, ping, docs
     pages_auth.py           Login/register/verificatielink-pagina, bug-melder
+    pages_home.py           Gedeelde startpagina "Home" (/start/)
     pages_catalog.py        Boeken, genres, leden, profiel, prestaties
     pages_dashboard.py      Dashboard, reserveringen, aanvragen, instellingen, historie
     pages_social.py         Vriendenpagina (/friends/)
@@ -242,10 +243,12 @@ templates/
   base.html                Layout met sidebar, CSRF-meta, toast-container
   &lt;pagina&gt;/main.html       E&eacute;n map per pagina; bevat nauwelijks JS meer
 static/
-css/01-base.css ...       14 CSS-bestanden, max. 500 regels elk; 01-11 app,
-  css/13-landing-*.css      12-14 landingpagina (14 = gescopete .plan-builder-wizard). Laadvolgorde via templates/_stylesheets.html
+  css/01-base.css ...       15 CSS-bestanden, max. 500 regels elk; 01-11 app,
+  css/15-sidebar.css        12-14 landingpagina (14 = gescopete .plan-builder-wizard), 15 = zijbalk. Laadvolgorde via templates/_stylesheets.html
   js/common.js             showToast()
   js/base.js               Sessie-timeout, input-sanitizing, CSRF-fetch-patch, handleRefresh()
+  js/sidebar.js            Uitklapbare zijbalkgroepen (accordion) + live zoekfilter
+
   js/password-strength.js  Wachtwoordsterkte-meter
   js/autocomplete.js       Autocomplete-invoerveld (uitlenen/terugbrengen/verlengen)
   js/pages/&lt;pagina&gt;.js     Pagina-specifieke logica
@@ -456,7 +459,7 @@ ConnectionPool(
     <h3>Thema (licht/donker)</h3>
     <ul class="clean">
         <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/css/01-base.css</code>.</li>
-        <li>De styling is opgesplitst in 14 bestanden van max. 500 regels in <code>static/css/</code>: <code>01-</code> t/m <code>11-</code> zijn de app, <code>12-landing.css</code>, <code>13-landing-prijzen.css</code> en <code>14-landing-abonnement.css</code> de landingpagina (14 is gescopete op <code>.plan-builder</code> en laadt nooit globaal). <code>base.html</code> en de pagina's die niet erven laden ze allemaal via <code>templates/_stylesheets.html</code>; die volgorde <em>is</em> de cascade, dus niet herschikken. Bij een hernoeming ook <code>static/js/sw.js</code> (PRECACHE) aanpassen en de <code>CACHE</code>-const bumpen.</li>
+        <li>De styling is opgesplitst in 15 bestanden van max. 500 regels in <code>static/css/</code>: <code>01-</code> t/m <code>11-</code> zijn de app, <code>12-landing.css</code>, <code>13-landing-prijzen.css</code> en <code>14-landing-abonnement.css</code> de landingpagina (14 is gescopete op <code>.plan-builder</code> en laadt nooit globaal) en <code>15-sidebar.css</code> de zijbalk. <code>base.html</code> en de pagina's die niet erven laden ze allemaal via <code>templates/_stylesheets.html</code>; die volgorde <em>is</em> de cascade, dus niet herschikken. Bij een hernoeming ook <code>static/js/sw.js</code> (PRECACHE) aanpassen en de <code>CACHE</code>-const bumpen.</li>
         <li>De landingpagina en de andere pagina's die niet van <code>base.html</code> erven dragen <code>&lt;body class="standalone"&gt;</code> en gebruiken eigen <code>--home-*</code>-variabelen, zodat ze de app-variabelen (zoals <code>--primary</code>) niet overschrijven. Regels die een selector uit het app-gedeelte raken staan als <code>.standalone ...</code>.</li>
         <li>Een klein inline-script in elke <code>&lt;head&gt;</code> zet <code>data-theme</code> op <code>&lt;html&gt;</code> v&oacute;&oacute;r de eerste paint (uit <code>localStorage['aperioTheme']</code>, anders <code>prefers-color-scheme</code>), zodat er geen witte flits is.</li>
         <li><code>js/theme.js</code> injecteert rechtsonder een zwevend snelmenu (<code>#aperioFloat</code>): een instellingen-knop (stripes-icoon) die bij hover uitvouwt naar <em>"Donker thema"</em> en <em>"Bug melden"</em> (link naar <code>/report-bug</code>). Themapositie wordt opgeslagen in <code>localStorage['aperioTheme']</code> + <code>&lt;meta name="theme-color"&gt;</code>.</li>
@@ -470,11 +473,19 @@ ConnectionPool(
     </ul>
     <h3>Vernieuwen zonder reload</h3>
     <p>De vernieuw-knop roept <code>handleRefresh()</code> aan. Bestaat er een globaal <code>refreshPageData(callback)</code> (nu op de boekenpagina), dan worden alleen de data versgehaald inclusief localStorage-cache (<code>aperioBooks_&lt;library&gt;</code>, 5 min TTL); anders volgt een <code>location.reload()</code>.</p>
+    <h3>Zijbalk: groepen, inklappen en zoeken</h3>
+    <ul class="clean">
+        <li>De zijbalk (<code>templates/base.html</code>) bestaat uit een kop (logo + zoekveld), een losse <strong>Home</strong>-link, vier uitklapbare groepen (<em>Bibliotheek</em>, <em>Uitlenen</em>, <em>Beheer</em>, <em>Instellingen</em>) en een footerkaart met de naam en rol van de ingelogde gebruiker (link naar <code>/profile/</code>). De groepen worden door de macro <code>nav_group()</code> in <code>templates/_nav.html</code> gerenderd; welke groepen/items zichtbaar zijn volgt de rol (<code>is_admin</code>, <code>can_lend</code>) en de add-ons (<code>subscription_allows()</code>).</li>
+        <li><strong>Accordion</strong>: <code>static/js/sidebar.js</code> houdt maximaal &eacute;&eacute;n groep tegelijk open. De groep van de actieve pagina wordt server-side al open gerenderd; die wint van de opgeslagen voorkeur in <code>localStorage['aperioSidebarGroup']</code>. <code>aria-expanded</code> en de klasse <code>.open</code> houden toestand en toegankelijkheid synchroon.</li>
+        <li><strong>Inklappen</strong> (<code>#sidebarToggle</code>, <code>body.sidebar-collapsed</code>, <code>localStorage['aperioSidebar']</code>) is voor <em>alle</em> rollen beschikbaar. Ingeklapt verdwijnen de groepkoppen en het zoekveld en liggen de items van alle groepen plat als iconen; de JS zet dan <code>title</code>-tooltips op de links.</li>
+        <li><strong>Zoekfilter</strong>: het veld <code>#sidebarSearch</code> filtert live op het item-label, verbergt groepen zonder treffers en forceert die groepen open. Escape wist het veld.</li>
+        <li>De styling van de nieuwe zijbalk staat in <code>static/css/15-sidebar.css</code> (laatste in de cascade). De animatie van de groepen gebruikt <code>grid-template-rows: 0fr &rarr; 1fr</code> met een <code>@supports</code>-fallback voor oudere browsers.</li>
+    </ul>
     <h3>Mobiele sidebar (off-canvas drawer)</h3>
     <ul class="clean">
         <li>Onder <code>768px</code> wordt de zijbalk een drawer: hij staat uit het zicht en schuift van links in via een hamburger-knop (<code>.mobile-menu-btn</code>) in de <code>.content-header</code> (base.html).</li>
         <li>Sluiten gebeurt via de dimmer (<code>.sidebar-backdrop</code>), een navigatieklik, de Escape-toets of terugschalen naar desktop (<code>base.js</code>).</li>
-        <li>De drawer is puur CSS/JS (<code>body.sidebar-open</code>); de desktop-collapse (<code>body.sidebar-collapsed</code>, alleen beta) wordt op mobiel genegeerd.</li>
+        <li>De drawer is puur CSS/JS (<code>body.sidebar-open</code>); de desktop-collapse (<code>body.sidebar-collapsed</code>) wordt op mobiel genegeerd.</li>
     </ul>
 </section>
 
