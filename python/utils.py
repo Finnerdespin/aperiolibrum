@@ -151,6 +151,36 @@ def logged_in():
     return bool(session.get("library") and session.get("user"))
 
 
+def current_avatar_url():
+    """Publieke Storage-URL van de profielfoto van de ingelogde gebruiker.
+
+    Leeg als de gebruiker geen foto heeft. Wordt één keer per sessie uit de
+    database gehaald en daarna in de sessie bewaard, zodat elke pagina geen
+    extra query hoeft te doen. `api_me.py` houdt de sessie bij na het
+    uploaden of verwijderen van een foto. De cache is gekoppeld aan de
+    user_uuid, zodat een volgende login nooit de foto van iemand anders
+    toont.
+    """
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return ""
+    if session.get("avatar_url_user") == user_uuid:
+        return session.get("avatar_url") or ""
+    avatar = ""
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT avatar_url FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
+            (user_uuid,),
+        )
+        avatar = (rows[0][0] if rows else "") or ""
+    except Exception:
+        logger.exception("Database error bij ophalen profielfoto")
+        avatar = ""
+    session["avatar_url"] = avatar
+    session["avatar_url_user"] = user_uuid
+    return avatar
+
 
 def is_allowed_to(needed_permission):
     """Checkt of de rol hetzelfde of meer kan dan de gevraagde rol"""

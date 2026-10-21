@@ -129,10 +129,15 @@
 
             <div class="sidebar-footer">
                 <a href="/profile/" class="sidebar-user {{ 'active' if active == 'profile' }}" title="Mijn profiel">
-                    <span class="sidebar-avatar" aria-hidden="true">{{ initials }}</span>
+                    <span class="sidebar-avatar" aria-hidden="true">
+                        {%- if avatar_url -%}
+                            <img src="{{ avatar_url }}" alt="" class="sidebar-avatar-img" referrerpolicy="no-referrer">
+                        {%- else -%}
+                            {{ initials }}
+                        {%- endif -%}
+                    </span>
                     <span class="sidebar-user-info">
                         <span class="sidebar-user-name">{{ user_name }}</span>
-                        <span class="sidebar-user-role">{{ role }}</span>
                     </span>
                 </a>
             </div>
@@ -152,7 +157,7 @@
                     </button>
                 {% endif %}
             </div>
-            <p class="status-message">Ingelogd als {{ user_name }} ({{ role }}){% if session.get('is_beta') %} &middot; <span style="color: var(--primary); font-weight: 700;">BETA-tester</span>{% endif %}</p>
+            <p class="status-message">Ingelogd als {{ user_name }}{% if session.get('is_beta') %} &middot; <span style="color: var(--primary); font-weight: 700;">BETA-tester</span>{% endif %}</p>
 
             {% block content %}{% endblock %}
         </main>

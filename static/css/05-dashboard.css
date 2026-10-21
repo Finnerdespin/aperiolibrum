@@ -2,6 +2,29 @@
    Onderdeel van de AperioLibrum-stylesheet. Alle 13 bestanden laden in deze
    volgorde via templates/_stylesheets.html: de volgorde is de cascade, dus niet
    herschikken en geen bestand hernoemen zonder de linktemplate mee te nemen. */
+/* ── Startpagina (Home) ── */
+.home-welcome {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    background: var(--widget-bg);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.home-welcome h2 {
+    margin: 0 0 4px;
+    font-size: 22px;
+}
+
+.home-welcome .status-message {
+    margin: 0;
+}
+
 /* ── Dashboard widgets ── */
 .widget-grid {
     display: grid;
