@@ -1,6 +1,8 @@
 /* 15-sidebar.css - Zijbalk: kop met zoekveld, uitklapbare groepen, gebruikerskaart.
    Styling van de nieuwe zijbalk (shadcn-achtige opmaak) op de bestaande tokens.
-   Laadt als laatste; de volgorde in templates/_stylesheets.html is de cascade. */
+   Laadt als laatste; de volgorde in templates/_stylesheets.html is de cascade.
+   Let op: omdat dit bestand ná 01-base.css laadt, staat de hover-fix voor de
+   actieve tab (.nav-btn.active:hover) hieronder en niet in 01-base.css. */
 
 /* ── Kop: logo + zoekveld ── */
 .sidebar-header {
@@ -85,6 +87,19 @@
 
 .sidebar-nav .nav-btn.active {
     transform: none;
+}
+
+/* Hover op de actieve tab mag de actieve stijl niet overschrijven
+   (.sidebar-nav .nav-btn:hover is specifieker en zou anders winnen). */
+.sidebar-nav .nav-btn.active:hover {
+    background: var(--text-main);
+    color: var(--bg-side);
+    transform: none;
+}
+
+[data-theme="dark"] .sidebar-nav .nav-btn.active:hover {
+    background: var(--sidebar-text);
+    color: var(--bg-side);
 }
 
 /* Extra ruimte tussen de losse Home-link en de eerste groep. */

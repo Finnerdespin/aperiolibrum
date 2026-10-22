@@ -165,37 +165,33 @@ def login_check_code():
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
     set_current_library(library)
-    ip = client_ip()
 
     try:
         now = datetime.now(timezone.utc)
         expire_q = sql.SQL(
             "UPDATE {0} SET login_code = NULL, login_code_ip = NULL, login_code_expires_at = NULL "
             "WHERE uuid = %s AND login_code = %s AND login_code_expires_at > now() "
-            "RETURNING role, is_beta_tester, can_report, login_code_ip"
+            "RETURNING role, is_beta_tester, can_report"
         ).format(find_table("db_users", library))
         result = sql_command(expire_q, (user_uuid, code))
 
         if not result:
             existing = sql_command(
-                sql.SQL("SELECT login_code, login_code_ip, login_code_expires_at FROM {0} WHERE uuid = %s").format(
+                sql.SQL("SELECT login_code, login_code_expires_at FROM {0} WHERE uuid = %s").format(
                     find_table("db_users", library)
                 ),
                 (user_uuid,),
             )
             if not existing or not existing[0][0]:
                 return jsonify({"status": "fail", "message": "Geen code aangevraagd"}), 400
-            stored_code, stored_ip, expires_at = existing[0]
+            stored_code, expires_at = existing[0]
             if expires_at and expires_at.tzinfo is None:
                 expires_at = expires_at.replace(tzinfo=timezone.utc)
             if expires_at and now > expires_at:
                 return jsonify({"status": "fail", "message": "Code verlopen"}), 401
             return jsonify({"status": "fail", "message": "Ongeldige code"}), 401
 
-        role, is_beta_tester, can_report, stored_ip = result[0][0], result[0][1], result[0][2], result[0][3]
-
-        if ip_network_prefix(stored_ip) != ip_network_prefix(ip):
-            return jsonify({"status": "fail", "message": "Code is aangevraagd vanaf een ander netwerk. Vraag een nieuwe code."}), 401
+        role, is_beta_tester, can_report = result[0][0], result[0][1], result[0][2]
 
         name_query = sql.SQL("SELECT {0} FROM {1} WHERE uuid = %s").format(
             full_name_sql(), find_table("db_users", library)
