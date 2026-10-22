@@ -326,7 +326,7 @@ ConnectionPool(
     <ol class="clean">
         <li><code>POST /api/register/start</code> &mdash; account aanmaken (rol <code>user</code>, geen wachtwoord) en direct een code mailen.</li>
         <li>Gebruiker typt de 6-cijferige code &rarr; <code>POST /api/login/check-code</code>.</li>
-        <li>De check valideert: code bestaat, niet verlopen (10 min), IP-netwerk komt overeen (prefix-vergelijking van <code>X-Forwarded-For</code>, zie <code>utils.client_ip()</code>/<code>ip_network_prefix()</code>) en de code zelf (constant-time via <code>hmac.compare_digest</code>).</li>
+        <li>De check valideert: code bestaat, niet verlopen (10 min) en de code zelf (constant-time via <code>hmac.compare_digest</code>). Er is geen IP-binding meer: op netwerken met meerdere uplinks (school-WiFi) wisselt het publieke IP per request, waardoor een legitieme code onterecht geweigerd werd.</li>
         <li>Bij succes: codes wissen, sessie zetten. Heeft de gebruiker nog geen wachtwoord &rarr; stap 4: <code>POST /api/login/set-password</code> (bcrypt-hash opslaan).</li>
         <li>Nieuwe code aanvragen kan via <code>POST /api/login/first-code</code> (max. 3 per 10 min).</li>
     </ol>

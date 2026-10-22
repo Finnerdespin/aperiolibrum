@@ -402,31 +402,16 @@ def email_conflict(library, email, exclude_uuid=None):
     return bool(rows)
 
 
-def client_ip():
-    """Geeft het publieke client-IP terug via request.remote_addr (vertrouwd na reverse proxy)."""
-    return (request.remote_addr or "").strip()
-
-
-def ip_network_prefix(value):
-    """Geeft een grof netwerkprefix terug zodat kleine IP-wissels (DHCP, mobiele wissel) geen probleem zijn."""
-    ip = (value or "").split(",")[0].strip().split("%")[0]
-    if ":" in ip:
-        return ":".join(ip.split(":")[:4])
-    parts = ip.split(".")
-    return ".".join(parts[:3]) if len(parts) == 4 else ip
-
-
 def send_login_code(library, user_uuid, full_name, recipient_email):
     """Genereert een logincode, slaat die op en verstuurt hem per e-mail."""
-    ip = client_ip()
     code = str(_secrets.randbelow(10**LOGIN_CODE_LENGTH)).zfill(LOGIN_CODE_LENGTH)
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=LOGIN_CODE_EXPIRY_MINUTES)
 
     sql_execute(
-        sql.SQL("UPDATE {0} SET login_code = %s, login_code_ip = %s, login_code_expires_at = %s WHERE uuid = %s").format(
+        sql.SQL("UPDATE {0} SET login_code = %s, login_code_ip = NULL, login_code_expires_at = %s WHERE uuid = %s").format(
             find_table("db_users", library)
         ),
-        (code, ip, expires_at, user_uuid),
+        (code, expires_at, user_uuid),
     )
 
     send_email(

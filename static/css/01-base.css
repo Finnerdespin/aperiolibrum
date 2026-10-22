@@ -385,6 +385,7 @@ body.sidebar-collapsed .sidebar-divider {
 .nav-btn.active {
     background: var(--text-main);
     color: var(--bg-side);
+    cursor: default;
 }
 
 [data-theme="dark"] .nav-btn.active {
