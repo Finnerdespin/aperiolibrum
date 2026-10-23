@@ -95,10 +95,18 @@
                     <input type="text" id="newBookCode" placeholder="bijv. FVR1">
                     <p style="font-size: 12px; color: var(--text-muted);">De code wordt automatisch voorgesteld. Pas hem aan als je een eigen code wilt.</p>
                 </div>
-                <div class="file-actions">
-                    <button id="newBookSave" class="primary">Toevoegen</button>
-                    <button id="newBookSaveMore" title="Boek toevoegen en het formulier leegmaken voor het volgende boek">Toevoegen en nog één</button>
-                    <button id="newBookCancel">Annuleren</button>
+                <div class="form-footer">
+                    <label class="switch-field" for="newBookKeepOpen">
+                        <input type="checkbox" id="newBookKeepOpen">
+                        <span class="switch-track" aria-hidden="true"></span>
+                        <span class="switch-text">Nog één toevoegen
+                            <small>Venster blijft open en het formulier wordt geleegd</small>
+                        </span>
+                    </label>
+                    <div class="file-actions">
+                        <button id="newBookSave" class="primary">Toevoegen</button>
+                        <button id="newBookCancel">Annuleren</button>
+                    </div>
                 </div>
                 <p id="newBookStatus" class="status-message"></p>
             </div>
