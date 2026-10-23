@@ -7,7 +7,6 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - **Never commit or push to `main`** — it's a broken stub. Work happens on `development`.
 - Never build SQL table names by string interpolation. Multi-tenancy = per-library schemas (`db_users."Groenhout Kasteel"`, `books.…`, `genres.…`, `loans.…`). Always use `find_table("<schema>", library)` (psycopg `sql.SQL` composition).
 - Never commit `.env` (DATABASE_URL, SECRET_KEY, DISCORD_WEBHOOK_URL, BREVO_API_KEY, BASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).
-- **Never work on a issue without the Opencode label**
 
 ## Werkmethode
 - Gebruik bij meerstaps- en ops-taken (zoals de avatar/Storage-migratie) ALTIJD **subagents** (Task-tool) voor verkenning/uitvoering en een **TODO-lijst** (todowrite) om voortgang te tracken.
