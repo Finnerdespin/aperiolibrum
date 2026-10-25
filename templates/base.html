@@ -1,7 +1,7 @@
 {% import "_icons.html" as icons %}
 {% import "_nav.html" as nav %}
 <!doctype html>
-<html lang="nl">
+<html lang="{{ lang or 'nl' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -163,6 +163,14 @@
             {% block content %}{% endblock %}
         </main>
     </div>
+    <div class="float-actions" id="floatActions">
+        <button type="button" class="float-action" id="langToggleBtn" title="Taal wijzigen / Change language" aria-label="Taal wijzigen / Change language">
+            {{ icons.icon('globe', 22, 22) }}
+        </button>
+        <button type="button" class="float-trigger" id="floatTrigger" title="Snelle acties" aria-label="Snelle acties" aria-expanded="false">
+            {{ icons.icon('more-horizontal', 24, 24) }}
+        </button>
+    </div>
     <div class="toast-container" id="toastContainer"></div>
     <template id="boostToastTpl">
         <div class="boost-toast" role="alert" aria-live="polite">
@@ -180,6 +188,7 @@
     <script src="{{ url_for('static', filename='js/base.js') }}"></script>
     <script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/float-menu.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pwa.js') }}"></script>
     {% if not config.get('DEBUG') %}
         <script>
