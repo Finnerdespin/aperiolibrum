@@ -26,6 +26,7 @@
     {% block head %}{% endblock %}
 </head>
 <body data-beta="{% if session.get('is_beta') %}1{% endif %}"{% if session.get('pending_xp_boost') %} data-pending-boost="{{ session['pending_xp_boost'] }}"{% endif %}>
+    <a href="#main-content" class="skip-link">Naar hoofdinhoud springen</a>
     <div class="layout">
         {%- set is_admin = role in ('super_owner', 'owner', 'co-owner', 'admin') %}
         {%- set can_lend = is_admin or role == 'leerkracht' %}
@@ -96,8 +97,8 @@
             {'href': '/logout/', 'icon': 'log-out', 'label': 'Uitloggen', 'active': False},
         ] %}
 
-        <aside class="sidebar">
-            <button type="button" class="sidebar-toggle" id="sidebarToggle" title="Zijbalk inklappen" aria-label="Zijbalk in- of uitklappen">
+        <aside class="sidebar" aria-label="Hoofdmenu">
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" title="Zijbalk inklappen" aria-label="Zijbalk in- of uitklappen" aria-expanded="true">
                 {{ icons.icon('chevrons-left') }}
             </button>
 
@@ -112,7 +113,7 @@
                 </div>
             </div>
 
-            <nav class="sidebar-nav" aria-label="Hoofdmenu">
+            <nav class="sidebar-nav" aria-label="Hoofdnavigatie">
                 <a href="/start/" class="nav-btn nav-btn-home {{ 'active' if active == 'home' }}"{% if active == 'home' %} aria-current="page"{% endif %}>
                     {{ icons.icon('home') }}
                     <span>Home</span>
@@ -128,7 +129,7 @@
             </nav>
 
             <div class="sidebar-footer">
-                <a href="/profile/" class="sidebar-user {{ 'active' if active == 'profile' }}" title="Mijn profiel">
+                <a href="/profile/" class="sidebar-user {{ 'active' if active == 'profile' }}" title="Mijn profiel" aria-label="Mijn profiel">
                     <span class="sidebar-avatar" aria-hidden="true">
                         {%- if avatar_url -%}
                             <img src="{{ avatar_url }}" alt="" class="sidebar-avatar-img" referrerpolicy="no-referrer">
@@ -145,7 +146,7 @@
         <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
 
-        <main class="content">
+        <main id="main-content" class="content" tabindex="-1">
             <div class="content-header">
                 <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu openen" aria-expanded="false">
                     {{ icons.icon('menu', 22, 22) }}
