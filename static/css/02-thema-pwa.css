@@ -304,3 +304,10 @@ td a:hover,
     width: 16px;
     height: 16px;
 }
+
+.float-action .icon-globe {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    display: block;
+}
