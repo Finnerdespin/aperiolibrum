@@ -107,49 +107,8 @@
                 'icon-bug');
         bugAction.appendChild(span('Bug melden'));
 
-        /* Actie: taal wisselen */
-        var langAction = document.createElement('button');
-        langAction.type = 'button';
-        langAction.id = 'aperioLangBtn';
-        langAction.className = 'float-action';
-        langAction.setAttribute('aria-label', 'Taal wijzigen / Change language');
-        langAction.title = 'Taal wijzigen';
-        langAction.innerHTML =
-            svg('0 0 24 24',
-                '<circle cx="12" cy="12" r="10"></circle>' +
-                '<line x1="2" y1="12" x2="22" y2="12"></line>' +
-                '<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>',
-                'icon-globe');
-        langAction.appendChild(span('Taal'));
-        langAction.addEventListener('click', function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-            e.stopImmediatePropagation();
-        }, true);
-        window.addEventListener('click', function (e) {
-            var t = e.target;
-            if (t && (t.id === 'aperioLangBtn' || (t.closest && t.closest('#aperioLangBtn')))) {
-                e.preventDefault();
-                e.stopPropagation();
-                e.stopImmediatePropagation();
-                cluster.classList.remove('open');
-                var currentLang = document.documentElement.getAttribute('lang') || 'nl';
-                var nextLang = currentLang === 'nl' ? 'en' : 'nl';
-                fetch('/api/lang', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({lang: nextLang})
-                }).then(function (resp) {
-                    if (resp.ok) {
-                        window.location.reload();
-                    }
-                }).catch(function () {});
-            }
-        }, true);
-
         cluster.appendChild(themeAction);
         cluster.appendChild(bugAction);
-        cluster.appendChild(langAction);
         cluster.appendChild(trigger);
 
 
