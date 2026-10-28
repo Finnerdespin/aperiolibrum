@@ -1,8 +1,9 @@
 from flask import session, request, jsonify
-from ._shared import api_routes, csrf
+from ._shared import api_routes, csrf, limiter
 
-@api_routes.route("/api/lang", methods=["POST"])
 @csrf.exempt
+@api_routes.route("/api/lang", methods=["POST"])
+@limiter.limit("30 per minute")
 def set_lang():
     data = request.get_json(silent=True) or {}
     lang = (data.get("lang") or "").strip().lower()
