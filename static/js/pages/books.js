@@ -303,19 +303,24 @@ if (document.getElementById('newBookBtn')) {
         } catch (e) {}
     }
 
-    document.getElementById('newBookBtn').addEventListener('click', () => {
+    function resetNewBookForm(message) {
         document.getElementById('newBookName').value = '';
         document.getElementById('newBookGenre').value = '';
         document.getElementById('newBookIsbn').value = '';
         document.getElementById('newBookCover').value = '';
-        document.getElementById('newBookStatus').className = 'status-message';
-        document.getElementById('newBookStatus').textContent = '';
         const codeInput = document.getElementById('newBookCode');
         codeInput.value = '';
         lastRecommendedCode = null;
-        newBookModal.classList.remove('hidden');
+        const statusEl = document.getElementById('newBookStatus');
+        statusEl.className = message ? 'status-message success' : 'status-message';
+        statusEl.textContent = message || '';
         refreshBookCodeSuggestion();
         document.getElementById('newBookName').focus();
+    }
+
+    document.getElementById('newBookBtn').addEventListener('click', () => {
+        newBookModal.classList.remove('hidden');
+        resetNewBookForm();
     });
 
     document.getElementById('newBookName').addEventListener('input', () => { refreshBookCodeSuggestion(); });
@@ -325,12 +330,26 @@ if (document.getElementById('newBookBtn')) {
     document.getElementById('newBookCancel').addEventListener('click', closeNewBookModal);
     newBookModal.addEventListener('click', (e) => { if (e.target === newBookModal) closeNewBookModal(); });
 
-    document.getElementById('newBookSave').addEventListener('click', async () => {
+    let isSavingBook = false;
+    const keepOpenToggle = document.getElementById('newBookKeepOpen');
+    const KEEP_OPEN_KEY = 'aperioNewBookKeepOpen';
+    try { keepOpenToggle.checked = localStorage.getItem(KEEP_OPEN_KEY) === '1'; } catch (e) {}
+    keepOpenToggle.addEventListener('change', () => {
+        try {
+            if (keepOpenToggle.checked) localStorage.setItem(KEEP_OPEN_KEY, '1');
+            else localStorage.removeItem(KEEP_OPEN_KEY);
+        } catch (e) {}
+    });
+
+    async function submitNewBook(keepOpen) {
+        if (isSavingBook) return;
         const statusEl = document.getElementById('newBookStatus');
+        const saveBtn = document.getElementById('newBookSave');
+        const name = document.getElementById('newBookName').value.trim();
         statusEl.className = 'status-message';
         statusEl.textContent = '';
         const formData = new FormData();
-        formData.append('name', document.getElementById('newBookName').value);
+        formData.append('name', name);
         formData.append('genre', document.getElementById('newBookGenre').value);
         formData.append('code', document.getElementById('newBookCode').value);
         formData.append('isbn', document.getElementById('newBookIsbn').value);
@@ -338,6 +357,9 @@ if (document.getElementById('newBookBtn')) {
         if (coverInput && coverInput.files && coverInput.files[0]) {
             formData.append('cover', coverInput.files[0]);
         }
+        isSavingBook = true;
+        keepOpenToggle.disabled = true;
+        if (window.setButtonLoading) window.setButtonLoading(saveBtn, true);
         try {
             const response = await fetch('/api/books', {
                 method: 'POST',
@@ -345,13 +367,28 @@ if (document.getElementById('newBookBtn')) {
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.message || 'Toevoegen mislukt');
-            localStorage.removeItem(BOOKS_CACHE_KEY);
-            location.reload();
+            if (!keepOpen) {
+                localStorage.removeItem(BOOKS_CACHE_KEY);
+                location.reload();
+                return;
+            }
+            resetNewBookForm(`"${name}" toegevoegd. Je kunt direct het volgende boek invoeren.`);
+            const fresh = await fetchBooks();
+            if (fresh) {
+                applyData(fresh);
+                saveCache(fresh);
+            }
         } catch (error) {
             statusEl.className = 'status-message error';
             statusEl.textContent = error.message;
+        } finally {
+            isSavingBook = false;
+            keepOpenToggle.disabled = false;
+            if (window.setButtonLoading) window.setButtonLoading(saveBtn, false);
         }
-    });
+    }
+
+    document.getElementById('newBookSave').addEventListener('click', () => { submitNewBook(keepOpenToggle.checked); });
 
     function openEditModal(uuid) {
         const book = allBooks.find(b => b.uuid === uuid);
