@@ -1,7 +1,7 @@
 {% import "_icons.html" as icons %}
 {% import "_nav.html" as nav %}
 <!doctype html>
-<html lang="{{ lang or 'nl' }}">
+<html lang="nl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -164,10 +164,6 @@
         </main>
     </div>
     <div class="float-actions" id="floatActions">
-        <button type="button" class="float-action" id="langToggleBtn" title="Taal wijzigen" aria-label="Taal wijzigen / Change language">
-            <svg class="icon-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-            <span class="float-action-label">Taal</span>
-        </button>
         <button type="button" class="float-trigger" id="floatTrigger" title="Snelle acties" aria-label="Snelle acties" aria-expanded="false">
             {{ icons.icon('more-horizontal', 24, 24) }}
         </button>
