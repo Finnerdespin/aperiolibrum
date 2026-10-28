@@ -110,9 +110,10 @@
         /* Actie: taal wisselen */
         var langAction = document.createElement('button');
         langAction.type = 'button';
+        langAction.id = 'aperioLangBtn';
         langAction.className = 'float-action';
         langAction.setAttribute('aria-label', 'Taal wijzigen / Change language');
-        langAction.title = 'Taal wijzigen / Change language';
+        langAction.title = 'Taal wijzigen';
         langAction.innerHTML =
             svg('0 0 24 24',
                 '<circle cx="12" cy="12" r="10"></circle>' +
@@ -120,21 +121,31 @@
                 '<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>',
                 'icon-globe');
         langAction.appendChild(span('Taal'));
-        langAction.addEventListener('click', async function (e) {
+        langAction.addEventListener('click', function (e) {
             e.preventDefault();
-            var currentLang = document.documentElement.getAttribute('lang') || 'nl';
-            var nextLang = currentLang === 'nl' ? 'en' : 'nl';
-            try {
-                var resp = await fetch('/api/lang', {
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+        }, true);
+        window.addEventListener('click', function (e) {
+            var t = e.target;
+            if (t && (t.id === 'aperioLangBtn' || (t.closest && t.closest('#aperioLangBtn')))) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                cluster.classList.remove('open');
+                var currentLang = document.documentElement.getAttribute('lang') || 'nl';
+                var nextLang = currentLang === 'nl' ? 'en' : 'nl';
+                fetch('/api/lang', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({lang: nextLang})
-                });
-                if (resp.ok) {
-                    window.location.reload();
-                }
-            } catch (ex) {}
-        });
+                }).then(function (resp) {
+                    if (resp.ok) {
+                        window.location.reload();
+                    }
+                }).catch(function () {});
+            }
+        }, true);
 
         cluster.appendChild(themeAction);
         cluster.appendChild(bugAction);
@@ -160,11 +171,24 @@
         });
 
         /* Sluiten zodra je ergens buiten het menu tikt (ook mobiel Safari) */
-        document.addEventListener('pointerdown', function closeOnOutside(e) {
-            if (!cluster.contains(e.target)) {
+        function closeOnOutside(e) {
+            var t = e.target;
+            if (t && (t.id === 'aperioLangBtn' || (t.closest && t.closest('#aperioLangBtn')))) {
+                cluster.classList.remove('open');
+                return;
+            }
+            if (!cluster.contains(t)) {
                 cluster.classList.remove('open');
             }
-        });
+        }
+        document.addEventListener('pointerdown', closeOnOutside, true);
+        document.addEventListener('mousedown', closeOnOutside, true);
+        document.addEventListener('click', function(e){
+            var t = e.target;
+            if (t && (t.id === 'aperioLangBtn' || (t.closest && t.closest('#aperioLangBtn')))) {
+                cluster.classList.remove('open');
+            }
+        }, true);
 
         document.body.appendChild(cluster);
         return cluster;
