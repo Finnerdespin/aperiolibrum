@@ -10,7 +10,6 @@ from werkzeug.exceptions import HTTPException
 from python.discord import *
 from python.utils import *
 from python.sql_utils import set_current_library, clear_current_library
-from python import i18n
 from python.site_routes import non_api_routes, csrf, api_routes, limiter
 from python.loan_notifications import start_scheduler
 
@@ -37,9 +36,6 @@ def inject_session_context():
         "user_uuid": session.get("user"),
         "avatar_url": current_avatar_url(),
         "subscription_allows": subscription_allows,
-        "t": i18n.t,
-        "lang": i18n.get_lang(),
-        "languages": i18n.available_languages(),
     }
 
 
