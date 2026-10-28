@@ -109,7 +109,8 @@
 
         cluster.appendChild(themeAction);
         cluster.appendChild(bugAction);
-        cluster.appendChild(trigger);
+
+        cluster.appendChild(trigger);        cluster.appendChild(trigger);
 
 
         /* Uitklappen bij hover/focus + sluiten bij focusverlies */
