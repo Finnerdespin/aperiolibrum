@@ -98,6 +98,7 @@
         bugAction.href = '/report-bug';
         bugAction.className = 'float-action';
         bugAction.setAttribute('aria-label', 'Bug melden');
+        bugAction.title = 'Bug melden';
         bugAction.innerHTML =
             svg('0 0 24 24',
                 '<circle cx="12" cy="12" r="9"></circle>' +
@@ -106,9 +107,40 @@
                 'icon-bug');
         bugAction.appendChild(span('Bug melden'));
 
+        /* Actie: taal wisselen */
+        var langAction = document.createElement('button');
+        langAction.type = 'button';
+        langAction.className = 'float-action';
+        langAction.setAttribute('aria-label', 'Taal wijzigen / Change language');
+        langAction.title = 'Taal wijzigen / Change language';
+        langAction.innerHTML =
+            svg('0 0 24 24',
+                '<circle cx="12" cy="12" r="10"></circle>' +
+                '<line x1="2" y1="12" x2="22" y2="12"></line>' +
+                '<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>',
+                'icon-globe');
+        langAction.appendChild(span('Taal'));
+        langAction.addEventListener('click', async function (e) {
+            e.preventDefault();
+            var currentLang = document.documentElement.getAttribute('lang') || 'nl';
+            var nextLang = currentLang === 'nl' ? 'en' : 'nl';
+            try {
+                var resp = await fetch('/api/lang', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({lang: nextLang})
+                });
+                if (resp.ok) {
+                    window.location.reload();
+                }
+            } catch (ex) {}
+        });
+
         cluster.appendChild(themeAction);
         cluster.appendChild(bugAction);
+        cluster.appendChild(langAction);
         cluster.appendChild(trigger);
+
 
         /* Uitklappen bij hover/focus + sluiten bij focusverlies */
         cluster.addEventListener('mouseleave', function () {
