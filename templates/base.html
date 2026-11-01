@@ -1,4 +1,5 @@
 {% import "_icons.html" as icons %}
+{% import "_nav.html" as nav %}
 <!doctype html>
 <html lang="nl">
 <head>
@@ -26,111 +27,123 @@
 </head>
 <body data-beta="{% if session.get('is_beta') %}1{% endif %}"{% if session.get('pending_xp_boost') %} data-pending-boost="{{ session['pending_xp_boost'] }}"{% endif %}>
     <div class="layout">
+        {%- set is_admin = role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+        {%- set can_lend = is_admin or role == 'leerkracht' %}
+        {%- set group_of = {
+            'books': 'bibliotheek', 'reservations': 'bibliotheek', 'book_requests': 'bibliotheek',
+            'friends': 'bibliotheek', 'achievements': 'bibliotheek',
+            'loans': 'uitlenen', 'loans_lend': 'uitlenen', 'loans_return': 'uitlenen',
+            'loans_extend': 'uitlenen', 'kiosk': 'uitlenen',
+            'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
+            'settings': 'instellingen', 'profile': 'instellingen',
+        } %}
+        {%- set active_group = group_of.get(active, '') %}
+        {%- set name_parts = (user_name or '').split() %}
+        {%- set initials = (name_parts[:2] | map('first') | join('') | upper) or '?' %}
+
+        {%- set items_bibliotheek = [
+            {'href': '/books/', 'icon': 'book', 'label': 'Boeken', 'active': active == 'books'},
+            {'href': '/reservations/', 'icon': 'calendar', 'label': 'Jouw reservaties', 'active': active == 'reservations'},
+            {'href': '/achievements/', 'icon': 'trophy', 'label': 'Prestaties', 'active': active == 'achievements'},
+        ] %}
+        {%- if subscription_allows('boek_aanvragen') %}
+            {%- set items_bibliotheek = items_bibliotheek + [
+                {'href': '/book-requests/', 'icon': 'plus-circle', 'label': 'Boek aanvragen', 'active': active == 'book_requests'},
+            ] %}
+        {%- endif %}
+        {%- if subscription_allows('vrienden') %}
+            {%- set items_bibliotheek = items_bibliotheek + [
+                {'href': '/friends/', 'icon': 'users', 'label': 'Vrienden', 'active': active == 'friends'},
+            ] %}
+        {%- endif %}
+
+        {%- set items_uitlenen = [] %}
+        {%- if can_lend %}
+            {%- if is_admin %}
+                {%- set items_uitlenen = items_uitlenen + [
+                    {'href': '/loans/', 'icon': 'clock', 'label': 'Recente uitleningen', 'active': active == 'loans'},
+                ] %}
+            {%- endif %}
+            {%- set items_uitlenen = items_uitlenen + [
+                {'href': '/loans/lend/', 'icon': 'file-plus', 'label': 'Uitlenen', 'active': active == 'loans_lend'},
+                {'href': '/loans/return/', 'icon': 'rotate-ccw', 'label': 'Terugbrengen', 'active': active == 'loans_return'},
+                {'href': '/loans/extend/', 'icon': 'plus-circle', 'label': 'Verlengen', 'active': active == 'loans_extend'},
+            ] %}
+            {%- if is_admin and subscription_allows('kiosk') %}
+                {%- set items_uitlenen = items_uitlenen + [
+                    {'href': '/kiosk/', 'icon': 'monitor', 'label': 'Kiosk', 'active': active == 'kiosk'},
+                ] %}
+            {%- endif %}
+        {%- endif %}
+
+        {%- set items_beheer = [] %}
+        {%- if is_admin %}
+            {%- set items_beheer = [
+                {'href': '/home/', 'icon': 'home', 'label': 'Dashboard', 'active': active == 'dashboard'},
+                {'href': '/users/', 'icon': 'users', 'label': 'Leden', 'active': active == 'users'},
+                {'href': '/genres/', 'icon': 'list', 'label': 'Genres', 'active': active == 'genres'},
+                {'href': '/history/', 'icon': 'history', 'label': 'Historie', 'active': active == 'history'},
+            ] %}
+        {%- endif %}
+
+        {%- set items_instellingen = [] %}
+        {%- if is_admin %}
+            {%- set items_instellingen = items_instellingen + [
+                {'href': '/owner_settings/', 'icon': 'settings', 'label': 'Instellingen', 'active': active == 'settings'},
+            ] %}
+        {%- endif %}
+        {%- set items_instellingen = items_instellingen + [
+            {'href': '/logout/', 'icon': 'log-out', 'label': 'Uitloggen', 'active': False},
+        ] %}
+
         <aside class="sidebar">
-            {%- if session.get('is_beta') %}
-                <button type="button" class="sidebar-toggle" id="sidebarToggle" title="Zijbalk inklappen" aria-label="Zijbalk in- of uitklappen">
-                    {{ icons.icon('chevrons-left') }}
-                </button>
-            {%- endif %}
-            <div class="brand">
-                <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="AperioLibrum logo" class="brand-logo">
-                <h1>AperioLibrum</h1>
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" title="Zijbalk inklappen" aria-label="Zijbalk in- of uitklappen">
+                {{ icons.icon('chevrons-left') }}
+            </button>
+
+            <div class="sidebar-header">
+                <div class="brand">
+                    <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="AperioLibrum logo" class="brand-logo">
+                    <h1>AperioLibrum</h1>
+                </div>
+                <div class="sidebar-search">
+                    <span class="sidebar-search-icon">{{ icons.icon('search', 16, 16) }}</span>
+                    <input type="text" id="sidebarSearch" class="sidebar-search-input" placeholder="Zoeken..." aria-label="Zoek in het menu" autocomplete="off">
+                </div>
             </div>
-            {%- if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
-                <a href="/home/" class="nav-btn {{ 'active' if active == 'dashboard' }}">
+
+            <nav class="sidebar-nav" aria-label="Hoofdmenu">
+                <a href="/start/" class="nav-btn nav-btn-home {{ 'active' if active == 'home' }}"{% if active == 'home' %} aria-current="page"{% endif %}>
                     {{ icons.icon('home') }}
-                    <span>Dashboard</span>
+                    <span>Home</span>
                 </a>
-            {%- endif %}
-            <a href="/books/" class="nav-btn {{ 'active' if active == 'books' }}">
-                {{ icons.icon('book') }}
-                <span>Boeken</span>
-            </a>
-            <a href="/reservations/" class="nav-btn {{ 'active' if active == 'reservations' }}">
-                {{ icons.icon('calendar') }}
-                <span>Jouw reservaties</span>
-            </a>
-            <a href="/achievements/" class="nav-btn {{ 'active' if active == 'achievements' }}">
-                {{ icons.icon('trophy') }}
-                <span>Prestaties</span>
-            </a>
-            <a href="/book-requests/" class="nav-btn {{ 'active' if active == 'book_requests' }}">
-                {{ icons.icon('plus-circle') }}
-                <span>Boek aanvragen</span>
-            </a>
-            {%- if subscription_allows('vrienden') %}
-                <a href="/friends/" class="nav-btn {{ 'active' if active == 'friends' }}">
-                    {{ icons.icon('users') }}
-                    <span>Vrienden</span>
-                </a>
-            {%- endif %}
-            {%- if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
-                <hr class="sidebar-divider">
-                <a href="/loans/" class="nav-btn {{ 'active' if active == 'loans' }}">
-                    {{ icons.icon('clock') }}
-                    <span>Recente uitleningen</span>
-                </a>
-                <a href="/loans/lend/" class="nav-btn {{ 'active' if active == 'loans_lend' }}">
-                    {{ icons.icon('file-plus') }}
-                    <span>Uitlenen</span>
-                </a>
-                <a href="/loans/return/" class="nav-btn {{ 'active' if active == 'loans_return' }}">
-                    {{ icons.icon('rotate-ccw') }}
-                    <span>Terugbrengen</span>
-                </a>
-                <a href="/loans/extend/" class="nav-btn {{ 'active' if active == 'loans_extend' }}">
-                    {{ icons.icon('plus-circle') }}
-                    <span>Verlengen</span>
-                </a>
-                <hr class="sidebar-divider">
-                <a href="/history/" class="nav-btn {{ 'active' if active == 'history' }}">
-                    {{ icons.icon('history') }}
-                    <span>Historie</span>
-                </a>
-                <a href="/users/" class="nav-btn {{ 'active' if active == 'users' }}">
-                    {{ icons.icon('users') }}
-                    <span>Leden</span>
-                </a>
-                <a href="/genres/" class="nav-btn {{ 'active' if active == 'genres' }}">
-                    {{ icons.icon('list') }}
-                    <span>Genres</span>
-                </a>
-            {%- endif %}
-            {%- if role == 'leerkracht' %}
-                <hr class="sidebar-divider">
-                <a href="/loans/lend/" class="nav-btn {{ 'active' if active == 'loans_lend' }}">
-                    {{ icons.icon('file-plus') }}
-                    <span>Uitlenen</span>
-                </a>
-                <a href="/loans/return/" class="nav-btn {{ 'active' if active == 'loans_return' }}">
-                    {{ icons.icon('rotate-ccw') }}
-                    <span>Terugbrengen</span>
-                </a>
-                <a href="/loans/extend/" class="nav-btn {{ 'active' if active == 'loans_extend' }}">
-                    {{ icons.icon('plus-circle') }}
-                    <span>Verlengen</span>
-                </a>
-            {%- endif %}
-            {%- if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
-                <hr class="sidebar-divider">
-                <a href="/owner_settings/" class="nav-btn {{ 'active' if active == 'settings' }}">
-                    {{ icons.icon('settings') }}
-                    <span>Instellingen</span>
-                </a>
-            {%- endif %}
-            <div style="margin-top:auto">
-                <hr class="sidebar-divider">
-                <a href="/profile/" class="nav-btn {{ 'active' if active == 'profile' }}">
-                    {{ icons.icon('user') }}
-                    <span>Mijn profiel</span>
-                </a>
-                <a href="/logout/" class="nav-btn">
-                    {{ icons.icon('log-out') }}
-                    <span>Uitloggen</span>
+                {{ nav.nav_group('bibliotheek', 'Bibliotheek', items_bibliotheek, active_group == 'bibliotheek') }}
+                {%- if can_lend %}
+                    {{ nav.nav_group('uitlenen', 'Uitlenen', items_uitlenen, active_group == 'uitlenen') }}
+                {%- endif %}
+                {%- if is_admin %}
+                    {{ nav.nav_group('beheer', 'Beheer', items_beheer, active_group == 'beheer') }}
+                {%- endif %}
+                {{ nav.nav_group('instellingen', 'Instellingen', items_instellingen, active_group == 'instellingen') }}
+            </nav>
+
+            <div class="sidebar-footer">
+                <a href="/profile/" class="sidebar-user {{ 'active' if active == 'profile' }}" title="Mijn profiel">
+                    <span class="sidebar-avatar" aria-hidden="true">
+                        {%- if avatar_url -%}
+                            <img src="{{ avatar_url }}" alt="" class="sidebar-avatar-img" referrerpolicy="no-referrer">
+                        {%- else -%}
+                            {{ initials }}
+                        {%- endif -%}
+                    </span>
+                    <span class="sidebar-user-info">
+                        <span class="sidebar-user-name">{{ user_name }}</span>
+                    </span>
                 </a>
             </div>
         </aside>
         <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
 
         <main class="content">
             <div class="content-header">
@@ -144,7 +157,7 @@
                     </button>
                 {% endif %}
             </div>
-            <p class="status-message">Ingelogd als {{ user_name }} ({{ role }}){% if session.get('is_beta') %} &middot; <span style="color: var(--primary); font-weight: 700;">BETA-tester</span>{% endif %}</p>
+            <p class="status-message">Ingelogd als {{ user_name }}{% if session.get('is_beta') %} &middot; <span style="color: var(--primary); font-weight: 700;">BETA-tester</span>{% endif %}</p>
 
             {% block content %}{% endblock %}
         </main>
@@ -164,6 +177,7 @@
     {% block scripts %}{% endblock %}
     <script src="{{ url_for('static', filename='js/common.js') }}"></script>
     <script src="{{ url_for('static', filename='js/base.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pwa.js') }}"></script>
     {% if not config.get('DEBUG') %}

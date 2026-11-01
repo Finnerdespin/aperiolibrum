@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="nl">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>AperioLibrum - Kiosk</title>
+        <link rel="icon" href="../../static/images/favicon.ico">
+        <link rel="manifest" href="../../static/manifest.json">
+        <link rel="apple-touch-icon" href="../../static/images/icons/apple-touch-icon.png">
+        <meta name="theme-color" content="#89bfa3">
+        <script>
+            (function() {
+                try {
+                    var t = localStorage.getItem('aperioTheme');
+                    if (t !== 'light' && t !== 'dark') {
+                        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                    }
+                    document.documentElement.setAttribute('data-theme', t);
+                } catch (e) {}
+            })();
+        </script>
+    {% include '_stylesheets.html' %}
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    </head>
+    <body class="standalone kiosk-body">
+
+        <header class="kiosk-top">
+            <span class="kiosk-brand">AperioLibrum <span class="kiosk-badge">Kiosk</span></span>
+            <span class="kiosk-library">{{ library }}</span>
+            <span class="kiosk-top-actions">
+                <button type="button" id="kioskFsBtn" class="kiosk-ghost">Volledig scherm</button>
+                <button type="button" id="kioskExitBtn" class="kiosk-ghost">Kiosk verlaten</button>
+            </span>
+        </header>
+
+        <main class="kiosk-main">
+            {% if not pin_set %}
+            <section class="kiosk-card">
+                <h2>Kiosk-PIN ontbreekt</h2>
+                <p>Stel eerst een PIN in op de pagina Instellingen: daarmee verlaten bezoekers het kiosk-scherm niet zomaar.</p>
+                <div class="kiosk-actions">
+                    <a class="kiosk-btn primary" href="/owner_settings/">Ga naar instellingen</a>
+                </div>
+            </section>
+            {% else %}
+
+            <section class="kiosk-card" id="kioskStartCard">
+                <h2>Kiosk starten</h2>
+                <p>Het toestel gaat volledig scherm. Leden scannen eerst hun boeken, daarna hun ledenpas om te bevestigen.</p>
+                <div class="kiosk-actions">
+                    <button type="button" id="kioskStartBtn" class="primary">Kiosk starten</button>
+                </div>
+            </section>
+
+            <section class="kiosk-card hidden" id="kioskScanCard">
+                <h2>Stap 1 &mdash; scan je boeken</h2>
+                <input type="text" id="kioskCode" class="kiosk-input" placeholder="Scan een boekcode of typ ze"
+                       autocomplete="off" autocapitalize="characters" spellcheck="false">
+                <p class="kiosk-hint">Een boek dat uitgeleend is, wordt meteen teruggebracht.</p>
+
+                <div class="kiosk-search">
+                    <label class="kiosk-search-label" for="kioskBookSearch">Geen barcode? Zoek het boek op titel of genre:</label>
+                    <div class="autocomplete-wrap">
+                        <input type="text" id="kioskBookSearch" class="kiosk-input kiosk-search-input"
+                               placeholder="Titel of genre" autocomplete="off" spellcheck="false">
+                        <div id="kioskBookResults" class="book-results"></div>
+                    </div>
+                </div>
+
+                <div class="kiosk-search">
+                    <label class="kiosk-search-label" for="kioskMemberSearch">Geen pas bij de hand? Zoek jezelf op:</label>
+                    <div class="autocomplete-wrap">
+                        <input type="text" id="kioskMemberSearch" class="kiosk-input kiosk-search-input"
+                               placeholder="Naam, e-mailadres of lidcode" autocomplete="off" spellcheck="false">
+                        <div id="kioskMemberResults" class="book-results"></div>
+                    </div>
+                </div>
+
+                <ul class="kiosk-basket" id="kioskBasket"></ul>
+                <div class="kiosk-actions">
+                    <button type="button" id="kioskClearBtn">Mandje legen</button>
+                    <button type="button" id="kioskToConfirmBtn" class="primary hidden">Bevestigen &mdash; scan je ledenpas</button>
+                </div>
+            </section>
+
+            <section class="kiosk-card hidden" id="kioskConfirmCard">
+                <h2>Stap 2 &mdash; scan je ledenpas</h2>
+                <input type="text" id="kioskMemberCode" class="kiosk-input" placeholder="Scan je ledenpas of typ je lidcode"
+                       autocomplete="off" spellcheck="false">
+                <p class="kiosk-hint">Liever zoeken? Ga terug naar de vorige stap en zoek jezelf op via naam of e-mailadres.</p>
+                <div class="kiosk-actions">
+                    <button type="button" id="kioskBackBtn">Terug naar scannen</button>
+                </div>
+            </section>
+
+            <section class="kiosk-card hidden" id="kioskResultCard">
+                <div id="kioskResultBody"></div>
+                <div class="kiosk-actions">
+                    <button type="button" id="kioskAgainBtn" class="primary">Volgende lener</button>
+                </div>
+            </section>
+
+            <div class="kiosk-modal hidden" id="kioskExitModal">
+                <div class="kiosk-modal-card">
+                    <h3>Kiosk verlaten</h3>
+                    <p>Vul de kiosk-PIN in om terug te keren naar de gewone app.</p>
+                    <input type="password" id="kioskExitPin" class="kiosk-input" inputmode="numeric" autocomplete="off" maxlength="8">
+                    <p class="status-message" id="kioskExitStatus"></p>
+                    <div class="kiosk-actions">
+                        <button type="button" id="kioskExitCancel">Annuleren</button>
+                        <button type="button" id="kioskExitConfirm" class="primary">Verlaten</button>
+                    </div>
+                </div>
+            </div>
+
+            {% endif %}
+        </main>
+
+        <div class="kiosk-flash hidden" id="kioskFlash" role="status" aria-live="polite"></div>
+        <div class="toast-container" id="toastContainer"></div>
+
+        <script src="../../static/js/common.js"></script>
+        <script src="../../static/js/base.js"></script>
+        {% if pin_set %}
+        <script src="../../static/js/pages/kiosk.js"></script>
+        <script src="../../static/js/pages/kiosk-search.js"></script>
+        {% endif %}
+        <script src="../../static/js/theme.js"></script>
+        <script src="../../static/js/pwa.js"></script>
+    </body>
+</html>

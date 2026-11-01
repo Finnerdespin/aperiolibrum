@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "_icons.html" as icons %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+    <div class="home-welcome">
+        <div class="home-welcome-text">
+            <h2>Hallo, {{ user_name }}</h2>
+            <p class="status-message">Welkom bij {{ library }}. Hieronder staat waar je mee bezig bent.</p>
+        </div>
+    </div>
+
+    <div class="widget-grid">
+        <div class="widget-card">
+            <div class="widget-value">{{ open_loans }}</div>
+            <div class="widget-label">Open leningen</div>
+        </div>
+        <div class="widget-card">
+            <div class="widget-value">{{ active_reservations }}</div>
+            <div class="widget-label">Actieve reserveringen</div>
+        </div>
+        <div class="widget-card">
+            <div class="widget-value">{{ progress.level }}</div>
+            <div class="widget-label">Level</div>
+        </div>
+        <div class="widget-card">
+            <div class="widget-value">{{ progress.xp }}</div>
+            <div class="widget-label">XP verdiend</div>
+        </div>
+    </div>
+
+    <div class="level-card">
+        <div class="level-info">
+            <span class="level-badge">Level {{ progress.level }}</span>
+            <strong>{{ progress.xp }} XP</strong>
+        </div>
+        <div class="level-bar">
+            <div class="level-bar-fill" style="width: {{ (progress.into_next * 100) | round(1) }}%"></div>
+        </div>
+        <small>{% if progress.maxed %}Maximaal level bereikt!{% else %}Nog {{ progress.xp_to_next }} XP tot level {{ progress.next_level }}{% endif %}</small>
+    </div>
+
+    <h3>Snel aan de slag</h3>
+    <div class="quick-links">
+        <a href="/books/">{{ icons.icon('book', 16, 16) }} Boeken</a>
+        <a href="/reservations/">{{ icons.icon('calendar', 16, 16) }} Mijn reserveringen</a>
+        <a href="/book-requests/">{{ icons.icon('plus-circle', 16, 16) }} Boek aanvragen</a>
+        <a href="/achievements/">{{ icons.icon('trophy', 16, 16) }} Prestaties</a>
+        {%- if subscription_allows('vrienden') %}
+            <a href="/friends/">{{ icons.icon('users', 16, 16) }} Vrienden</a>
+        {%- endif %}
+        {%- if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+            <a href="/loans/lend/">{{ icons.icon('file-plus', 16, 16) }} Uitlenen</a>
+            <a href="/loans/">{{ icons.icon('clock', 16, 16) }} Recente uitleningen</a>
+        {%- endif %}
+        {%- if role == 'leerkracht' %}
+            <a href="/loans/lend/">{{ icons.icon('file-plus', 16, 16) }} Uitlenen</a>
+        {%- endif %}
+    </div>
+{% endblock %}

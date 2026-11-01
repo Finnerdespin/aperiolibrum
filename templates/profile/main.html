@@ -13,7 +13,7 @@
         <div class="profile-summary">
             <h2>{{ member.name }}</h2>
             <p class="status-message">
-                Code: {{ member.code or '-' }} &middot; Rol: {{ member.role }}{% if member.email %} &middot; {{ member.email }}{% endif %}
+                Code: {{ member.code or '-' }}{% if member.email %} &middot; {{ member.email }}{% endif %}
             </p>
             <div class="level-card" style="margin-top: 10px;">
                 <div class="level-info">

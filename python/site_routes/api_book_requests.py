@@ -17,6 +17,7 @@ from python.mail import send_email
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.bug_reports import build_issue_body, clean_text, resolve_labels
+from python.moderation_queue import moderate_and_queue
 from python.achievements import (
     ACHIEVEMENT_BY_KEY,
     award_welcome,
@@ -57,17 +58,33 @@ def create_book_request():
     if len(title) > 200 or len(author) > 200:
         return jsonify({"status": "fail", "message": "Titel of auteur is te lang"}), 400
 
+    request_uuid = None
     try:
-        sql_execute(
-            sql.SQL("INSERT INTO {0} (title, author, requested_by) VALUES (%s, %s, %s)").format(
-                find_table("book_requests", library)
-            ),
+        rows = sql_command(
+            sql.SQL(
+                "INSERT INTO {0} (title, author, requested_by) VALUES (%s, %s, %s) RETURNING uuid"
+            ).format(find_table("book_requests", library)),
             (title, author, session.get("user")),
         )
-        return jsonify({"status": "success", "message": "Aanvraag toegevoegd"}), 200
+        request_uuid = rows[0][0] if rows else None
     except Exception:
         logger.exception("Database error bij create_book_request")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    # AI-moderatie van titel + auteur; verdachte aanvragen blijven staan maar
+    # komen in de wachtrij voor de super_owner.
+    if request_uuid is not None:
+        combined = f"{title} — {author}" if author else title
+        moderate_and_queue(
+            library=library,
+            entity_type="book_request",
+            entity_id=str(request_uuid),
+            message=combined,
+            author_uuid=session.get("user"),
+            entity_label=title,
+        )
+
+    return jsonify({"status": "success", "message": "Aanvraag toegevoegd"}), 200
 
 @csrf.exempt
 @api_routes.route("/api/book-requests/<request_uuid>/vote", methods=["POST", "DELETE"])

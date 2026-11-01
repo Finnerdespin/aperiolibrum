@@ -210,6 +210,7 @@ def owner_settings_menu():
     book_code_system = "genre"
     book_code_custom_prefix = ""
     email_suffix = ""
+    kiosk_pin_set = False
     try:
         rows = sql_command("SELECT discord_webhook FROM all_dbs WHERE name_db = %s", (library,))
         if rows and rows[0][0]:
@@ -226,8 +227,15 @@ def owner_settings_menu():
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
+    try:
+        # Losse query zodat een ontbrekende kolom de overige instellingen niet omvertrekt.
+        rows = sql_command("SELECT kiosk_pin IS NOT NULL FROM all_dbs WHERE name_db = %s", (library,))
+        kiosk_pin_set = bool(rows and rows[0][0])
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass
 
-    return render_template("settings/main.html", discord_webhook=discord_webhook, book_code_system=book_code_system, book_code_custom_prefix=book_code_custom_prefix, email_suffix=email_suffix, active="settings")
+    return render_template("settings/main.html", discord_webhook=discord_webhook, book_code_system=book_code_system, book_code_custom_prefix=book_code_custom_prefix, email_suffix=email_suffix, kiosk_pin_set=kiosk_pin_set, active="settings")
 
 @non_api_routes.route("/history/")
 def history_menu():

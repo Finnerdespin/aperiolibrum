@@ -216,14 +216,18 @@ python/
     api_import.py           Import vanuit Excel (boeken, leden, genres)
     api_book_requests.py    Boek-aanvragen
     api_friends.py          Vrienden: vriendenlijst, verzoeken, aanbevelingen (add-on 'vrienden')
-    api_misc.py             robots.txt, demoboeken, bibliotheeklijst, instellingen, retentie
+    api_reports.py          Melding van andermans inhoud door leden -> moderatiewachtrij
+    api_kiosk.py            Kiosk: boek op code zoeken, lid op code/naam zoeken, leningen van een lid, PIN-ontgrendeling
+    api_misc.py             robots.txt, demoboeken, bibliotheeklijst, instellingen (incl. kiosk-PIN), retentie
     api_webhooks.py         GitHub-webhook voor issues
     pages_public.py         Landingspagina, ping, docs
     pages_auth.py           Login/register/verificatielink-pagina, bug-melder
+    pages_home.py           Gedeelde startpagina "Home" (/start/)
     pages_catalog.py        Boeken, genres, leden, profiel, prestaties
     pages_dashboard.py      Dashboard, reserveringen, aanvragen, instellingen, historie
     pages_social.py         Vriendenpagina (/friends/)
     pages_loans.py          Uitlenen/terugbrengen/verlengen (pagina's)
+    pages_kiosk.py          Kiosk-scherm (/kiosk/)
     pages_export_*.py       CSV/JSON/PDF-exporten (boeken, leden, uitleneningen)
   utils.py                 Sessie-hulpjes, rollen, e-mailchecks, client-ip, logincode-verzending
   sql_utils.py             Verbindingspool + generieke query-hulpfuncties
@@ -232,15 +236,19 @@ python/
   mail.py                  Brevo-integratie (send_email, templates uit templates/emails/)
   discord.py               Foutpayload's + verzenden naar Discord-webhook
   bug_reports.py           Label-allowlist (public.bug_report_labels) + markdown issue-body
+  moderation.py            AI-tekstmoderatie via OpenRouter (willekeurig gratis model)
+  moderation_queue.py      Wachtrij voor AI-gemarkeerde en gemelde inhoud (public.moderation_queue)
 add_indexes.py             Idempotent index-script (handmatig draaien tegen productie-DB)
 templates/
   base.html                Layout met sidebar, CSRF-meta, toast-container
   &lt;pagina&gt;/main.html       E&eacute;n map per pagina; bevat nauwelijks JS meer
 static/
-css/01-base.css ...       13 CSS-bestanden, max. 500 regels elk; 01-11 app,
-  css/13-landing-*.css      12-13 landingpagina. Laadvolgorde via templates/_stylesheets.html
+  css/01-base.css ...       15 CSS-bestanden, max. 500 regels elk; 01-11 app,
+  css/15-sidebar.css        12-14 landingpagina (14 = gescopete .plan-builder-wizard), 15 = zijbalk. Laadvolgorde via templates/_stylesheets.html
   js/common.js             showToast()
   js/base.js               Sessie-timeout, input-sanitizing, CSRF-fetch-patch, handleRefresh()
+  js/sidebar.js            Uitklapbare zijbalkgroepen (accordion) + live zoekfilter
+
   js/password-strength.js  Wachtwoordsterkte-meter
   js/autocomplete.js       Autocomplete-invoerveld (uitlenen/terugbrengen/verlengen)
   js/pages/&lt;pagina&gt;.js     Pagina-specifieke logica
@@ -271,6 +279,7 @@ css/01-base.css ...       13 CSS-bestanden, max. 500 regels elk; 01-11 app,
         <tr><td><code>public.demo_books</code></td><td>Publieke demogegevens voor de zoekfunctie op de landingspagina</td></tr>
         <tr><td><code>public.verify_links</code></td><td>Eenmalige verificatielinks: token, bibliotheek, user_uuid, used_at, expires_at</td></tr>
         <tr><td><code>public.subscription_features</code></td><td>Enige bron voor het abonnement: <code>display_name</code> (&eacute;&eacute;n rij per feature, plus de meta-rij <code>tier</code>=&lsquo;Abonnement&rsquo; die de <strong>basisprijs</strong> in <code>monthly_pricing</code>/<code>yearly_pricing</code> draagt), <code>free</code> (true = altijd inbegrepen), <code>purchasable</code> (true = betaalde add-on), <code>monthly_pricing</code>, <code>yearly_pricing</code>, <code>badge</code> (optioneel label), <code>in_development</code> (true = niet tonen) en <code>icon</code>. De wizard op de landingspagina leest dit live via <code>subscription_catalog()</code>. Er zijn <strong>geen abonnementstiers meer</strong>: de oude <code>public.subscriptions</code>-tabel is verwijderd. Opscripts: <code>test/remove_subscription_tiers.py</code> (<code>free</code>-kolom + drop) en <code>test/add_subscription_feature_meta.py</code> (add-on-meta).</td></tr>
+        <tr><td><code>public.moderation_queue</code></td><td>Moderatiewachtrij: door de AI gemarkeerde inhoud (profieltekst, boekaanbevelingen, boekaanvragen, bugmeldingen) en meldingen van leden. Velden: <code>library</code>, <code>entity_type</code> (book_recommendation/book_request/user_bio/bug_report), <code>entity_id</code>, <code>entity_label</code>, <code>author_uuid</code>, <code>reporter_uuid</code>, <code>source</code> (ai/user), <code>message</code>, <code>ai_action</code>/<code>ai_category</code>/<code>ai_severity</code>/<code>ai_toxicity</code>/<code>ai_reason</code> en <code>status</code> (pending/allowed/blocked). Gevuld door de hoofdbapp; beoordeeld in het administrator-portaal (<code>/moderation/</code>).</td></tr>
     </table>
     <p>Bibliotheekcodesystemen worden bepaald door <code>all_dbs.book_code_system</code>: <code>genre</code> (genrecode + volgnummer), <code>initials</code> (initialen + volgnummer), <code>custom_prefix</code> of <code>custom</code> (vrij veld).</p>
 </section>
@@ -317,7 +326,7 @@ ConnectionPool(
     <ol class="clean">
         <li><code>POST /api/register/start</code> &mdash; account aanmaken (rol <code>user</code>, geen wachtwoord) en direct een code mailen.</li>
         <li>Gebruiker typt de 6-cijferige code &rarr; <code>POST /api/login/check-code</code>.</li>
-        <li>De check valideert: code bestaat, niet verlopen (10 min), IP-netwerk komt overeen (prefix-vergelijking van <code>X-Forwarded-For</code>, zie <code>utils.client_ip()</code>/<code>ip_network_prefix()</code>) en de code zelf (constant-time via <code>hmac.compare_digest</code>).</li>
+        <li>De check valideert: code bestaat, niet verlopen (10 min) en de code zelf (constant-time via <code>hmac.compare_digest</code>). Er is geen IP-binding meer: op netwerken met meerdere uplinks (school-WiFi) wisselt het publieke IP per request, waardoor een legitieme code onterecht geweigerd werd.</li>
         <li>Bij succes: codes wissen, sessie zetten. Heeft de gebruiker nog geen wachtwoord &rarr; stap 4: <code>POST /api/login/set-password</code> (bcrypt-hash opslaan).</li>
         <li>Nieuwe code aanvragen kan via <code>POST /api/login/first-code</code> (max. 3 per 10 min).</li>
     </ol>
@@ -370,6 +379,7 @@ ConnectionPool(
         <li>Bij succes wordt de melder ("naam (rol in bibliotheek)") automatisch achteraan de issue-body toegevoegd.</li>
         <li>Het formulier vraagt 8 dingen: soort melding (bug/verbetering/vraag), titel, onderdeel (dropdown uit <code>BUG_COMPONENTS</code> in <code>site_routes/_constants.py</code>), wat er gebeurde, wat er verwacht werd, stappen om te reproduceren (dynamische lijst, max 12), ernst, labels en &laquo;mag contact opnemen&raquo;. Browser/scherm/taal/pagina worden door <code>js/report-bug.js</code> automatisch meegestuurd.</li>
         <li>Het endpoint heeft een rate limit van <code>5 per minute</code> per IP naast de standaardlimiet, zodat de issue-stroom niet als spam kan worden gebruikt.</li>
+        <li>De AI (<code>python/moderation.py</code>) beoordeelt de meldingstekst (titel + wat gebeurde + verwacht); een verdachte melding komt in <code>public.moderation_queue</code> voor de super_owner. Het issue wordt wel gewoon aangemaakt.</li>
     </ul>
     <h3>Labels bij een melding</h3>
     <ul class="clean">
@@ -400,6 +410,12 @@ ConnectionPool(
     </ul>
     <h3>Uitlenen</h3>
     <p><code>POST /api/loans</code> controleert dat het boek <code>available</code> is (eventueel na expiratie) en de lener bestaat, zet de staat op <code>loaned</code> en maakt de lening aan &mdash; alles in &eacute;&eacute;n transactie. Terugbrengen en verlengen werken vergelijkbaar; bij terugbrengen wordt een eventuele wachtende reservering gepromoveerd en gemaild.</p>
+    <h3>Kiosk (zelfbediening)</h3>
+    <p><code>/kiosk/</code> is een standalone scherm (geen sidebar) voor een ingesteld toestel in de bibliotheek, toegankelijk voor <code>super_owner</code>/<code>owner</code>/<code>co-owner</code>/<code>admin</code> &mdash; niet voor <code>leerkracht</code> &mdash; en server-side ge-gated met <code>subscription_allows("kiosk")</code> (fail-closed). De volgorde is strikt <em>eerst boeken, dan de pas</em>: een beschikbaar boek komt in het mandje (met verwijderknop v&oacute;&oacute;r bevestigen), een uitgeleend boek wordt direct teruggenomen via <code>POST /api/loans/&lt;uuid&gt;/return</code>, en een onbekende code geeft een fout-flits (met een hint als de code op een ledenpas blijkt te passen). Pas na het tappen op &laquo;Bevestigen&raquo; scant de lener zijn pas of zoekt zichzelf op, waarna er per boek via <code>POST /api/loans</code> wordt uitgeleend (vervaldatum +3 weken, dezelfde default als <code>/loans/lend/</code>). Doordat de bestaande lening-endpoints gebruikt worden, blijven reserveringen, XP en prestaties intact. Het resultaatscherm toont naam, avatar, actieve leningen (aantal, eerstvolgende inleverdatum, te late leningen) en de uitgeleende boeken, en hervat na 15 seconden automatisch.</p>
+    <p>Verlaten kan alleen met de bibliotheek-PIN: <code>all_dbs.kiosk_pin</code> bewaart een <em>bcrypt-hash</em> (kolom idempotent aangemaakt via <code>test/kiosk_setup.py</code>), gecontroleerd door de rate-limited <code>POST /api/kiosk/unlock</code> (10/min). De PIN wordt ingesteld bij Instellingen (owner+, <code>POST /api/settings/kiosk-pin</code>); zonder PIN toont <code>/kiosk/</code> alleen een setup-melding. De feature-rij <code>kiosk</code> staat op <code>in_development=true</code> (nog niet zichtbaar op de landingspagina): later gratis of betaalde add-on maken is een kwestie van <code>free</code>/<code>purchasable</code> omdraaien, zonder codewijziging. In de sidebar staat de link achter <code>subscription_allows('kiosk')</code>.</p>
+    <p><strong>Zoeken in de kiosk.</strong> Naast het scannen van codes heeft stap 1 altijd een zoekmenu: <em>Boek zoeken</em> (titel, genre of code via <code>GET /api/kiosk/books?q=</code>) en <em>Lid zoeken</em> (naam, e-mail of lidcode via <code>GET /api/kiosk/members?q=</code>). Een gevonden beschikbaar boek gaat in het mandje; een uitgeleend boek toont de lener (en komt niet automatisch terug, in tegenstelling tot scannen). Een gevonden lid wordt direct als lener gebruikt zodra er boeken in het mandje liggen; is het mandje leeg, dan toont het resultaatscherm de openstaande leningen van dat lid (een opzoeking, zonder lening).</p>
+    <h3>Boek toevoegen</h3>
+    <p>De knop <strong>Nieuw boek</strong> op <code>/books/</code> opent een modal met titel, ISBN, cover, genre en een bewerkbaar codevoorstel (<code>GET /api/books/suggest-code</code>). <strong>Toevoegen</strong> slaat op en herlaadt de pagina. <strong>Toevoegen en nog één</strong> slaat ook op, maar laat de modal open en maakt het formulier leeg (incl. een nieuw codevoorstel), zodat je meerdere boeken achter elkaar kunt invoeren; de lijst en het zoekresultaat erachter worden direct bijgewerkt zonder herladen.</p>
     <h3>Boek-covers (bestands-upload)</h3>
     <p>Bij het aanmaken van een boek kan een cover-afbeelding worden gekozen (bestands-upload). De cover wordt ge&uuml;pload naar Supabase Storage-bucket <code>book_covers</code> (objectnaam = <code>book_uuid</code>, max 5 MB via <code>upload_book_cover()</code>); <code>books.cover_url</code> bevat de publieke Storage-URL. Verwijderen van een boek wist ook de cover uit Storage (<code>delete_book_cover</code>).</p>
     <h3>Importeren (CSV/JSON)</h3>
@@ -410,6 +426,8 @@ ConnectionPool(
     <p>Leden kunnen via <code>/book-requests/</code> boeken aanvragen (<code>POST /api/book-requests</code> met titel + optionele auteur) en stemmen op aanvragen van anderen (<code>POST</code>/<code>DELETE /api/book-requests/&lt;uuid&gt;/vote</code>; maximaal &eacute;&eacute;n stem per lener per aanvraag via unieke-index). Beheerders (admin+) wijzigen de status (<code>open</code>/<code>gekocht</code>/<code>geweigerd</code>) via <code>POST /api/book-requests/&lt;uuid&gt;/status</code>; beheerders en de aanvrager zelf kunnen verwijderen (<code>DELETE /api/book-requests/&lt;uuid&gt;</code>). De hele feature is gekoppeld aan de subscriptions-feature <code>boek_aanvragen</code>: pagina en alle API-routes gaten server-side met <code>subscription_allows("boek_aanvragen")</code> en redirecten/weigeren fail-closed. De feature staat op <code>in_development=true</code>, waardoor <code>subscription_allows()</code> hem vooralsnog altijd toestaat.</p>
     <h3>Vrienden (add-on)</h3>
     <p>Leden van dezelfde bibliotheek kunnen elkaar als vriend toevoegen via <code>/friends/</code>: een verzoek sturen (<code>POST /api/friends/request</code>), aanvaarden of weigeren (de vriendschap is dan wederzijds &mdash; &eacute;&eacute;n rij in <code>friendships.&lt;library&gt;</code>) en boeken aanbevelen aan een vriend (<code>POST /api/friends/recommend</code> met optionele notitie). De hele feature is de <strong>betaalde add-on</strong> <code>vrienden</code>: de pagina en alle <code>/api/friends/*</code>-routes gaten server-side met <code>subscription_allows("vrienden")</code> en weigeren fail-closed (redirect op de pagina, <code>403</code> op de API) als de bibliotheek de add-on niet heeft.</p>
+    <h3>AI-moderatie &amp; meldingen</h3>
+    <p>Vrije tekst van leden wordt door een AI gecontroleerd; verdachte inhoud belandt in de wachtrij <code>public.moderation_queue</code>. Gemodereerd worden de profieltekst (<code>POST /api/me/profile</code>), notities bij boekaanbevelingen (<code>POST /api/friends/recommend</code>), titel + auteur van boekaanvragen (<code>POST /api/book-requests</code>) en bugmeldingen (<code>POST /webhook/create-issue</code>). De AI zit in <code>python/moderation.py</code>: via OpenRouter (<code>OPENROUTER_KEY</code>) wordt een willekeurig <em>gratis</em> model (lijst een uur gecachet) om een JSON-oordeel gevraagd (<code>allow</code>/<code>queue</code>/<code>block</code>); bij twijfel of een fout is het oordeel <code>queue</code>. De inhoud blijft gewoon staan (en zichtbaar) tot de super_owner in het administrator-portaal (<code>/moderation/</code>) <em>blokkeert</em>; blokkeren verwijdert/verbergt de inhoud (bugmeldingen staan op GitHub en blijven daar staan). Leden kunnen andermans inhoud ook zelf melden via <code>POST /api/report</code> (boekaanbeveling of boekaanvraag, met een &laquo;Rapporteer&raquo;-knop in de lijst); dat komt in dezelfde wachtrij (bron <code>user</code>).</p>
     <h3>Prestaties (achievements)</h3>
     <p>Acties in de <code>site_routes/api_*.py</code>-modules kennen via <code>python/achievements.py</code> idempotent prestaties toe (sleutel-catalogus, bv. <code>first_loan</code>, <code>ten_loans</code>, <code>star_collector</code>). Elke prestatie levert <strong>XP</strong> op (catalogusveld <code>xp</code>, opgeslagen in de <code>xp</code>-kolom); het level volgt uit <code>LVL = (xp / 70)^(5/6)</code> gecapt op <strong>level 50</strong> (zie <code>get_level_progress()</code>). Daarnaast geeft elke uitlening <code>XP_PER_LOAN</code> en kan de eigenaar handmatig XP toevoegen/afnemen; beide gaan via de <code>xp_log.&lt;library&gt;</code>-tabel (zie <code>add_xp_log()</code>). Een deel heeft een <em>badge</em> die naast het profiel, in de ledenlijst en op <code>/achievements/</code> getoond wordt. Toekenning faalt nooit de hoofdaactie: `ON CONFLICT DO NOTHING` + try/except, en de RLS-bibliotheek wordt actief gezet in <code>_library_context</code>. Bij intrekken vervalt ook de XP van die prestatie.</p>
     <p>Eigenaar en super-eigenaar kunnen op de ledenpagina (<code>/members/&lt;uuid&gt;/</code>) handmatig prestaties toekennen of intrekken per lid via <code>POST /api/members/&lt;uuid&gt;/achievements/&lt;key&gt;</code> respectievelijk <code>DELETE</code> (alleen geldige catalogus-sleutels; herverdeelt ook <code>star_collector</code> o.b.v. badge-aantal bij toekennen).</p>
@@ -443,7 +461,7 @@ ConnectionPool(
     <h3>Thema (licht/donker)</h3>
     <ul class="clean">
         <li>Kleuren zitten in CSS-variabelen: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) in <code>static/css/01-base.css</code>.</li>
-        <li>De styling is opgesplitst in 13 bestanden van max. 500 regels in <code>static/css/</code>: <code>01-</code> t/m <code>11-</code> zijn de app, <code>12-landing.css</code> en <code>13-landing-prijzen.css</code> de landingpagina. <code>base.html</code> en de pagina's die niet erven laden ze allemaal via <code>templates/_stylesheets.html</code>; die volgorde <em>is</em> de cascade, dus niet herschikken. Bij een hernoeming ook <code>static/js/sw.js</code> (PRECACHE) aanpassen en de <code>CACHE</code>-const bumpen.</li>
+        <li>De styling is opgesplitst in 15 bestanden van max. 500 regels in <code>static/css/</code>: <code>01-</code> t/m <code>11-</code> zijn de app, <code>12-landing.css</code>, <code>13-landing-prijzen.css</code> en <code>14-landing-abonnement.css</code> de landingpagina (14 is gescopete op <code>.plan-builder</code> en laadt nooit globaal) en <code>15-sidebar.css</code> de zijbalk. <code>base.html</code> en de pagina's die niet erven laden ze allemaal via <code>templates/_stylesheets.html</code>; die volgorde <em>is</em> de cascade, dus niet herschikken. Bij een hernoeming ook <code>static/js/sw.js</code> (PRECACHE) aanpassen en de <code>CACHE</code>-const bumpen.</li>
         <li>De landingpagina en de andere pagina's die niet van <code>base.html</code> erven dragen <code>&lt;body class="standalone"&gt;</code> en gebruiken eigen <code>--home-*</code>-variabelen, zodat ze de app-variabelen (zoals <code>--primary</code>) niet overschrijven. Regels die een selector uit het app-gedeelte raken staan als <code>.standalone ...</code>.</li>
         <li>Een klein inline-script in elke <code>&lt;head&gt;</code> zet <code>data-theme</code> op <code>&lt;html&gt;</code> v&oacute;&oacute;r de eerste paint (uit <code>localStorage['aperioTheme']</code>, anders <code>prefers-color-scheme</code>), zodat er geen witte flits is.</li>
         <li><code>js/theme.js</code> injecteert rechtsonder een zwevend snelmenu (<code>#aperioFloat</code>): een instellingen-knop (stripes-icoon) die bij hover uitvouwt naar <em>"Donker thema"</em> en <em>"Bug melden"</em> (link naar <code>/report-bug</code>). Themapositie wordt opgeslagen in <code>localStorage['aperioTheme']</code> + <code>&lt;meta name="theme-color"&gt;</code>.</li>
@@ -457,11 +475,21 @@ ConnectionPool(
     </ul>
     <h3>Vernieuwen zonder reload</h3>
     <p>De vernieuw-knop roept <code>handleRefresh()</code> aan. Bestaat er een globaal <code>refreshPageData(callback)</code> (nu op de boekenpagina), dan worden alleen de data versgehaald inclusief localStorage-cache (<code>aperioBooks_&lt;library&gt;</code>, 5 min TTL); anders volgt een <code>location.reload()</code>.</p>
+    <h3>Zijbalk: groepen, inklappen en zoeken</h3>
+    <ul class="clean">
+        <li>De zijbalk (<code>templates/base.html</code>) bestaat uit een kop (logo + zoekveld), een losse <strong>Home</strong>-link, vier uitklapbare groepen (<em>Bibliotheek</em>, <em>Uitlenen</em>, <em>Beheer</em>, <em>Instellingen</em>) en een footerkaart met de profielfoto en naam van de ingelogde gebruiker (link naar <code>/profile/</code>). De groepen worden door de macro <code>nav_group()</code> in <code>templates/_nav.html</code> gerenderd; welke groepen/items zichtbaar zijn volgt de rol (<code>is_admin</code>, <code>can_lend</code>) en de add-ons (<code>subscription_allows()</code>).</li>
+        <li>De profielfoto in de footerkaart komt uit <code>current_avatar_url()</code> (utils.py): de publieke Storage-URL wordt &eacute;&eacute;n keer per sessie geladen en daarna in de sessie bewaard (<code>session['avatar_url']</code>); <code>api_me.py</code> houdt die sessie bij na het uploaden of verwijderen van een foto. Zonder foto toont de kaart de initialen.</li>
+        <li>De rol van de ingelogde gebruiker wordt nergens in de app getoond (niet in de zijbalk, niet in de statusregel, niet op de profielpagina). In de ledenlijst en op het profiel van een <em>ander</em> lid blijft de rol wel staan, omdat dat beheerdata is.</li>
+        <li><strong>Accordion</strong>: <code>static/js/sidebar.js</code> houdt maximaal &eacute;&eacute;n groep tegelijk open. De groep van de actieve pagina wordt server-side al open gerenderd; die wint van de opgeslagen voorkeur in <code>localStorage['aperioSidebarGroup']</code>. <code>aria-expanded</code> en de klasse <code>.open</code> houden toestand en toegankelijkheid synchroon.</li>
+        <li><strong>Inklappen</strong> (<code>#sidebarToggle</code>, <code>body.sidebar-collapsed</code>, <code>localStorage['aperioSidebar']</code>) is voor <em>alle</em> rollen beschikbaar. Ingeklapt verdwijnen de groepkoppen en het zoekveld en liggen de items van alle groepen plat als iconen; de JS zet dan <code>title</code>-tooltips op de links.</li>
+        <li><strong>Zoekfilter</strong>: het veld <code>#sidebarSearch</code> filtert live op het item-label, verbergt groepen zonder treffers en forceert die groepen open. Escape wist het veld.</li>
+        <li>De styling van de nieuwe zijbalk staat in <code>static/css/15-sidebar.css</code> (laatste in de cascade). De animatie van de groepen gebruikt <code>grid-template-rows: 0fr &rarr; 1fr</code> met een <code>@supports</code>-fallback voor oudere browsers.</li>
+    </ul>
     <h3>Mobiele sidebar (off-canvas drawer)</h3>
     <ul class="clean">
         <li>Onder <code>768px</code> wordt de zijbalk een drawer: hij staat uit het zicht en schuift van links in via een hamburger-knop (<code>.mobile-menu-btn</code>) in de <code>.content-header</code> (base.html).</li>
         <li>Sluiten gebeurt via de dimmer (<code>.sidebar-backdrop</code>), een navigatieklik, de Escape-toets of terugschalen naar desktop (<code>base.js</code>).</li>
-        <li>De drawer is puur CSS/JS (<code>body.sidebar-open</code>); de desktop-collapse (<code>body.sidebar-collapsed</code>, alleen beta) wordt op mobiel genegeerd.</li>
+        <li>De drawer is puur CSS/JS (<code>body.sidebar-open</code>); de desktop-collapse (<code>body.sidebar-collapsed</code>) wordt op mobiel genegeerd.</li>
     </ul>
 </section>
 
@@ -526,6 +554,18 @@ ConnectionPool(
     </div></details>
 
     <details><div>
+    <h3>Kiosk</h3>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/kiosk/book?code=</code></td><td>Boek op (gegescande) code inclusief lener en reserveringshouder (120/min)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/kiosk/books?q=</code></td><td>Boeken zoeken op titel, genre of code (60/min)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/kiosk/members?q=</code></td><td>Lid zoeken op code, e-mail of naam; exacte code-match eerst (60/min)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/kiosk/members/&lt;uuid&gt;/loans</code></td><td>Openstaande leningen van &eacute;&eacute;n lid (60/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/kiosk/unlock</code></td><td>Kiosk-PIN controleren om het scherm te verlaten (10/min)</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
     <h3>Leden &amp; beheer</h3>
     <table>
         <tr><th>Endpoint</th><th>Doel</th></tr>
@@ -541,6 +581,7 @@ ConnectionPool(
         <tr><td><span class="tag tag-post">POST</span><code>/api/settings/discord-webhook</code></td><td>Bibliotheek-webhook instellen (co-owner+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/settings/book-code-system</code></td><td>Codesysteem instellen (co-owner+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/settings/email-suffix</code></td><td>Toegestane e-mailsuffix (co-owner+)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/settings/kiosk-pin</code></td><td>Kiosk-PIN instellen/wissen, bcrypt-gehasht (owner+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/import/{books|users|genres}</code></td><td>Bulkimport (co-owner+)</td></tr>
     </table>
     </div></details>
@@ -560,6 +601,15 @@ ConnectionPool(
         <tr><td><span class="tag tag-post">POST</span><code>/api/friends/recommend</code></td><td>Boek aanbevelen aan een vriend (<code>receiver_uuid</code>, <code>book_uuid</code>, optionele <code>note</code>)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/friends/recommendation/&lt;id&gt;/read</code></td><td>Aanbeveling als gelezen markeren</td></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/friends/search-books?q=</code></td><td>Boeken zoeken om aan te bevelen</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
+    <h3>Moderatie</h3>
+    <p>AI-moderatie loopt server-side mee in de bestaande endpoints (profiel, aanbevelingen, boekaanvragen, bugmeldingen) en vult <code>public.moderation_queue</code>; leden kunnen andermans inhoud ook zelf melden.</p>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/report</code></td><td>Een boekaanbeveling of boekaanvraag melden (<code>entity_type</code>, <code>entity_id</code>); komt in de moderatiewachtrij (bron <code>user</code>)</td></tr>
     </table>
     </div></details>
 

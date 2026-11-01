@@ -1,0 +1,340 @@
+/* 15-sidebar.css - Zijbalk: kop met zoekveld, uitklapbare groepen, gebruikerskaart.
+   Styling van de nieuwe zijbalk (shadcn-achtige opmaak) op de bestaande tokens.
+   Laadt als laatste; de volgorde in templates/_stylesheets.html is de cascade.
+   Let op: omdat dit bestand ná 01-base.css laadt, staat de hover-fix voor de
+   actieve tab (.nav-btn.active:hover) hieronder en niet in 01-base.css. */
+
+/* ── Kop: logo + zoekveld ── */
+.sidebar-header {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.sidebar-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.sidebar-search-icon {
+    position: absolute;
+    left: 11px;
+    display: flex;
+    align-items: center;
+    color: rgba(255, 255, 255, 0.65);
+    pointer-events: none;
+}
+
+.sidebar-search-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px 0 34px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--sidebar-text);
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.sidebar-search-input::placeholder {
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.sidebar-search-input:focus {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.4);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
+}
+
+/* ── Navigatie ── */
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 -4px;
+    padding: 0 4px;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+    display: none;
+}
+
+.sidebar-nav .nav-btn {
+    border-radius: 10px;
+    padding: 9px 12px;
+    margin: 0;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background 0.18s, color 0.18s, transform 0.18s;
+}
+
+.sidebar-nav .nav-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    transform: translateX(1px);
+}
+
+[data-theme="dark"] .sidebar-nav .nav-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.sidebar-nav .nav-btn.active {
+    transform: none;
+}
+
+/* Hover op de actieve tab mag de actieve stijl niet overschrijven
+   (.sidebar-nav .nav-btn:hover is specifieker en zou anders winnen). */
+.sidebar-nav .nav-btn.active:hover {
+    background: var(--text-main);
+    color: var(--bg-side);
+    transform: none;
+}
+
+[data-theme="dark"] .sidebar-nav .nav-btn.active:hover {
+    background: var(--sidebar-text);
+    color: var(--bg-side);
+}
+
+/* Extra ruimte tussen de losse Home-link en de eerste groep. */
+.sidebar-nav .nav-btn-home {
+    margin-bottom: 16px;
+}
+
+/* ── Uitklapbare groepen (accordion) ── */
+.nav-group {
+    margin-bottom: 8px;
+}
+
+.nav-group-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    margin: 0 0 2px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.72);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.2s, background 0.2s;
+}
+
+.nav-group-toggle:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.nav-group-chevron {
+    display: flex;
+    transition: transform 0.25s ease;
+}
+
+.nav-group.open .nav-group-chevron {
+    transform: rotate(180deg);
+}
+
+.nav-group-items {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.25s ease;
+}
+
+.nav-group.open > .nav-group-items {
+    grid-template-rows: 1fr;
+}
+
+.nav-group-items-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* Fallback voor browsers zonder grid-template-rows: 0fr. */
+@supports not (grid-template-rows: 0fr) {
+    .nav-group-items {
+        display: none;
+    }
+
+    .nav-group.open > .nav-group-items {
+        display: block;
+    }
+}
+
+/* ── Zoekfilter ── */
+.nav-btn.search-hidden {
+    display: none;
+}
+
+.nav-group.nav-group-empty {
+    display: none;
+}
+
+.sidebar-nav.searching .nav-group-items {
+    grid-template-rows: 1fr;
+}
+
+/* ── Footer: gebruikerskaart ── */
+.sidebar-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    color: var(--sidebar-text);
+    text-decoration: none;
+    transition: background 0.2s;
+}
+
+.sidebar-user:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.sidebar-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.sidebar-avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.sidebar-user-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sidebar-user-name {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ── Desktop: logo naast de naam, inklapbare icon-rail ── */
+@media (min-width: 769px) {
+    .sidebar .brand {
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 10px;
+        margin: 0;
+    }
+
+    .sidebar .brand-logo {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+    }
+
+    .sidebar h1 {
+        font-size: 18px;
+        text-align: left;
+        letter-spacing: -0.3px;
+    }
+
+    body.sidebar-collapsed .sidebar .brand {
+        justify-content: center;
+    }
+
+    body.sidebar-collapsed .sidebar-search {
+        display: none;
+    }
+
+    body.sidebar-collapsed .nav-group-toggle {
+        display: none;
+    }
+
+    /* Ingeklapt liggen de groepen plat: alle items zichtbaar als iconen. */
+    body.sidebar-collapsed .nav-group .nav-group-items {
+        grid-template-rows: 1fr;
+    }
+
+    body.sidebar-collapsed .nav-group + .nav-group {
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    body.sidebar-collapsed .sidebar-user {
+        justify-content: center;
+        padding: 6px 0;
+    }
+
+    body.sidebar-collapsed .sidebar-user-info {
+        display: none;
+    }
+}
+
+/* ── Mobiel: de zijbalk is een drawer, dus altijd uitgeklapt ── */
+@media (max-width: 768px) {
+    .sidebar-header {
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .sidebar .brand {
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 12px;
+        margin: 0;
+    }
+
+    .sidebar .brand-logo {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+    }
+
+    .sidebar h1 {
+        font-size: 19px;
+        text-align: left;
+    }
+
+    .nav-group-toggle {
+        padding: 8px 12px;
+    }
+
+    .sidebar-footer {
+        margin-top: auto;
+        padding-top: 12px;
+    }
+}
