@@ -138,6 +138,44 @@ def save_email_suffix():
         logger.exception("Database error bij save_email_suffix")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
+@api_routes.route("/api/settings/kiosk-pin", methods=["POST"])
+@limiter.limit("10 per minute")
+def save_kiosk_pin():
+    """Stelt de kiosk-PIN in (of wist ze); alleen owner+.
+
+    De PIN wordt gehasht opgeslagen: het portaal en de database tonen hem nooit
+    terug, alleen `kiosk_pin IS NOT NULL` (of een lege waarde om te wissen).
+    """
+    library = session.get("library")
+    if not library or not is_allowed_to("owner"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    pin = (data.get("pin") or "").strip()
+
+    if not pin:
+        try:
+            sql_execute("UPDATE all_dbs SET kiosk_pin = NULL WHERE name_db = %s", (library,))
+        except Exception:
+            logger.exception("Database error bij save_kiosk_pin (wissen)")
+            return jsonify({"status": "fail", "message": "Serverfout"}), 500
+        return jsonify({"status": "success", "message": "Kiosk-PIN gewist"}), 200
+
+    pattern = r"\d{%d,%d}" % (KIOSK_PIN_MIN_DIGITS, KIOSK_PIN_MAX_DIGITS)
+    if not re.fullmatch(pattern, pin):
+        return jsonify({
+            "status": "fail",
+            "message": f"De PIN bestaat uit {KIOSK_PIN_MIN_DIGITS} tot {KIOSK_PIN_MAX_DIGITS} cijfers.",
+        }), 400
+
+    hashed = bcrypt.hashpw(pin.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    try:
+        sql_execute("UPDATE all_dbs SET kiosk_pin = %s WHERE name_db = %s", (hashed, library))
+    except Exception:
+        logger.exception("Database error bij save_kiosk_pin")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+    return jsonify({"status": "success", "message": "Kiosk-PIN opgeslagen"}), 200
+
 @api_routes.route("/api/admin/retention", methods=["POST"])
 def run_retention_cleanup():
     """Verwijder verlopen leningen en reservaties ouder dan de bewaartermijn.

@@ -28,7 +28,7 @@ if (MODE === "verify") {
                     showToast(data.message || "Inloggen mislukt. Check de inloggegevens.", "fail");
                     return;
                 }
-                location.href = "/home/";
+                location.href = "/start/";
             } catch (err) {
                 showToast("Er ging iets mis. Probeer het opnieuw.", "fail");
             }

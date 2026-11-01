@@ -18,6 +18,7 @@ from python.mail import send_email
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.bug_reports import build_issue_body, clean_text, resolve_labels
+from python.moderation_queue import moderate_and_queue
 from python.achievements import (
     ACHIEVEMENT_BY_KEY,
     award_welcome,
@@ -212,6 +213,8 @@ def update_my_avatar():
         except Exception:
             logger.exception("Database error bij avatar wissen")
             return jsonify({"status": "fail", "message": "Serverfout"}), 500
+        session["avatar_url"] = ""
+        session["avatar_url_user"] = user_uuid
         return jsonify({"status": "success", "message": "Profielfoto verwijderd.", "avatar_url": ""}), 200
 
     mime, img_bytes = _validate_avatar_data_url(avatar)
@@ -234,6 +237,8 @@ def update_my_avatar():
     from python.audit import log_event
     log_event("avatar_changed", library=library, user_uuid=user_uuid,
               user_name=session.get("user_name"))
+    session["avatar_url"] = public_url
+    session["avatar_url_user"] = user_uuid
     return jsonify({"status": "success", "message": "Profielfoto opgeslagen.", "avatar_url": avatar_public_url(user_uuid)}), 200
 
 @csrf.exempt
@@ -318,4 +323,17 @@ def update_my_profile():
 
     from python.audit import log_event
     log_event("profile_changed", library=library, user_uuid=user_uuid, user_name=session.get("user_name"))
+
+    # AI-moderatie van de bio; verdachte bio's blijven staan maar komen in de
+    # wachtrij voor de super_owner.
+    if bio:
+        moderate_and_queue(
+            library=library,
+            entity_type="user_bio",
+            entity_id=str(user_uuid),
+            message=bio,
+            author_uuid=user_uuid,
+            entity_label=session.get("user_name"),
+        )
+
     return jsonify({"status": "success", "message": "Profiel opgeslagen."}), 200

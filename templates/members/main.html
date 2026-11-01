@@ -12,7 +12,7 @@
         {% endif %}
         <div class="profile-summary">
             <h2>{{ member.name }}</h2>
-            <p class="status-message">Code: {{ member.code or '-' }} &middot; Rol: {{ member.role }} &middot; <span id="memberLevelVal">Level {{ member_progress.level }}{% if member_progress.maxed %} (max){% endif %} ({{ member_progress.xp }} XP)</span></p>
+            <p class="status-message">Code: {{ member.code or '-' }}{% if member.role and member.uuid != user_uuid %} &middot; Rol: {{ member.role }}{% endif %} &middot; <span id="memberLevelVal">Level {{ member_progress.level }}{% if member_progress.maxed %} (max){% endif %} ({{ member_progress.xp }} XP)</span></p>
             {% if member_badges %}
             <div class="badge-row">
                 {% for badge in member_badges %}

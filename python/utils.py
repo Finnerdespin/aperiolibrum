@@ -151,6 +151,36 @@ def logged_in():
     return bool(session.get("library") and session.get("user"))
 
 
+def current_avatar_url():
+    """Publieke Storage-URL van de profielfoto van de ingelogde gebruiker.
+
+    Leeg als de gebruiker geen foto heeft. Wordt één keer per sessie uit de
+    database gehaald en daarna in de sessie bewaard, zodat elke pagina geen
+    extra query hoeft te doen. `api_me.py` houdt de sessie bij na het
+    uploaden of verwijderen van een foto. De cache is gekoppeld aan de
+    user_uuid, zodat een volgende login nooit de foto van iemand anders
+    toont.
+    """
+    library = session.get("library")
+    user_uuid = session.get("user")
+    if not library or not user_uuid:
+        return ""
+    if session.get("avatar_url_user") == user_uuid:
+        return session.get("avatar_url") or ""
+    avatar = ""
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT avatar_url FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
+            (user_uuid,),
+        )
+        avatar = (rows[0][0] if rows else "") or ""
+    except Exception:
+        logger.exception("Database error bij ophalen profielfoto")
+        avatar = ""
+    session["avatar_url"] = avatar
+    session["avatar_url_user"] = user_uuid
+    return avatar
+
 
 def is_allowed_to(needed_permission):
     """Checkt of de rol hetzelfde of meer kan dan de gevraagde rol"""
@@ -372,31 +402,16 @@ def email_conflict(library, email, exclude_uuid=None):
     return bool(rows)
 
 
-def client_ip():
-    """Geeft het publieke client-IP terug via request.remote_addr (vertrouwd na reverse proxy)."""
-    return (request.remote_addr or "").strip()
-
-
-def ip_network_prefix(value):
-    """Geeft een grof netwerkprefix terug zodat kleine IP-wissels (DHCP, mobiele wissel) geen probleem zijn."""
-    ip = (value or "").split(",")[0].strip().split("%")[0]
-    if ":" in ip:
-        return ":".join(ip.split(":")[:4])
-    parts = ip.split(".")
-    return ".".join(parts[:3]) if len(parts) == 4 else ip
-
-
 def send_login_code(library, user_uuid, full_name, recipient_email):
     """Genereert een logincode, slaat die op en verstuurt hem per e-mail."""
-    ip = client_ip()
     code = str(_secrets.randbelow(10**LOGIN_CODE_LENGTH)).zfill(LOGIN_CODE_LENGTH)
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=LOGIN_CODE_EXPIRY_MINUTES)
 
     sql_execute(
-        sql.SQL("UPDATE {0} SET login_code = %s, login_code_ip = %s, login_code_expires_at = %s WHERE uuid = %s").format(
+        sql.SQL("UPDATE {0} SET login_code = %s, login_code_ip = NULL, login_code_expires_at = %s WHERE uuid = %s").format(
             find_table("db_users", library)
         ),
-        (code, ip, expires_at, user_uuid),
+        (code, expires_at, user_uuid),
     )
 
     send_email(

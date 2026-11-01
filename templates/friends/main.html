@@ -101,6 +101,7 @@
                             {% else %}
                                 <button class="recommendation-read-btn" data-id="{{ rec.id }}">Markeer als gelezen</button>
                             {% endif %}
+                            <button class="report-btn" data-entity-type="book_recommendation" data-entity-id="{{ rec.id }}">Rapporteer</button>
                         </td>
                     </tr>
                 {% endfor %}
@@ -159,8 +160,9 @@
 
 {% block scripts %}
     <script type="application/json" id="friends-data">
-        {{ {"members": members, "friends": friends, "recommend_blocked": recommend_blocked} | tojson }}
+        {{ {"members": members, "friends": friends} | tojson }}
     </script>
     <script src="{{ url_for('static', filename='js/autocomplete.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pages/friends.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/report.js') }}"></script>
 {% endblock %}
