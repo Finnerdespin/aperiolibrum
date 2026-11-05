@@ -52,7 +52,7 @@ def book_detail(book_uuid):
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code, cover_url, isbn FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            sql.SQL("SELECT uuid, name, state, genre, code, cover_url, isbn, collection_status FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if rows:
@@ -64,6 +64,7 @@ def book_detail(book_uuid):
                 "code": rows[0][4],
                 "cover_url": rows[0][5],
                 "isbn": rows[0][6],
+                "collection_status": rows[0][7] or "active",
             }
     except psycopg.Error as e:
         logger.exception("Database error")
