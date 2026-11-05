@@ -3,6 +3,8 @@
 Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
 """
 
+import os
+import urllib.parse
 from datetime import date, datetime, timezone
 from flask import render_template, redirect, url_for, send_from_directory, current_app
 
@@ -401,4 +403,41 @@ def achievements_menu():
         progress=progress,
         active_boost=get_active_boost(library, user_uuid),
         active="achievements",
+    )
+
+
+@non_api_routes.route("/books/<book_uuid>/qr/")
+def book_qr_label(book_uuid):
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("admin"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT name, code FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            (book_uuid,),
+        )
+        if not rows:
+            return redirect(url_for("non_api_routes.books_menu"))
+        name, code = rows[0][0], rows[0][1]
+    except psycopg.Error:
+        logger.exception("Database error bij book_qr_label")
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    base_url = os.environ.get("BASE_URL", "https://aperiolibrum.com")
+    if not base_url.startswith("http"):
+        base_url = "https://" + base_url
+    target_url = "%s/books/%s/" % (base_url.rstrip("/"), book_uuid)
+    qr_image_url = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=%s" % urllib.parse.quote(target_url, safe="")
+
+    return render_template(
+        "books/qr_label.html",
+        book_name=name,
+        book_code=code,
+        book_uuid=book_uuid,
+        target_url=target_url,
+        qr_image_url=qr_image_url,
+        active="books",
     )
