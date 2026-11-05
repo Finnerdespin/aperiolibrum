@@ -163,6 +163,24 @@ def sql_transaction(queries):
     return _with_retry(run)
 
 
+def sql_transaction_fn(fn):
+    """Voert fn(cursor) uit binnen één transactie en geeft de return-waarde van fn terug.
+
+    fn mag zelf extra cursor-aanroepen doen en de RLS-context tussentijds
+    aanpassen met `refresh_rls_context(cur, library)`. Bij een exception rolt
+    de hele transactie terug; nuttig wanneer het gevolg van statement 1 (bv. het
+    RETURNING van een DELETE) de parameters van statement 2 bepaalt.
+    """
+    def run():
+        with get_pool().connection(timeout=10) as conn:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    _set_rls_context(cur)
+                    return fn(cur)
+
+    return _with_retry(run)
+
+
 def sql_transaction_bulk(steps):
     """Voert meerdere stappen in één transactie uit met executemany ondersteuning."""
     def run():
@@ -186,6 +204,17 @@ def sql_transaction_bulk(steps):
 
 def find_table(table_type, library):
     return sql.Identifier(table_type, library)
+
+
+def refresh_rls_context(cur, library):
+    """Herstelt de RLS-context binnen een lopende transactie.
+
+    Nodig als de bibliotheek pas binnen de transactie bekend wordt (bv. uit een
+    DELETE ... RETURNING); `sql_transaction_fn` heeft de context al gezet met
+    de waarden die toen in de contextvar stonden.
+    """
+    set_current_library(library)
+    _set_rls_context(cur)
 
 
 def first_alpha(s):
