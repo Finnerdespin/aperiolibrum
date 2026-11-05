@@ -16,7 +16,25 @@
         <span class="book-meta-item">Genre: <strong>{{ book.genre or '-' }}</strong></span>
         <span class="book-meta-item">ISBN: <strong>{{ book.isbn or '-' }}</strong></span>
         <span class="book-meta-item">Status: <span class="badge {{ book.state }}">{{ {'available': 'Beschikbaar', 'reserved': 'Gereserveerd', 'loaned': 'Uitgeleend'}[book.state] or book.state }}</span></span>
+        {% if book.collection_status and book.collection_status != 'active' %}
+            <span class="book-meta-item">Collectiestatus: <span class="badge" style="background:var(--danger,#c0392b);color:#fff;">{{ {'damaged':'Beschadigd','lost':'Verloren','withdrawn':'Afgeschreven'}[book.collection_status] or book.collection_status }}</span></span>
+        {% endif %}
     </div>
+
+    {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+    <div style="margin: 12px 0; padding: 10px; border: 1px solid var(--line,#e0e0e0); border-radius: 8px;">
+        <strong>Collectiestatus wijzigen:</strong>
+        <select id="collectionStatusSelect" style="margin-left:8px;">
+            <option value="active" {{ 'selected' if book.collection_status == 'active' }}>Actief</option>
+            <option value="damaged" {{ 'selected' if book.collection_status == 'damaged' }}>Beschadigd</option>
+            <option value="lost" {{ 'selected' if book.collection_status == 'lost' }}>Verloren</option>
+            <option value="withdrawn" {{ 'selected' if book.collection_status == 'withdrawn' }}>Afgeschreven</option>
+        </select>
+        <input type="text" id="collectionStatusNote" placeholder="Notitie (optioneel)" style="margin-left:8px; width:200px;">
+        <button id="collectionStatusBtn" class="primary" style="margin-left:8px;">Opslaan</button>
+        <span id="collectionStatusMsg" class="status-message" style="margin-left:8px;"></span>
+    </div>
+    {% endif %}
 
     {% if not reserve_allowed and not reserved_by_me %}
         <div class="status-message error" style="margin-bottom: 16px;">
@@ -148,4 +166,26 @@
 
 {% block scripts %}
     <script src="{{ url_for('static', filename='js/pages/book-detail.js') }}"></script>
+    <script>
+    (function() {
+        var btn = document.getElementById('collectionStatusBtn');
+        if (!btn) return;
+        btn.addEventListener('click', function() {
+            var sel = document.getElementById('collectionStatusSelect');
+            var note = document.getElementById('collectionStatusNote');
+            var msg = document.getElementById('collectionStatusMsg');
+            var uuid = '{{ book.uuid }}';
+            msg.textContent = 'Bezig...';
+            fetch('/api/books/' + uuid + '/collection-status', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({status: sel.value, note: note.value})
+            }).then(function(r){ return r.json(); }).then(function(d){
+                msg.textContent = d.message || '';
+                msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error');
+                if (d.status === 'success') setTimeout(function(){ location.reload(); }, 800);
+            }).catch(function(){ msg.textContent = 'Netwerkfout'; msg.className='status-message error'; });
+        });
+    })();
+    </script>
 {% endblock %}
