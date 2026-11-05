@@ -74,6 +74,46 @@
     color: var(--badge-loaned-text);
 }
 
+/* ── Periode-selector (dashboard) — pill-stijl zoals .billing-toggle ── */
+.period-toggle {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--bg-main, #f4f4f4);
+    border: 1px solid var(--line, #e0e0e0);
+    border-radius: 999px;
+    padding: 4px;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+
+.period-toggle a,
+.period-btn {
+    padding: 7px 18px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted, #666);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    font-family: inherit;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.period-toggle a:hover,
+.period-btn:hover {
+    color: var(--text, #222);
+}
+
+.period-toggle a.active,
+.period-btn.active {
+    background: var(--primary, #2f6a52);
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(47, 106, 82, 0.25);
+}
+
 /* ── Status badges ── */
 .badge {
     display: inline-block;

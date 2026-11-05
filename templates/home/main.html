@@ -11,10 +11,10 @@
         <a href="/genres/">Genres</a>
     </div>
 
-    <div class="period-filter" style="margin: 0.5rem 0 1rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+    <div class="period-toggle" style="margin: 0.5rem 0 1rem;">
         <span style="align-self:center; font-size:0.85rem; color:var(--muted,#666);">Periode:</span>
         {% for p in [("7d","7 dagen"),("30d","30 dagen"),("90d","90 dagen"),("365d","1 jaar"),("all","Alles")] %}
-            <a href="/home/?period={{ p[0] }}" class="btn btn-sm {{ 'btn-primary' if period == p[0] else '' }}">{{ p[1] }}</a>
+            <a href="/home/?period={{ p[0] }}" class="{{ 'active' if period == p[0] else '' }}">{{ p[1] }}</a>
         {% endfor %}
     </div>
 
