@@ -20,34 +20,64 @@
     </div>
     <script>
     (function() {
-        var toggle = document.getElementById('periodToggle');
-        var indicator = document.getElementById('periodIndicator');
-        if (!toggle || !indicator) return;
-        function positionIndicator(link, animate) {
-            if (!link) return;
-            var rect = link.getBoundingClientRect();
-            var tRect = toggle.getBoundingClientRect();
-            indicator.style.transition = animate ? 'left 0.35s cubic-bezier(0.4,0,0.2,1), width 0.35s cubic-bezier(0.4,0,0.2,1)' : 'none';
-            indicator.style.left = (rect.left - tRect.left) + 'px';
-            indicator.style.width = rect.width + 'px';
-            indicator.style.top = (rect.top - tRect.top) + 'px';
-            indicator.style.height = rect.height + 'px';
-        }
-        var active = toggle.querySelector('.period-link.active');
-        // initial position without animation
-        requestAnimationFrame(function() { positionIndicator(active, false); });
+        function initPeriodToggle() {
+            var toggle = document.getElementById('periodToggle');
+            var indicator = document.getElementById('periodIndicator');
+            if (!toggle || !indicator) return;
+            function positionIndicator(link, animate) {
+                if (!link) return;
+                var rect = link.getBoundingClientRect();
+                var tRect = toggle.getBoundingClientRect();
+                indicator.style.transition = animate ? 'left 0.35s cubic-bezier(0.4,0,0.2,1), width 0.35s cubic-bezier(0.4,0,0.2,1)' : 'none';
+                indicator.style.left = (rect.left - tRect.left) + 'px';
+                indicator.style.width = rect.width + 'px';
+                indicator.style.top = (rect.top - tRect.top) + 'px';
+                indicator.style.height = rect.height + 'px';
+            }
+            var active = toggle.querySelector('.period-link.active');
+            requestAnimationFrame(function() { positionIndicator(active, false); });
 
-        toggle.querySelectorAll('.period-link').forEach(function(link) {
-            link.addEventListener('click', function(e) {
-                e.preventDefault();
-                var href = link.getAttribute('href');
-                positionIndicator(link, true);
-                toggle.querySelectorAll('.period-link').forEach(function(l){ l.classList.remove('active'); });
-                link.classList.add('active');
-                setTimeout(function(){ window.location.href = href; }, 320);
+            toggle.querySelectorAll('.period-link').forEach(function(link) {
+                var newLink = link.cloneNode(true);
+                link.parentNode.replaceChild(newLink, link);
+                newLink.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    var href = newLink.getAttribute('href');
+                    positionIndicator(newLink, true);
+                    toggle.querySelectorAll('.period-link').forEach(function(l){ l.classList.remove('active'); });
+                    newLink.classList.add('active');
+                    fetch(href, { credentials: 'same-origin' })
+                        .then(function(r){ return r.text(); })
+                        .then(function(html){
+                            var doc = new DOMParser().parseFromString(html, 'text/html');
+                            var newMain = doc.getElementById('main-content');
+                            var curMain = document.getElementById('main-content');
+                            if (newMain && curMain) {
+                                curMain.innerHTML = newMain.innerHTML;
+                                initPeriodToggle();
+                            }
+                            if (window.history && window.history.pushState) {
+                                window.history.pushState({}, '', href);
+                            }
+                        })
+                        .catch(function(){ window.location.href = href; });
+                });
             });
+        }
+        initPeriodToggle();
+        window.addEventListener('resize', function(){
+            var t = document.getElementById('periodToggle');
+            if (t) {
+                var ind = document.getElementById('periodIndicator');
+                var a = t.querySelector('.period-link.active');
+                if (a && ind) {
+                    var rect = a.getBoundingClientRect();
+                    var tRect = t.getBoundingClientRect();
+                    ind.style.left = (rect.left - tRect.left) + 'px';
+                    ind.style.width = rect.width + 'px';
+                }
+            }
         });
-        window.addEventListener('resize', function(){ positionIndicator(toggle.querySelector('.period-link.active'), false); });
     })();
     </script>
 
