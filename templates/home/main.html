@@ -11,10 +11,21 @@
         <a href="/genres/">Genres</a>
     </div>
 
+    <div class="period-filter" style="margin: 0.5rem 0 1rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <span style="align-self:center; font-size:0.85rem; color:var(--muted,#666);">Periode:</span>
+        {% for p in [("7d","7 dagen"),("30d","30 dagen"),("90d","90 dagen"),("365d","1 jaar"),("all","Alles")] %}
+            <a href="/home/?period={{ p[0] }}" class="btn btn-sm {{ 'btn-primary' if period == p[0] else '' }}">{{ p[1] }}</a>
+        {% endfor %}
+    </div>
+
     <div class="widget-grid">
         <div class="widget-card">
             <div class="widget-value">{{ stats.total_books }}</div>
             <div class="widget-label">Boeken in totaal</div>
+        </div>
+        <div class="widget-card">
+            <div class="widget-value">{{ stats.available_books }}</div>
+            <div class="widget-label">Beschikbaar</div>
         </div>
         <div class="widget-card">
             <div class="widget-value">{{ stats.loaned_books }}</div>
@@ -64,6 +75,38 @@
         </div>
     {% else %}
         <p class="status-message">Nog geen uitleningen.</p>
+    {% endif %}
+
+    <h3>Uitleningen per week</h3>
+    {% if loans_per_week %}
+        {% set max_week = loans_per_week | map(attribute='count') | max %}
+        <div class="chart">
+            {% for w in loans_per_week %}
+                <div class="bar-row">
+                    <span class="bar-label">{{ w.week }}</span>
+                    <span class="bar-track"><span class="bar-fill" style="width: {{ (w.count * 100 // max_week) if max_week else 0 }}%"></span></span>
+                    <span class="bar-count">{{ w.count }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="status-message">Nog geen uitleningen.</p>
+    {% endif %}
+
+    <h3>Populairste boeken</h3>
+    {% if popular_books %}
+        {% set max_pop = popular_books[0].count %}
+        <div class="chart">
+            {% for p in popular_books %}
+                <div class="bar-row">
+                    <span class="bar-label">{{ p.name }}{% if p.code %} ({{ p.code }}){% endif %}</span>
+                    <span class="bar-track"><span class="bar-fill" style="width: {{ (p.count * 100 // max_pop) if max_pop else 0 }}%"></span></span>
+                    <span class="bar-count">{{ p.count }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="status-message">Nog geen uitleningen in deze periode.</p>
     {% endif %}
 
     <h3>Recente uitleningen</h3>
