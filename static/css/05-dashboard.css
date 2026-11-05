@@ -84,6 +84,20 @@
     padding: 4px;
     margin-bottom: 1rem;
     flex-wrap: wrap;
+    position: relative;
+    align-items: center;
+}
+
+.period-indicator {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    height: calc(100% - 8px);
+    background: var(--primary, #2f6a52);
+    border-radius: 999px;
+    box-shadow: 0 3px 10px rgba(47, 106, 82, 0.25);
+    z-index: 0;
+    pointer-events: none;
 }
 
 .period-toggle a,
@@ -96,23 +110,22 @@
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.2s, color 0.2s;
+    transition: color 0.2s;
     font-family: inherit;
     text-decoration: none;
     display: inline-block;
+    position: relative;
+    z-index: 1;
 }
 
-.period-toggle a:hover,
-.period-btn:hover {
-    color: var(--text, #222);
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
-.period-toggle a.active,
-.period-btn.active {
-    background: var(--primary, #2f6a52);
-    color: #fff;
-    box-shadow: 0 3px 10px rgba(47, 106, 82, 0.25);
-}
+.widget-grid { animation: fadeInUp 0.35s ease-out; }
+.chart { animation: fadeInUp 0.4s ease-out 0.1s both; }
+.table-wrap { animation: fadeInUp 0.4s ease-out 0.15s both; }
 
 /* ── Status badges ── */
 .badge {
