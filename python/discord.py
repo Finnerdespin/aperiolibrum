@@ -171,7 +171,7 @@ def send_discord_error(status_code, ip, target_url, full_request, full_response,
     """Stuurt een foutmelding naar de Discord webhook."""
     if not DISCORD_WEBHOOK_URL:
         return
-    if status_code == 404:
+    if status_code == 404 or status_code == 405:
         return
     try:
         body = discord_error_payload(
