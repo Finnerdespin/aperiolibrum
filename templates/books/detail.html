@@ -48,6 +48,7 @@
                 <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
             {% endif %}
         {% endif %}
+        <button id="wishlistToggleBtn" class="wishlist-btn {{ 'danger' if book.in_wishlist else 'primary' }}" data-uuid="{{ book.uuid }}" data-wishlisted="{{ 'true' if book.in_wishlist else 'false' }}">{{ 'Verwijderen uit verlanglijst' if book.in_wishlist else 'Toevoegen aan verlanglijst' }}</button>
     </div>
 
     {% if copies|length > 1 %}
@@ -88,6 +89,160 @@
             </table>
         </div>
     {% endif %}
+
+    <h3>Beoordelingen</h3>
+    <div id="reviewsSection">
+        <p class="status-message">Beoordelingen laden...</p>
+    </div>
+
+    <div id="reviewToggle" style="margin: 12px 0;">
+        <button id="reviewAddBtn" class="primary" style="display:none;">Review toevoegen</button>
+    </div>
+
+    <div id="reviewForm" style="display:none; margin-top:12px; padding:12px; border:1px solid var(--line,#e0e0e0); border-radius:8px;">
+        <h4 id="reviewFormTitle">Jouw beoordeling</h4>
+        <div style="margin-bottom:8px;">
+            <label for="reviewRating">Sterren:</label>
+            <select id="reviewRating">
+                <option value="5">★★★★★ (5)</option>
+                <option value="4">★★★★ (4)</option>
+                <option value="3">★★★ (3)</option>
+                <option value="2">★★ (2)</option>
+                <option value="1">★ (1)</option>
+            </select>
+        </div>
+        <textarea id="reviewText" rows="3" style="width:100%; max-width:500px;" placeholder="Schrijf je beoordeling (optioneel)..."></textarea>
+        <div style="margin-top:8px;">
+            <button id="reviewSaveBtn" class="primary">Opslaan</button>
+            <button id="reviewDeleteBtn" class="danger" style="display:none;">Verwijderen</button>
+            <button id="reviewCancelBtn" style="margin-left:8px;">Annuleren</button>
+        </div>
+        <p id="reviewMsg" class="status-message"></p>
+    </div>
+
+    <script>
+    (function() {
+        var bookUuid = '{{ book.uuid }}';
+        var section = document.getElementById('reviewsSection');
+        var msg = document.getElementById('reviewMsg');
+        var saveBtn = document.getElementById('reviewSaveBtn');
+        var deleteBtn = document.getElementById('reviewDeleteBtn');
+        var cancelBtn = document.getElementById('reviewCancelBtn');
+        var addBtn = document.getElementById('reviewAddBtn');
+        var form = document.getElementById('reviewForm');
+        var formTitle = document.getElementById('reviewFormTitle');
+        var ratingSel = document.getElementById('reviewRating');
+        var textArea = document.getElementById('reviewText');
+
+        var hasOwnReview = false;
+
+        function stars(n) {
+            var s = '';
+            for (var i = 0; i < n; i++) s += '★';
+            for (var i = n; i < 5; i++) s += '☆';
+            return s;
+        }
+
+        function showForm(rating, text) {
+            ratingSel.value = rating || '5';
+            textArea.value = text || '';
+            deleteBtn.style.display = (rating ? 'inline-block' : 'none');
+            formTitle.textContent = rating ? 'Jouw beoordeling bewerken' : 'Nieuwe beoordeling';
+            form.style.display = 'block';
+            addBtn.style.display = 'none';
+        }
+
+        function hideForm() {
+            form.style.display = 'none';
+            if (!hasOwnReview) addBtn.style.display = 'inline-block';
+        }
+
+        function loadReviews() {
+            fetch('/api/books/' + bookUuid + '/reviews', {credentials:'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(d) {
+                    if (d.status !== 'success') { section.innerHTML = '<p class="status-message error">Kon beoordelingen niet laden.</p>'; return; }
+                    hasOwnReview = false;
+                    var html = '';
+                    if (d.count > 0) {
+                        html += '<p><strong>Gemiddelde: ' + stars(Math.round(d.average)) + ' (' + d.average.toFixed(1) + ') — ' + d.count + ' beoordeling(en)</strong></p>';
+                    }
+                    if (d.reviews && d.reviews.length) {
+                        html += '<div class="table-wrap"><table><thead><tr><th>Gebruiker</th><th>Rating</th><th>Beoordeling</th><th>Datum</th><th></th></tr></thead><tbody>';
+                        d.reviews.forEach(function(r) {
+                            html += '<tr>';
+                            html += '<td>' + r.user + '</td>';
+                            html += '<td>' + stars(r.rating) + '</td>';
+                            html += '<td>' + (r.review || '-') + '</td>';
+                            html += '<td>' + (r.created_at ? r.created_at.substring(0,10) : '-') + '</td>';
+                            html += '<td>';
+                            if (r.own) {
+                                hasOwnReview = true;
+                                html += '<button class="review-edit-btn" data-rating="' + r.rating + '" data-review="' + (r.review || '').replace(/"/g, '&quot;') + '">Bewerken</button>';
+                            }
+                            html += '</td>';
+                            html += '</tr>';
+                        });
+                        html += '</tbody></table></div>';
+                    } else {
+                        html += '<p class="status-message">Nog geen beoordelingen.</p>';
+                    }
+                    section.innerHTML = html;
+
+                    addBtn.style.display = hasOwnReview ? 'none' : 'inline-block';
+
+                    section.querySelectorAll('.review-edit-btn').forEach(function(b) {
+                        b.addEventListener('click', function() {
+                            showForm(b.getAttribute('data-rating'), b.getAttribute('data-review'));
+                        });
+                    });
+                })
+                .catch(function(){ section.innerHTML = '<p class="status-message error">Netwerkfout.</p>'; });
+        }
+
+        addBtn.addEventListener('click', function() {
+            showForm(null, '');
+        });
+
+        cancelBtn.addEventListener('click', function() {
+            hideForm();
+        });
+
+        saveBtn.addEventListener('click', function() {
+            var rating = parseInt(ratingSel.value);
+            var review = textArea.value.trim() || null;
+            msg.textContent = 'Bezig...';
+            fetch('/api/books/' + bookUuid + '/reviews', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({rating: rating, review: review})
+            }).then(function(r){ return r.json(); }).then(function(d){
+                msg.textContent = d.message || '';
+                msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error');
+                if (d.status === 'success') { hideForm(); loadReviews(); }
+            }).catch(function(){ msg.textContent = 'Netwerkfout'; msg.className='status-message error'; });
+        });
+
+        deleteBtn.addEventListener('click', function() {
+            if (!confirm('Beoordeling verwijderen?')) return;
+            fetch('/api/books/' + bookUuid + '/reviews/mine', {method:'DELETE', credentials:'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(d){
+                    msg.textContent = d.message || '';
+                    msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error');
+                    if (d.status === 'success') {
+                        textArea.value = '';
+                        ratingSel.value = '5';
+                        deleteBtn.style.display = 'none';
+                        hideForm();
+                        loadReviews();
+                    }
+                }).catch(function(){ msg.textContent = 'Netwerkfout'; msg.className='status-message error'; });
+        });
+
+        loadReviews();
+    })();
+    </script>
 
     <h3>Reserveringswachtrij</h3>
     {% if reservers %}
