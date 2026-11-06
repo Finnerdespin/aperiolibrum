@@ -32,6 +32,7 @@
     {% endif %}
 
     <div class="book-detail-actions">
+        <button id="wishlistToggleBtn" class="primary" data-uuid="{{ book.uuid }}" data-wishlisted="false">Toevoegen aan verlanglijst</button>
         {% if reserved_by_me %}
             <button class="reserve-cancel-btn danger" data-uuid="{{ book.uuid }}">Reservering annuleren</button>
         {% elif reserve_allowed %}
@@ -148,4 +149,34 @@
 
 {% block scripts %}
     <script src="{{ url_for('static', filename='js/pages/book-detail.js') }}"></script>
+    <script>
+    (function() {
+        var btn = document.getElementById('wishlistToggleBtn');
+        if (!btn) return;
+        var uuid = btn.getAttribute('data-uuid');
+        // check initial state
+        fetch('/api/wishlist', {credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
+            if (d.status === 'success' && d.items) {
+                var found = d.items.some(function(i){ return i.book_uuid === uuid; });
+                btn.setAttribute('data-wishlisted', found ? 'true' : 'false');
+                btn.textContent = found ? 'Verwijderd uit verlanglijst' : 'Toevoegen aan verlanglijst';
+            }
+        }).catch(function(){});
+        btn.addEventListener('click', function() {
+            var wishlisted = btn.getAttribute('data-wishlisted') === 'true';
+            var method = wishlisted ? 'DELETE' : 'POST';
+            fetch('/api/wishlist/' + uuid, {method: method, credentials: 'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(d){
+                    if (d.status === 'success') {
+                        var now = !wishlisted;
+                        btn.setAttribute('data-wishlisted', now ? 'true' : 'false');
+                        btn.textContent = now ? 'Verwijderd uit verlanglijst' : 'Toevoegen aan verlanglijst';
+                    } else {
+                        alert(d.message || 'Fout');
+                    }
+                }).catch(function(){ alert('Netwerkfout'); });
+        });
+    })();
+    </script>
 {% endblock %}
