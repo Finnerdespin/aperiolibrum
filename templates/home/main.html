@@ -11,10 +11,84 @@
         <a href="/genres/">Genres</a>
     </div>
 
+    <div class="period-toggle" id="periodToggle">
+        <span class="period-indicator" id="periodIndicator"></span>
+        <span style="align-self:center; font-size:0.85rem; color:var(--muted,#666); padding:0 6px;">Periode:</span>
+        {% for p in [("7d","7 dagen"),("30d","30 dagen"),("90d","90 dagen"),("365d","1 jaar"),("all","Alles")] %}
+            <a href="/home/?period={{ p[0] }}" data-period="{{ p[0] }}" class="period-link {{ 'active' if period == p[0] else '' }}">{{ p[1] }}</a>
+        {% endfor %}
+    </div>
+    <script>
+    (function() {
+        function initPeriodToggle() {
+            var toggle = document.getElementById('periodToggle');
+            var indicator = document.getElementById('periodIndicator');
+            if (!toggle || !indicator) return;
+            function positionIndicator(link, animate) {
+                if (!link) return;
+                var rect = link.getBoundingClientRect();
+                var tRect = toggle.getBoundingClientRect();
+                indicator.style.transition = animate ? 'left 0.35s cubic-bezier(0.4,0,0.2,1), width 0.35s cubic-bezier(0.4,0,0.2,1)' : 'none';
+                indicator.style.left = (rect.left - tRect.left) + 'px';
+                indicator.style.width = rect.width + 'px';
+                indicator.style.top = (rect.top - tRect.top) + 'px';
+                indicator.style.height = rect.height + 'px';
+            }
+            var active = toggle.querySelector('.period-link.active');
+            requestAnimationFrame(function() { positionIndicator(active, false); });
+
+            toggle.querySelectorAll('.period-link').forEach(function(link) {
+                var newLink = link.cloneNode(true);
+                link.parentNode.replaceChild(newLink, link);
+                newLink.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    var href = newLink.getAttribute('href');
+                    positionIndicator(newLink, true);
+                    toggle.querySelectorAll('.period-link').forEach(function(l){ l.classList.remove('active'); });
+                    newLink.classList.add('active');
+                    fetch(href, { credentials: 'same-origin' })
+                        .then(function(r){ return r.text(); })
+                        .then(function(html){
+                            var doc = new DOMParser().parseFromString(html, 'text/html');
+                            var newMain = doc.getElementById('main-content');
+                            var curMain = document.getElementById('main-content');
+                            if (newMain && curMain) {
+                                curMain.innerHTML = newMain.innerHTML;
+                                initPeriodToggle();
+                            }
+                            if (window.history && window.history.pushState) {
+                                window.history.pushState({}, '', href);
+                            }
+                        })
+                        .catch(function(){ window.location.href = href; });
+                });
+            });
+        }
+        initPeriodToggle();
+        window.addEventListener('resize', function(){
+            var t = document.getElementById('periodToggle');
+            if (t) {
+                var ind = document.getElementById('periodIndicator');
+                var a = t.querySelector('.period-link.active');
+                if (a && ind) {
+                    var rect = a.getBoundingClientRect();
+                    var tRect = t.getBoundingClientRect();
+                    ind.style.left = (rect.left - tRect.left) + 'px';
+                    ind.style.width = rect.width + 'px';
+                }
+            }
+        });
+    })();
+    </script>
+
     <div class="widget-grid">
         <div class="widget-card">
             <div class="widget-value">{{ stats.total_books }}</div>
             <div class="widget-label">Boeken in totaal</div>
+        </div>
+        <div class="widget-card">
+            <div class="widget-value">{{ stats.available_books }}</div>
+            <div class="widget-label">Beschikbaar</div>
         </div>
         <div class="widget-card">
             <div class="widget-value">{{ stats.loaned_books }}</div>
@@ -64,6 +138,38 @@
         </div>
     {% else %}
         <p class="status-message">Nog geen uitleningen.</p>
+    {% endif %}
+
+    <h3>Uitleningen per week</h3>
+    {% if loans_per_week %}
+        {% set max_week = loans_per_week | map(attribute='count') | max %}
+        <div class="chart">
+            {% for w in loans_per_week %}
+                <div class="bar-row">
+                    <span class="bar-label">{{ w.week }}</span>
+                    <span class="bar-track"><span class="bar-fill" style="width: {{ (w.count * 100 // max_week) if max_week else 0 }}%"></span></span>
+                    <span class="bar-count">{{ w.count }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="status-message">Nog geen uitleningen.</p>
+    {% endif %}
+
+    <h3>Populairste boeken</h3>
+    {% if popular_books %}
+        {% set max_pop = popular_books[0].count %}
+        <div class="chart">
+            {% for p in popular_books %}
+                <div class="bar-row">
+                    <span class="bar-label">{{ p.name }}{% if p.code %} ({{ p.code }}){% endif %}</span>
+                    <span class="bar-track"><span class="bar-fill" style="width: {{ (p.count * 100 // max_pop) if max_pop else 0 }}%"></span></span>
+                    <span class="bar-count">{{ p.count }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="status-message">Nog geen uitleningen in deze periode.</p>
     {% endif %}
 
     <h3>Recente uitleningen</h3>
