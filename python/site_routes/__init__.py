@@ -38,6 +38,7 @@ from . import api_loans
 from . import api_genres
 from . import api_books
 from . import api_reviews
+from . import api_wishlist
 from . import api_import
 from . import api_book_requests
 from . import api_friends
