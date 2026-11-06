@@ -10,7 +10,7 @@
         <p style="font-size:0.8rem; color:var(--muted,#666); word-break:break-all;">{{ target_url }}</p>
         <div style="margin-top:1rem; display:flex; gap:0.5rem; justify-content:center; flex-wrap:wrap;">
             <button onclick="window.print()" class="btn btn-primary">Afdrukken</button>
-            <a href="/books/{{ book_uuid }}/" class="btn btn-primary" style="text-decoration:none;">Terug naar boek</a>
+            <button onclick="window.location.href='/books/{{ book_uuid }}/'" class="btn btn-primary">Terug naar boek</button>
         </div>
     </div>
     <style>
