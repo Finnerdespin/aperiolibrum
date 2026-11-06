@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}XP Leaderboard{% endblock %}
+
+{% block content %}
+    <h2>XP Leaderboard</h2>
+
+    {% if my_league %}
+        <div class="widget-card" style="margin-bottom:1rem; max-width:400px;">
+            <div class="widget-value">{{ my_xp }} XP</div>
+            <div class="widget-label">Jouw totaal — {{ my_league }} league — rank #{{ my_rank }}</div>
+        </div>
+    {% endif %}
+
+    <div style="margin-bottom:1rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <a href="/xp-leaderboard/" class="btn btn-sm {{ '' if league_filter else 'btn-primary' }}">Alle</a>
+        {% for lg in leagues %}
+            <a href="/xp-leaderboard/?league={{ lg }}" class="btn btn-sm {{ 'btn-primary' if league_filter == lg else '' }}">{{ lg }}</a>
+        {% endfor %}
+    </div>
+
+    {% if leaders %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Naam</th>
+                        <th>XP</th>
+                        <th>Level</th>
+                        <th>League</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in leaders %}
+                        <tr class="{{ 'highlight' if l.is_me }}">
+                            <td>{{ l.rank }}</td>
+                            <td>{{ l.name }}{% if l.is_me %} <em>(jij)</em>{% endif %}</td>
+                            <td>{{ l.xp }}</td>
+                            <td>{{ l.level }}</td>
+                            <td>{{ l.league }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message">Geen deelnemers in deze league.</p>
+    {% endif %}
+{% endblock %}
+HTMLEOF
+echo done
