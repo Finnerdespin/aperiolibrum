@@ -59,6 +59,7 @@
             <button class="book-edit-btn primary" data-uuid="{{ book.uuid }}" data-name="{{ book.name }}" data-isbn="{{ book.isbn or '' }}" data-genre="{{ book.genre or '' }}" data-code="{{ book.code or '' }}">Bewerken</button>
             {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
+                <button onclick="window.location.href='/books/{{ book.uuid }}/qr/'" class="btn primary">QR-code</button>
             {% endif %}
         {% endif %}
         <button id="wishlistToggleBtn" class="wishlist-btn {{ 'danger' if book.in_wishlist else 'primary' }}" data-uuid="{{ book.uuid }}" data-wishlisted="{{ 'true' if book.in_wishlist else 'false' }}">{{ 'Verwijderen uit verlanglijst' if book.in_wishlist else 'Toevoegen aan verlanglijst' }}</button>
