@@ -16,6 +16,51 @@ def _vac(library):
     return sql.Identifier("books", library + "_vacations")
 
 
+def _adjust_due_date(library, due_date):
+    """Past een inleverdatum aan op basis van vakantieperiodes.
+
+    - PAUZE: schuif de datum op tot na de vakantieperiode.
+    - STOP: schuif de datum terug tot vóór de vakantieperiode.
+    """
+    if not due_date:
+        return due_date
+    d = due_date
+    for _ in range(60):
+        # zoek een vakantieperiode die de huidige datum raakt
+        vac = None
+        try:
+            rows = sql_command(
+                sql.SQL("SELECT vacation_type, start_date, end_date FROM {0} WHERE %s BETWEEN start_date AND end_date LIMIT 1").format(_vac(library)),
+                (d,),
+            )
+            if rows:
+                vac = rows[0]
+        except Exception:
+            break
+        if not vac:
+            # STOP: ook als de datum ná een STOP-vakantie valt, terug naar vóór start
+            stop_vac = None
+            try:
+                rows = sql_command(
+                    sql.SQL("SELECT start_date FROM {0} WHERE vacation_type = 'stop' AND %s > start_date ORDER BY start_date LIMIT 1").format(_vac(library)),
+                    (d,),
+                )
+                if rows:
+                    stop_vac = rows[0]
+            except Exception:
+                break
+            if stop_vac:
+                d = stop_vac[0] - timedelta(days=1)
+                continue
+            break
+        vtype, start, end = vac
+        if vtype == "pause":
+            d = end + timedelta(days=1)
+        else:  # stop
+            d = start - timedelta(days=1)
+    return d
+
+
 def _is_vacation(library, d):
     """Geeft True als datum d in een vakantieperiode valt."""
     try:
@@ -29,16 +74,7 @@ def _is_vacation(library, d):
 
 
 def _extend_due_date(library, due_date):
-    """Schuift een inleverdatum op als die in een vakantieperiode valt."""
-    if not due_date:
-        return due_date
-    d = due_date
-    # schuif maximaal 60 dagen op (bescherming tegen oneindige loop)
-    for _ in range(60):
-        if not _is_vacation(library, d):
-            break
-        d = d + timedelta(days=1)
-    return d
+    return _adjust_due_date(library, due_date)
 
 
 @csrf.exempt
@@ -51,11 +87,12 @@ def list_vacations():
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
     try:
         rows = sql_command(
-            sql.SQL("SELECT id, name, start_date, end_date, created_at FROM {0} ORDER BY start_date").format(_vac(library))
+            sql.SQL("SELECT id, name, start_date, end_date, vacation_type, created_at FROM {0} ORDER BY start_date").format(_vac(library))
         )
         items = [{"id": r[0], "name": r[1], "start_date": r[2].isoformat() if r[2] else None,
                   "end_date": r[3].isoformat() if r[3] else None,
-                  "created_at": r[4].isoformat() if r[4] else None} for r in rows]
+                  "vacation_type": r[4] or "pause",
+                  "created_at": r[5].isoformat() if r[5] else None} for r in rows]
     except Exception:
         logger.exception("Database error bij list_vacations")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
@@ -78,6 +115,9 @@ def create_vacation():
     name = (data.get("name") or "").strip()
     start = data.get("start_date")
     end = data.get("end_date")
+    vtype = (data.get("vacation_type") or "pause").strip().lower()
+    if vtype not in ("pause", "stop"):
+        return jsonify({"status": "fail", "message": "Type moet 'pause' of 'stop' zijn"}), 400
     if not name or not start or not end:
         return jsonify({"status": "fail", "message": "Naam, start- en einddatum zijn verplicht"}), 400
     try:
@@ -91,8 +131,8 @@ def create_vacation():
 
     try:
         sql_command(
-            sql.SQL("INSERT INTO {0} (name, start_date, end_date, created_by) VALUES (%s, %s, %s, %s)").format(_vac(library)),
-            (name, s, e, user_uuid),
+            sql.SQL("INSERT INTO {0} (name, start_date, end_date, vacation_type, created_by) VALUES (%s, %s, %s, %s, %s)").format(_vac(library)),
+            (name, s, e, vtype, user_uuid),
         )
     except Exception:
         logger.exception("Database error bij create_vacation")
