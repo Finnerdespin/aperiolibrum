@@ -56,6 +56,18 @@ def create_loan():
     if not book_uuid or not user_uuid:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
+    # Vakantie: schuif inleverdatum op als die in een vakantieperiode valt
+    try:
+        from python.site_routes.api_vacations import check_vacation_conflict
+        if due_date:
+            from datetime import date as _d
+            dd = _d.fromisoformat(due_date)
+            new_dd = check_vacation_conflict(library, dd)
+            if new_dd != dd:
+                due_date = new_dd.isoformat()
+    except Exception:
+        logger.exception("Vakantie-check mislukt")
+
     if role == "leerkracht" and (not class_name or not subject):
         return jsonify({"status": "fail", "message": "Klas en vak zijn verplicht bij het uitlenen"}), 400
 

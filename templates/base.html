@@ -37,6 +37,7 @@
             'loans_extend': 'uitlenen', 'kiosk': 'uitlenen',
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
+            'vacations': 'beheer',
             'wishlist': 'bibliotheek',
         } %}
         {%- set active_group = group_of.get(active, '') %}
@@ -86,6 +87,7 @@
                 {'href': '/users/', 'icon': 'users', 'label': 'Leden', 'active': active == 'users'},
                 {'href': '/genres/', 'icon': 'list', 'label': 'Genres', 'active': active == 'genres'},
                 {'href': '/history/', 'icon': 'history', 'label': 'Historie', 'active': active == 'history'},
+                {'href': '/vacations/', 'icon': 'calendar', 'label': 'Vakanties', 'active': active == 'vacations'},
             ] %}
         {%- endif %}
 
