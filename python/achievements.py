@@ -29,6 +29,11 @@ ACHIEVEMENTS = [
     {"key": "ten_loans", "name": "Avid Reader", "description": "Je hebt 10 boeken uitgeleend.", "badge": False, "icon": "book", "xp": 50},
     {"key": "star_collector", "name": "Sterrenverzamelaar", "description": "Je hebt 5 badges verdient.", "badge": True, "icon": "star", "xp": 40},
     {"key": "twenty_five_loans", "name": "Boekenverslinder", "description": "Je hebt 25 boeken uitgeleend.", "badge": True, "icon": "book", "xp": 75},
+    # League-achievements: verdiend bij het bereiken van een XP-drempel
+    {"key": "league_silver", "name": "Zilveren lid", "description": "Je hebt 100 XP bereikt en de Zilver-league betreden.", "badge": True, "icon": "star", "xp": 15},
+    {"key": "league_gold", "name": "Gouden lid", "description": "Je hebt 300 XP bereikt en de Goud-league betreden.", "badge": True, "icon": "star", "xp": 25},
+    {"key": "league_platinum", "name": "Platinum lid", "description": "Je hebt 600 XP bereikt en de Platinum-league betreden.", "badge": True, "icon": "star", "xp": 40},
+    {"key": "league_diamond", "name": "Diamond lid", "description": "Je hebt 1000 XP bereikt en de Diamond-league betreden.", "badge": True, "icon": "star", "xp": 60},
 ]
 
 ACHIEVEMENT_BY_KEY = {a["key"]: a for a in ACHIEVEMENTS}
@@ -303,6 +308,44 @@ def total_xp(library, user_uuid):
 
 
 def add_xp_log(library, user_uuid, amount, reason=""):
+    """Logt XP voor een gebruiker."""
+    if not user_uuid or not library or not amount:
+        return
+    try:
+        with _library_context(library):
+            sql_execute(
+                sql.SQL("INSERT INTO {0} (user_uuid, amount, reason) VALUES (%s, %s, %s)").format(find_table("xp_log", library)),
+                (user_uuid, amount, reason),
+            )
+    except Exception:
+        logger.exception("Fout bij loggen XP")
+
+
+def award_league_achievements(library, user_uuid):
+    """Kent league-achievements toe op basis van het totaal aantal XP (idempotent)."""
+    if not user_uuid or not library:
+        return []
+    xp = total_xp(library, user_uuid)
+    earned = set(_earned_map(library, user_uuid).keys()) if False else set()
+    try:
+        earned = set(_earned_map(library, user_uuid).keys())
+    except Exception:
+        earned = set()
+    inserted = []
+    thresholds = [(100, "league_silver"), (300, "league_gold"), (600, "league_platinum"), (1000, "league_diamond")]
+    for threshold, key in thresholds:
+        if xp >= threshold and key not in earned:
+            try:
+                with _library_context(library):
+                    sql_execute(
+                        sql.SQL("INSERT INTO {0} (user_uuid, achievement_key, xp) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING").format(_table(library)),
+                        (user_uuid, key, ACHIEVEMENT_BY_KEY[key]["xp"]),
+                    )
+                inserted.append(key)
+                earned.add(key)
+            except Exception:
+                logger.exception("Fout bij toekennen league-achievement %s", key)
+    return inserted
     """Voegt een XP-regel toe (bv. per lening of handmatig). Faalt nooit."""
     if not library or not user_uuid or not amount:
         return
