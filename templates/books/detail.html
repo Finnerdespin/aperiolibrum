@@ -66,6 +66,7 @@
                 <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
             {% endif %}
         {% endif %}
+        <button id="wishlistToggleBtn" class="wishlist-btn {{ 'danger' if book.in_wishlist else 'primary' }}" data-uuid="{{ book.uuid }}" data-wishlisted="{{ 'true' if book.in_wishlist else 'false' }}">{{ 'Verwijderen uit verlanglijst' if book.in_wishlist else 'Toevoegen aan verlanglijst' }}</button>
     </div>
 
     {% if copies|length > 1 %}
@@ -168,6 +169,26 @@
     <script src="{{ url_for('static', filename='js/pages/book-detail.js') }}"></script>
     <script>
     (function() {
+        var btn = document.getElementById('wishlistToggleBtn');
+        if (!btn) return;
+        var uuid = btn.getAttribute('data-uuid');
+        // initial fetch removed - state is now server-side
+        btn.addEventListener('click', function() {
+            var wishlisted = btn.getAttribute('data-wishlisted') === 'true';
+            var method = wishlisted ? 'DELETE' : 'POST';
+            fetch('/api/wishlist/' + uuid, {method: method, credentials: 'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(d){
+                    if (d.status === 'success') {
+                        var now = !wishlisted;
+                        btn.setAttribute('data-wishlisted', now ? 'true' : 'false');
+                        btn.textContent = now ? 'Verwijderen uit verlanglijst' : 'Toevoegen aan verlanglijst';
+                        btn.classList.remove('primary', 'danger');
+                        btn.classList.add(now ? 'danger' : 'primary');
+                    } else {
+                        alert(d.message || 'Fout');
+                    }
+                }).catch(function(){ alert('Netwerkfout'); });
         var btn = document.getElementById('collectionStatusBtn');
         if (!btn) return;
         btn.addEventListener('click', function() {
