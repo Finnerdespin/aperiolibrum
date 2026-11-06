@@ -46,7 +46,7 @@
                     data-code="{{ book.code or '' }}">Bewerken</button>
             {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
-                <a href="/books/{{ book.uuid }}/qr/" class="btn primary" style="text-decoration:none;">QR-code</a>
+                <button onclick="window.location.href='/books/{{ book.uuid }}/qr/'" class="btn primary">QR-code</button>
             {% endif %}
         {% endif %}
     </div>
