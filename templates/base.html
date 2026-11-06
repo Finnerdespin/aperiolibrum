@@ -38,6 +38,7 @@
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
             'vacations': 'beheer',
+            'wishlist': 'bibliotheek',
         } %}
         {%- set active_group = group_of.get(active, '') %}
         {%- set name_parts = (user_name or '').split() %}
@@ -46,6 +47,7 @@
         {%- set items_bibliotheek = [
             {'href': '/books/', 'icon': 'book', 'label': 'Boeken', 'active': active == 'books'},
             {'href': '/reservations/', 'icon': 'calendar', 'label': 'Jouw reservaties', 'active': active == 'reservations'},
+            {'href': '/wishlist/', 'icon': 'heart', 'label': 'Verlanglijst', 'active': active == 'wishlist'},
             {'href': '/achievements/', 'icon': 'trophy', 'label': 'Prestaties', 'active': active == 'achievements'},
         ] %}
         {%- if subscription_allows('boek_aanvragen') %}
