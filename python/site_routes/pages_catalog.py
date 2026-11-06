@@ -429,7 +429,7 @@ def book_qr_label(book_uuid):
     base_url = os.environ.get("BASE_URL", "https://aperiolibrum.com")
     if not base_url.startswith("http"):
         base_url = "https://" + base_url
-    target_url = "%s/books/%s/" % (base_url.rstrip("/"), book_uuid)
+    target_url = "%s/loans/lend/?book=%s" % (base_url.rstrip("/"), book_uuid)
     qr_image_url = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=%s" % urllib.parse.quote(target_url, safe="")
 
     return render_template(
