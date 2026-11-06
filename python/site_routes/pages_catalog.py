@@ -65,6 +65,16 @@ def book_detail(book_uuid):
                 "cover_url": rows[0][5],
                 "isbn": rows[0][6],
             }
+
+            try:
+                wl = sql_command(
+                    sql.SQL("SELECT 1 FROM {0} WHERE user_uuid = %s AND book_uuid = %s LIMIT 1").format(
+                        sql.Identifier("books", library + "_wishlist")),
+                    (user_uuid, book_uuid),
+                )
+                book["in_wishlist"] = bool(wl)
+            except Exception:
+                book["in_wishlist"] = False
     except psycopg.Error as e:
         logger.exception("Database error")
         pass

@@ -32,7 +32,6 @@
     {% endif %}
 
     <div class="book-detail-actions">
-        <button id="wishlistToggleBtn" class="primary" data-uuid="{{ book.uuid }}" data-wishlisted="false">Toevoegen aan verlanglijst</button>
         {% if reserved_by_me %}
             <button class="reserve-cancel-btn danger" data-uuid="{{ book.uuid }}">Reservering annuleren</button>
         {% elif reserve_allowed %}
@@ -49,6 +48,7 @@
                 <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
             {% endif %}
         {% endif %}
+        <button id="wishlistToggleBtn" class="wishlist-btn {{ 'danger' if book.in_wishlist else 'primary' }}" data-uuid="{{ book.uuid }}" data-wishlisted="{{ 'true' if book.in_wishlist else 'false' }}">{{ 'Verwijderen uit verlanglijst' if book.in_wishlist else 'Toevoegen aan verlanglijst' }}</button>
     </div>
 
     {% if copies|length > 1 %}
@@ -154,14 +154,7 @@
         var btn = document.getElementById('wishlistToggleBtn');
         if (!btn) return;
         var uuid = btn.getAttribute('data-uuid');
-        // check initial state
-        fetch('/api/wishlist', {credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
-            if (d.status === 'success' && d.items) {
-                var found = d.items.some(function(i){ return i.book_uuid === uuid; });
-                btn.setAttribute('data-wishlisted', found ? 'true' : 'false');
-                btn.textContent = found ? 'Verwijderd uit verlanglijst' : 'Toevoegen aan verlanglijst';
-            }
-        }).catch(function(){});
+        // initial fetch removed - state is now server-side
         btn.addEventListener('click', function() {
             var wishlisted = btn.getAttribute('data-wishlisted') === 'true';
             var method = wishlisted ? 'DELETE' : 'POST';
@@ -171,7 +164,9 @@
                     if (d.status === 'success') {
                         var now = !wishlisted;
                         btn.setAttribute('data-wishlisted', now ? 'true' : 'false');
-                        btn.textContent = now ? 'Verwijderd uit verlanglijst' : 'Toevoegen aan verlanglijst';
+                        btn.textContent = now ? 'Verwijderen uit verlanglijst' : 'Toevoegen aan verlanglijst';
+                        btn.classList.remove('primary', 'danger');
+                        btn.classList.add(now ? 'danger' : 'primary');
                     } else {
                         alert(d.message || 'Fout');
                     }
