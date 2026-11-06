@@ -10,6 +10,12 @@
         <h4>Nieuwe vakantieperiode</h4>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <input type="text" id="vacName" placeholder="Naam (bv. Zomervakantie)" style="flex:1; min-width:180px;">
+            <label>Type:
+                <select id="vacType">
+                    <option value="pause">Pauze (verlengt inleverdatums)</option>
+                    <option value="stop">Stop (stopt uitleen vóór vakantie)</option>
+                </select>
+            </label>
             <label>Van: <input type="date" id="vacStart"></label>
             <label>Tot: <input type="date" id="vacEnd"></label>
             <button id="vacAddBtn" class="primary">Toevoegen</button>
@@ -21,11 +27,12 @@
     {% if vacations %}
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Naam</th><th>Van</th><th>Tot</th><th>Actie</th></tr></thead>
+                <thead><tr><th>Naam</th><th>Type</th><th>Van</th><th>Tot</th><th>Actie</th></tr></thead>
                 <tbody>
                     {% for v in vacations %}
                         <tr>
                             <td>{{ v.name }}</td>
+                            <td>{{ 'Pauze' if v.vacation_type == 'pause' else 'Stop' }}</td>
                             <td>{{ v.start_date }}</td>
                             <td>{{ v.end_date }}</td>
                             <td><button class="vac-delete-btn danger" data-id="{{ v.id }}">Verwijderen</button></td>
@@ -41,6 +48,7 @@
     <script>
     document.getElementById('vacAddBtn').addEventListener('click', function() {
         var name = document.getElementById('vacName').value.trim();
+        var type = document.getElementById('vacType').value;
         var start = document.getElementById('vacStart').value;
         var end = document.getElementById('vacEnd').value;
         var msg = document.getElementById('vacMsg');
@@ -48,7 +56,7 @@
         fetch('/api/vacations', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({name: name, start_date: start, end_date: end})
+            body: JSON.stringify({name: name, start_date: start, end_date: end, vacation_type: type})
         }).then(function(r){ return r.json(); }).then(function(d){
             msg.textContent = d.message || '';
             msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error');

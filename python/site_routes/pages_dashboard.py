@@ -290,11 +290,11 @@ def vacations_menu():
     vacations = []
     try:
         rows = sql_command(
-            sql.SQL("SELECT id, name, start_date, end_date FROM {0} ORDER BY start_date").format(
+            sql.SQL("SELECT id, name, start_date, end_date, vacation_type FROM {0} ORDER BY start_date").format(
                 sql.Identifier("books", library + "_vacations")
             )
         )
-        vacations = [{"id": r[0], "name": r[1], "start_date": r[2], "end_date": r[3]} for r in rows]
+        vacations = [{"id": r[0], "name": r[1], "start_date": r[2], "end_date": r[3], "vacation_type": r[4] or "pause"} for r in rows]
     except psycopg.Error as e:
         logger.exception("Database error")
 
