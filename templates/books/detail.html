@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 
 {% block title %}{{ book.name }}{% endblock %}
 
@@ -22,22 +22,22 @@
     </div>
 
     {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
-    <div style="margin: 12px 0; padding: 10px; border: 1px solid var(--line,#e0e0e0); border-radius: 8px;">
-        <strong>Collectiestatus wijzigen:</strong>
-        <select id="collectionStatusSelect" style="margin-left:8px;">
-            <option value="active" {{ 'selected' if book.collection_status == 'active' }}>Actief</option>
-            <option value="damaged" {{ 'selected' if book.collection_status == 'damaged' }}>Beschadigd</option>
-            <option value="lost" {{ 'selected' if book.collection_status == 'lost' }}>Verloren</option>
-            <option value="withdrawn" {{ 'selected' if book.collection_status == 'withdrawn' }}>Afgeschreven</option>
-        </select>
-        <input type="text" id="collectionStatusNote" placeholder="Notitie (optioneel)" style="margin-left:8px; width:200px;">
-        <button id="collectionStatusBtn" class="primary" style="margin-left:8px;">Opslaan</button>
-        <span id="collectionStatusMsg" class="status-message" style="margin-left:8px;"></span>
-    </div>
+        <div style="margin:12px 0;padding:10px;border:1px solid var(--line,#e0e0e0);border-radius:8px;">
+            <strong>Collectiestatus wijzigen:</strong>
+            <select id="collectionStatusSelect" style="margin-left:8px;">
+                <option value="active" {{ 'selected' if book.collection_status == 'active' }}>Actief</option>
+                <option value="damaged" {{ 'selected' if book.collection_status == 'damaged' }}>Beschadigd</option>
+                <option value="lost" {{ 'selected' if book.collection_status == 'lost' }}>Verloren</option>
+                <option value="withdrawn" {{ 'selected' if book.collection_status == 'withdrawn' }}>Afgeschreven</option>
+            </select>
+            <input type="text" id="collectionStatusNote" placeholder="Notitie (optioneel)" style="margin-left:8px;width:200px;">
+            <button id="collectionStatusBtn" class="primary" style="margin-left:8px;">Opslaan</button>
+            <span id="collectionStatusMsg" class="status-message" style="margin-left:8px;"></span>
+        </div>
     {% endif %}
 
     {% if not reserve_allowed and not reserved_by_me %}
-        <div class="status-message error" style="margin-bottom: 16px;">
+        <div class="status-message error" style="margin-bottom:16px;">
             <strong>Je kunt niet reserveren.</strong><br>
             {% if my_active >= 5 %}
                 Je hebt het maximum van 5 actieve reserveringen bereikt. Annuleer een reservering om een nieuwe te maken.
@@ -56,12 +56,7 @@
             <button class="reserve-btn primary" data-uuid="{{ book.uuid }}">Reserveren</button>
         {% endif %}
         {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}
-            <button class="book-edit-btn primary"
-                    data-uuid="{{ book.uuid }}"
-                    data-name="{{ book.name }}"
-                    data-isbn="{{ book.isbn or '' }}"
-                    data-genre="{{ book.genre or '' }}"
-                    data-code="{{ book.code or '' }}">Bewerken</button>
+            <button class="book-edit-btn primary" data-uuid="{{ book.uuid }}" data-name="{{ book.name }}" data-isbn="{{ book.isbn or '' }}" data-genre="{{ book.genre or '' }}" data-code="{{ book.code or '' }}">Bewerken</button>
             {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
                 <button class="book-delete-btn danger" data-uuid="{{ book.uuid }}">Verwijderen</button>
             {% endif %}
@@ -73,33 +68,17 @@
         <h3>Kopieën ({{ copies|length }})</h3>
         <div class="table-wrap">
             <table>
-                <thead>
-                    <tr>
-                        {% if role not in ('user',) %}<th>Code</th>{% endif %}
-                        <th>Titel</th>
-                        <th>Status</th>
-                        <th>Actie</th>
-                    </tr>
-                </thead>
+                <thead><tr>{% if role not in ('user',) %}<th>Code</th>{% endif %}<th>Titel</th><th>Status</th><th>Actie</th></tr></thead>
                 <tbody>
                     {% for copy in copies %}
                         <tr>
-                            {% if role not in ('user',) %}
-                                <td>{{ copy.code or '-' }}</td>
-                            {% endif %}
-                            <td>
-                                <a href="/books/{{ copy.uuid }}/">{{ copy.name }}</a>
-                                {% if copy.uuid == book.uuid %}<em> (deze kopie)</em>{% endif %}
-                            </td>
+                            {% if role not in ('user',) %}<td>{{ copy.code or '-' }}</td>{% endif %}
+                            <td><a href="/books/{{ copy.uuid }}/">{{ copy.name }}</a>{% if copy.uuid == book.uuid %}<em> (deze kopie)</em>{% endif %}</td>
                             <td><span class="badge {{ copy.state }}">{{ {'available': 'Beschikbaar', 'reserved': 'Gereserveerd', 'loaned': 'Uitgeleend'}[copy.state] or copy.state }}</span></td>
                             <td>
-                                {% if copy.reserved_by_me %}
-                                    <button class="reserve-cancel-btn danger" data-uuid="{{ copy.uuid }}">Reservering annuleren</button>
-                                {% elif reserve_allowed %}
-                                    <button class="reserve-btn primary" data-uuid="{{ copy.uuid }}">Reserveren</button>
-                                {% else %}
-                                    <span class="text-muted">–</span>
-                                {% endif %}
+                                {% if copy.reserved_by_me %}<button class="reserve-cancel-btn danger" data-uuid="{{ copy.uuid }}">Reservering annuleren</button>
+                                {% elif reserve_allowed %}<button class="reserve-btn primary" data-uuid="{{ copy.uuid }}">Reserveren</button>
+                                {% else %}<span class="text-muted">–</span>{% endif %}
                             </td>
                         </tr>
                     {% endfor %}
@@ -109,38 +88,46 @@
     {% endif %}
 
     <h3>Beoordelingen</h3>
-    <div id="reviewsSection">
-        <p class="status-message">Beoordelingen laden...</p>
-    </div>
-
-    <div id="reviewToggle" style="margin: 12px 0;">
-        <button id="reviewAddBtn" class="primary" style="display:none;">Review toevoegen</button>
-    </div>
-
-    <div id="reviewForm" style="display:none; margin-top:12px; padding:12px; border:1px solid var(--line,#e0e0e0); border-radius:8px;">
+    <div id="reviewsSection"><p class="status-message">Beoordelingen laden...</p></div>
+    <div style="margin:12px 0;"><button id="reviewAddBtn" class="primary" style="display:none;">Review toevoegen</button></div>
+    <div id="reviewForm" style="display:none;margin-top:12px;padding:12px;border:1px solid var(--line,#e0e0e0);border-radius:8px;">
         <h4 id="reviewFormTitle">Jouw beoordeling</h4>
-        <div style="margin-bottom:8px;">
-            <label for="reviewRating">Sterren:</label>
-            <select id="reviewRating">
-                <option value="5">★★★★★ (5)</option>
-                <option value="4">★★★★ (4)</option>
-                <option value="3">★★★ (3)</option>
-                <option value="2">★★ (2)</option>
-                <option value="1">★ (1)</option>
-            </select>
+        <div style="margin-bottom:8px;"><label for="reviewRating">Sterren:</label>
+            <select id="reviewRating"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select>
         </div>
-        <textarea id="reviewText" rows="3" style="width:100%; max-width:500px;" placeholder="Schrijf je beoordeling (optioneel)..."></textarea>
-        <div style="margin-top:8px;">
-            <button id="reviewSaveBtn" class="primary">Opslaan</button>
-            <button id="reviewDeleteBtn" class="danger" style="display:none;">Verwijderen</button>
-            <button id="reviewCancelBtn" style="margin-left:8px;">Annuleren</button>
-        </div>
+        <textarea id="reviewText" rows="3" style="width:100%;max-width:500px;" placeholder="Schrijf je beoordeling (optioneel)..."></textarea>
+        <div style="margin-top:8px;"><button id="reviewSaveBtn" class="primary">Opslaan</button><button id="reviewDeleteBtn" class="danger" style="display:none;">Verwijderen</button><button id="reviewCancelBtn" style="margin-left:8px;">Annuleren</button></div>
         <p id="reviewMsg" class="status-message"></p>
     </div>
 
+    <h3>Reserveringswachtrij</h3>
+    {% if reservers %}
+        <div class="table-wrap"><table><thead><tr><th>#</th><th>Lid</th><th>Gereserveerd op</th><th>Uiterste datum</th></tr></thead><tbody>
+            {% for r in reservers %}<tr><td><span class="queue-position">{{ r.position }}</span></td><td><a href="/members/{{ r.uuid }}/">{{ r.name }}</a></td><td>{{ r.reserved_at or '-' }}</td><td>{{ r.expires_at or '-' }}</td></tr>{% endfor %}
+        </tbody></table></div>
+    {% else %}
+        <p class="status-message empty-state">Geen actieve reserveringen voor dit boek.</p>
+    {% endif %}
+
+    {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}
+        <div id="editBookModal" class="modal-overlay hidden"><div class="member-edit-panel">
+            <h3>Boek bewerken</h3>
+            <label for="editBookName">Titel:</label><input type="text" id="editBookName">
+            <label for="editBookIsbn">ISBN:</label><input type="text" id="editBookIsbn" placeholder="bijv. 9789021614069">
+            <label for="editBookCover">Cover (afbeelding, optioneel):</label><input type="file" id="editBookCover" accept="image/*">
+            <label for="editBookGenre">Genre:</label><select id="editBookGenre"><option value="">Geen genre</option>{% for genre in genres %}<option value="{{ genre }}">{{ genre }}</option>{% endfor %}</select>
+            <label for="editBookCode">Code:</label><input type="text" id="editBookCode" placeholder="bijv. FVR1">
+            <div class="file-actions"><button id="editBookSave" class="primary">Opslaan</button><button id="editBookCancel">Annuleren</button></div>
+            <p id="editBookStatus" class="status-message"></p>
+        </div></div>
+    {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/book-detail.js') }}"></script>
     <script>
     (function() {
-        var bookUuid = '{{ book.uuid }}';
+        var bookUuid = {{ book.uuid | tojson }};
         var section = document.getElementById('reviewsSection');
         var msg = document.getElementById('reviewMsg');
         var saveBtn = document.getElementById('reviewSaveBtn');
@@ -148,219 +135,74 @@
         var cancelBtn = document.getElementById('reviewCancelBtn');
         var addBtn = document.getElementById('reviewAddBtn');
         var form = document.getElementById('reviewForm');
-        var formTitle = document.getElementById('reviewFormTitle');
-        var ratingSel = document.getElementById('reviewRating');
-        var textArea = document.getElementById('reviewText');
-
         var hasOwnReview = false;
-
-        function stars(n) {
-            var s = '';
-            for (var i = 0; i < n; i++) s += '★';
-            for (var i = n; i < 5; i++) s += '☆';
-            return s;
-        }
-
+        function stars(n) { return '★'.repeat(n) + '☆'.repeat(5 - n); }
         function showForm(rating, text) {
-            ratingSel.value = rating || '5';
-            textArea.value = text || '';
-            deleteBtn.style.display = (rating ? 'inline-block' : 'none');
-            formTitle.textContent = rating ? 'Jouw beoordeling bewerken' : 'Nieuwe beoordeling';
-            form.style.display = 'block';
-            addBtn.style.display = 'none';
+            document.getElementById('reviewRating').value = rating || '5';
+            document.getElementById('reviewText').value = text || '';
+            deleteBtn.style.display = rating ? 'inline-block' : 'none';
+            document.getElementById('reviewFormTitle').textContent = rating ? 'Jouw beoordeling bewerken' : 'Nieuwe beoordeling';
+            form.style.display = 'block'; addBtn.style.display = 'none';
         }
-
-        function hideForm() {
-            form.style.display = 'none';
-            if (!hasOwnReview) addBtn.style.display = 'inline-block';
-        }
-
+        function hideForm() { form.style.display = 'none'; if (!hasOwnReview) addBtn.style.display = 'inline-block'; }
         function loadReviews() {
-            fetch('/api/books/' + bookUuid + '/reviews', {credentials:'same-origin'})
-                .then(function(r){ return r.json(); })
-                .then(function(d) {
-                    if (d.status !== 'success') { section.innerHTML = '<p class="status-message error">Kon beoordelingen niet laden.</p>'; return; }
+            fetch('/api/books/' + encodeURIComponent(bookUuid) + '/reviews', {credentials:'same-origin'})
+                .then(function(r) { return r.json(); }).then(function(d) {
+                    if (d.status !== 'success') { section.textContent = 'Kon beoordelingen niet laden.'; return; }
                     hasOwnReview = false;
-                    var html = '';
-                    if (d.count > 0) {
-                        html += '<p><strong>Gemiddelde: ' + stars(Math.round(d.average)) + ' (' + d.average.toFixed(1) + ') — ' + d.count + ' beoordeling(en)</strong></p>';
-                    }
+                    var html = d.count ? '<p><strong>Gemiddelde: ' + stars(Math.round(d.average)) + ' (' + Number(d.average).toFixed(1) + ') — ' + d.count + ' beoordeling(en)</strong></p>' : '';
                     if (d.reviews && d.reviews.length) {
                         html += '<div class="table-wrap"><table><thead><tr><th>Gebruiker</th><th>Rating</th><th>Beoordeling</th><th>Datum</th><th></th></tr></thead><tbody>';
                         d.reviews.forEach(function(r) {
-                            html += '<tr>';
-                            html += '<td>' + r.user + '</td>';
-                            html += '<td>' + stars(r.rating) + '</td>';
-                            html += '<td>' + (r.review || '-') + '</td>';
-                            html += '<td>' + (r.created_at ? r.created_at.substring(0,10) : '-') + '</td>';
-                            html += '<td>';
-                            if (r.own) {
-                                hasOwnReview = true;
-                                html += '<button class="review-edit-btn" data-rating="' + r.rating + '" data-review="' + (r.review || '').replace(/"/g, '&quot;') + '">Bewerken</button>';
-                            }
-                            html += '</td>';
-                            html += '</tr>';
+                            html += '<tr><td>' + r.user + '</td><td>' + stars(r.rating) + '</td><td>' + (r.review || '-') + '</td><td>' + (r.created_at ? r.created_at.substring(0,10) : '-') + '</td><td>';
+                            if (r.own) { hasOwnReview = true; html += '<button class="review-edit-btn" data-rating="' + r.rating + '" data-review="' + (r.review || '').replace(/"/g, '&quot;') + '">Bewerken</button>'; }
+                            html += '</td></tr>';
                         });
                         html += '</tbody></table></div>';
-                    } else {
-                        html += '<p class="status-message">Nog geen beoordelingen.</p>';
-                    }
+                    } else { html += '<p class="status-message">Nog geen beoordelingen.</p>'; }
                     section.innerHTML = html;
-
                     addBtn.style.display = hasOwnReview ? 'none' : 'inline-block';
-
-                    section.querySelectorAll('.review-edit-btn').forEach(function(b) {
-                        b.addEventListener('click', function() {
-                            showForm(b.getAttribute('data-rating'), b.getAttribute('data-review'));
-                        });
-                    });
-                })
-                .catch(function(){ section.innerHTML = '<p class="status-message error">Netwerkfout.</p>'; });
+                    section.querySelectorAll('.review-edit-btn').forEach(function(b) { b.addEventListener('click', function() { showForm(b.dataset.rating, b.dataset.review); }); });
+                }).catch(function() { section.textContent = 'Netwerkfout.'; });
         }
-
-        addBtn.addEventListener('click', function() {
-            showForm(null, '');
-        });
-
-        cancelBtn.addEventListener('click', function() {
-            hideForm();
-        });
-
+        addBtn.addEventListener('click', function() { showForm(null, ''); });
+        cancelBtn.addEventListener('click', hideForm);
         saveBtn.addEventListener('click', function() {
-            var rating = parseInt(ratingSel.value);
-            var review = textArea.value.trim() || null;
+            var rating = parseInt(document.getElementById('reviewRating').value, 10);
+            var review = document.getElementById('reviewText').value.trim() || null;
             msg.textContent = 'Bezig...';
-            fetch('/api/books/' + bookUuid + '/reviews', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({rating: rating, review: review})
-            }).then(function(r){ return r.json(); }).then(function(d){
-                msg.textContent = d.message || '';
-                msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error');
-                if (d.status === 'success') { hideForm(); loadReviews(); }
-            }).catch(function(){ msg.textContent = 'Netwerkfout'; msg.className='status-message error'; });
+            fetch('/api/books/' + encodeURIComponent(bookUuid) + '/reviews', {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body:JSON.stringify({rating:rating, review:review})})
+                .then(function(r) { return r.json(); }).then(function(d) { msg.textContent = d.message || ''; msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error'); if (d.status === 'success') { hideForm(); loadReviews(); } })
+                .catch(function() { msg.textContent = 'Netwerkfout'; msg.className = 'status-message error'; });
         });
-
         deleteBtn.addEventListener('click', function() {
             if (!confirm('Beoordeling verwijderen?')) return;
-            fetch('/api/books/' + bookUuid + '/reviews/mine', {method:'DELETE', credentials:'same-origin'})
-                .then(function(r){ return r.json(); })
-                .then(function(d){
-                    msg.textContent = d.message || '';
-                    msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error');
-                    if (d.status === 'success') {
-                        textArea.value = '';
-                        ratingSel.value = '5';
-                        deleteBtn.style.display = 'none';
-                        hideForm();
-                        loadReviews();
-                    }
-                }).catch(function(){ msg.textContent = 'Netwerkfout'; msg.className='status-message error'; });
+            fetch('/api/books/' + encodeURIComponent(bookUuid) + '/reviews/mine', {method:'DELETE', credentials:'same-origin'})
+                .then(function(r) { return r.json(); }).then(function(d) { msg.textContent = d.message || ''; if (d.status === 'success') { hideForm(); loadReviews(); } })
+                .catch(function() { msg.textContent = 'Netwerkfout'; });
         });
-
         loadReviews();
     })();
-    </script>
-
-    <h3>Reserveringswachtrij</h3>
-    {% if reservers %}
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Lid</th>
-                        <th>Gereserveerd op</th>
-                        <th>Uiterste datum</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for r in reservers %}
-                        <tr>
-                            <td><span class="queue-position">{{ r.position }}</span></td>
-                            <td><a href="/members/{{ r.uuid }}/">{{ r.name }}</a></td>
-                            <td>{{ r.reserved_at or '-' }}</td>
-                            <td>{{ r.expires_at or '-' }}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% else %}
-        <p class="status-message empty-state">Geen actieve reserveringen voor dit boek.</p>
-    {% endif %}
-
-    {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}
-        <div id="editBookModal" class="modal-overlay hidden">
-            <div class="member-edit-panel">
-                <h3>Boek bewerken</h3>
-                <label for="editBookName">Titel:</label>
-                <input type="text" id="editBookName">
-                <label for="editBookIsbn">ISBN:</label>
-                <input type="text" id="editBookIsbn" placeholder="bijv. 9789021614069">
-                <label for="editBookCover">Cover (afbeelding, optioneel):</label>
-                <input type="file" id="editBookCover" accept="image/*">
-                <label for="editBookGenre">Genre:</label>
-                <select id="editBookGenre">
-                    <option value="">Geen genre</option>
-                    {% for genre in genres %}
-                        <option value="{{ genre }}">{{ genre }}</option>
-                    {% endfor %}
-                </select>
-                <label for="editBookCode">Code:</label>
-                <input type="text" id="editBookCode" placeholder="bijv. FVR1">
-                <div class="file-actions">
-                    <button id="editBookSave" class="primary">Opslaan</button>
-                    <button id="editBookCancel">Annuleren</button>
-                </div>
-                <p id="editBookStatus" class="status-message"></p>
-            </div>
-        </div>
-    {% endif %}
-{% endblock %}
-
-{% block scripts %}
-    <script src="{{ url_for('static', filename='js/pages/book-detail.js') }}"></script>
-{% endblock %}
-    <script>
     (function() {
-        var btn = document.getElementById('wishlistToggleBtn');
-        if (!btn) return;
-        var uuid = btn.getAttribute('data-uuid');
-        // initial fetch removed - state is now server-side
-        btn.addEventListener('click', function() {
-            var wishlisted = btn.getAttribute('data-wishlisted') === 'true';
-            var method = wishlisted ? 'DELETE' : 'POST';
-            fetch('/api/wishlist/' + uuid, {method: method, credentials: 'same-origin'})
-                .then(function(r){ return r.json(); })
-                .then(function(d){
-                    if (d.status === 'success') {
-                        var now = !wishlisted;
-                        btn.setAttribute('data-wishlisted', now ? 'true' : 'false');
-                        btn.textContent = now ? 'Verwijderen uit verlanglijst' : 'Toevoegen aan verlanglijst';
-                        btn.classList.remove('primary', 'danger');
-                        btn.classList.add(now ? 'danger' : 'primary');
-                    } else {
-                        alert(d.message || 'Fout');
-                    }
-                }).catch(function(){ alert('Netwerkfout'); });
-        var btn = document.getElementById('collectionStatusBtn');
-        if (!btn) return;
-        btn.addEventListener('click', function() {
-            var sel = document.getElementById('collectionStatusSelect');
-            var note = document.getElementById('collectionStatusNote');
+        var wishlistBtn = document.getElementById('wishlistToggleBtn');
+        if (wishlistBtn) wishlistBtn.addEventListener('click', function() {
+            var wishlisted = wishlistBtn.getAttribute('data-wishlisted') === 'true';
+            fetch('/api/wishlist/' + wishlistBtn.getAttribute('data-uuid'), {method:wishlisted ? 'DELETE' : 'POST', credentials:'same-origin'})
+                .then(function(r) { return r.json(); }).then(function(d) {
+                    if (d.status !== 'success') { alert(d.message || 'Fout'); return; }
+                    var now = !wishlisted;
+                    wishlistBtn.setAttribute('data-wishlisted', now ? 'true' : 'false');
+                    wishlistBtn.textContent = now ? 'Verwijderen uit verlanglijst' : 'Toevoegen aan verlanglijst';
+                    wishlistBtn.classList.toggle('danger', now); wishlistBtn.classList.toggle('primary', !now);
+                }).catch(function() { alert('Netwerkfout'); });
+        });
+        var statusBtn = document.getElementById('collectionStatusBtn');
+        if (statusBtn) statusBtn.addEventListener('click', function() {
             var msg = document.getElementById('collectionStatusMsg');
-            var uuid = '{{ book.uuid }}';
             msg.textContent = 'Bezig...';
-            fetch('/api/books/' + uuid + '/collection-status', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({status: sel.value, note: note.value})
-            }).then(function(r){ return r.json(); }).then(function(d){
-                msg.textContent = d.message || '';
-                msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error');
-                if (d.status === 'success') setTimeout(function(){ location.reload(); }, 800);
-            }).catch(function(){ msg.textContent = 'Netwerkfout'; msg.className='status-message error'; });
+            fetch('/api/books/' + encodeURIComponent({{ book.uuid | tojson }}) + '/collection-status', {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body:JSON.stringify({status:document.getElementById('collectionStatusSelect').value, note:document.getElementById('collectionStatusNote').value})})
+                .then(function(r) { return r.json(); }).then(function(d) { msg.textContent = d.message || ''; msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error'); if (d.status === 'success') setTimeout(function() { location.reload(); }, 800); })
+                .catch(function() { msg.textContent = 'Netwerkfout'; msg.className = 'status-message error'; });
         });
     })();
     </script>
