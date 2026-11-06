@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Verlanglijst{% endblock %}
+
+{% block content %}
+    <h2>Mijn verlanglijst</h2>
+    {% if items %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Boek</th>
+                        <th>Code</th>
+                        <th>Status</th>
+                        <th>Toegevoegd</th>
+                        <th>Actie</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for it in items %}
+                        <tr>
+                            <td><a href="/books/{{ it.book_uuid }}/">{{ it.name }}</a></td>
+                            <td>{{ it.code or '-' }}</td>
+                            <td><span class="badge {{ it.state }}">{{ {'available':'Beschikbaar','reserved':'Gereserveerd','loaned':'Uitgeleend'}[it.state] or it.state }}</span></td>
+                            <td>{{ it.added_at or '-' }}</td>
+                            <td><button class="wl-remove-btn danger" data-uuid="{{ it.book_uuid }}">Verwijderen</button></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message">Je verlanglijst is leeg. Voeg boeken toe via de boekdetailpagina.</p>
+    {% endif %}
+
+    <script>
+    document.querySelectorAll('.wl-remove-btn').forEach(function(btn){
+        btn.addEventListener('click', function(){
+            var uuid = btn.getAttribute('data-uuid');
+            fetch('/api/wishlist/' + uuid, {method:'DELETE', credentials:'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(d){ if (d.status === 'success') location.reload(); else alert(d.message); })
+                .catch(function(){ alert('Netwerkfout'); });
+        });
+    });
+    </script>
+{% endblock %}
