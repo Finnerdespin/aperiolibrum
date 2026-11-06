@@ -277,3 +277,25 @@ def history_menu():
         pass
 
     return render_template("history/main.html", history=history, active="history")
+
+
+@non_api_routes.route("/vacations/")
+def vacations_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("admin"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    vacations = []
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT id, name, start_date, end_date FROM {0} ORDER BY start_date").format(
+                sql.Identifier("books", library + "_vacations")
+            )
+        )
+        vacations = [{"id": r[0], "name": r[1], "start_date": r[2], "end_date": r[3]} for r in rows]
+    except psycopg.Error as e:
+        logger.exception("Database error")
+
+    return render_template("vacations/main.html", vacations=vacations, active="vacations")
