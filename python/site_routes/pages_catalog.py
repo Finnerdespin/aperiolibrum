@@ -402,3 +402,39 @@ def achievements_menu():
         active_boost=get_active_boost(library, user_uuid),
         active="achievements",
     )
+
+
+@non_api_routes.route("/wishlist/")
+def wishlist_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+
+    library = session["library"]
+    user_uuid = session.get("user")
+    items = []
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT w.id, w.book_uuid, b.name, b.code, b.cover_url, b.state, w.added_at
+                       FROM {0} w JOIN {1} b ON b.uuid = w.book_uuid
+                       WHERE w.user_uuid = %s ORDER BY w.added_at DESC""").format(
+                sql.Identifier("books", library + "_wishlist"),
+                find_table("books", library),
+            ),
+            (user_uuid,),
+        )
+        items = [
+            {
+                "id": r[0],
+                "book_uuid": str(r[1]),
+                "name": r[2],
+                "code": r[3],
+                "cover_url": r[4],
+                "state": r[5],
+                "added_at": r[6].date() if r[6] else None,
+            }
+            for r in rows
+        ]
+    except psycopg.Error as e:
+        logger.exception("Database error bij wishlist_menu")
+
+    return render_template("wishlist/main.html", items=items, active="wishlist")
