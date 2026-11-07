@@ -27,14 +27,16 @@
     };
 
     var state = {
-        period: "monthly",       /* "monthly" | "yearly" */
-        addons: {}               /* feature -> true/false */
+        period: "monthly",
+        addons: {},
+        package: null
     };
 
     var el = {
         addonStep:     document.getElementById("addonStep"),
         addonList:     document.getElementById("addonList"),
         addonEmpty:    document.getElementById("addonEmpty"),
+        packageSelect: document.getElementById("packageSelect"),
         total:         document.getElementById("planTotal"),
         planPer:       document.getElementById("planPer"),
         breakdown:     document.getElementById("planBreakdown"),
@@ -81,9 +83,11 @@
     function perLabel() { return state.period === "yearly" ? "/jaar" : "/maand"; }
 
     function addonTotal() {
-        return availableAddons().reduce(function (sum, f) {
+        var pkgPrice = packagePrice(selectedPackage());
+        var addOnSum = availableAddons().reduce(function (sum, f) {
             return sum + (state.addons[f] ? addonPrice(metaOf(f)) : 0);
         }, 0);
+        return pkgPrice + addOnSum;
     }
 
     function euro(n) {
@@ -93,6 +97,57 @@
 
     /* ---- render: add-ons ---- */
 
+    function packagePrice(pkg) {
+        if (!pkg) return 0;
+        return state.period === "yearly" ? (pkg.yearlyPrice || 0) : (pkg.monthlyPrice || 0);
+    }
+
+    function selectedPackage() {
+        var pkgs = SUBSCRIPTION_CATALOG.packages || [];
+        for (var i = 0; i < pkgs.length; i++) {
+            if (pkgs[i].name === state.package) return pkgs[i];
+        }
+        return null;
+    }
+
+    function packageFeatures() {
+        var pkg = selectedPackage();
+        return pkg ? (pkg.features || []) : [];
+    }
+
+    function renderPackages() {
+        if (!el.packageSelect) return;
+        var pkgs = SUBSCRIPTION_CATALOG.packages || [];
+        el.packageSelect.innerHTML = '<option value="">Geen pakket (alleen basis)</option>';
+        pkgs.forEach(function (pkg) {
+            var opt = document.createElement("option");
+            opt.value = pkg.name;
+            opt.textContent = pkg.label + " (+" + euro(packagePrice(pkg)) + perLabel() + ")";
+            if (state.package === pkg.name) opt.selected = true;
+            el.packageSelect.appendChild(opt);
+        });
+    }
+
+    function applyPackage(name) {
+        // disable addons that were auto-enabled by previous package
+        var prevPkg = null;
+        // just reset all addons first, then enable package features
+        Object.keys(state.addons).forEach(function (f) { state.addons[f] = false; });
+        state.package = name || null;
+        var pkg = selectedPackage();
+        if (pkg) {
+            (pkg.features || []).forEach(function (f) {
+                state.addons[f] = true;
+            });
+        }
+        renderAll();
+    }
+
+    if (el.packageSelect) {
+        el.packageSelect.addEventListener("change", function () {
+            applyPackage(el.packageSelect.value);
+        });
+    }
     function renderAddons() {
         var list = availableAddons();
         el.addonList.innerHTML = "";
@@ -156,6 +211,7 @@
     }
 
     function renderAll() {
+        renderPackages();
         renderAddons();
         renderSummary();
     }
@@ -177,7 +233,12 @@
     /* ---- CTA: aanvraagformulier ---- */
 
     function selectedAddonFeatures() {
-        return availableAddons().filter(function (f) { return state.addons[f]; });
+        var result = availableAddons().filter(function (f) { return state.addons[f]; });
+        // add package features that aren't already in result
+        packageFeatures().forEach(function (f) {
+            if (result.indexOf(f) === -1) result.push(f);
+        });
+        return result;
     }
 
     function periodWord() { return state.period === "yearly" ? "jaarlijks" : "maandelijks"; }
