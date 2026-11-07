@@ -384,25 +384,27 @@
     padding: 1.5rem;
     text-align: center;
     cursor: pointer;
-    transition: transform 0.4s cubic-bezier(0.4,0,0.2,1), opacity 0.4s, box-shadow 0.3s;
+    transition: transform 0.4s cubic-bezier(0.4,0,0.2,1), opacity 0.4s, box-shadow 0.3s, border-color 0.3s;
     background: var(--home-card-bg, #fff);
     border: 2px solid var(--home-line, #e0e0e0);
     box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-    opacity: 0.6;
-    transform: scale(0.85);
+    opacity: 0.7;
+    transform: scale(1);
+    flex: 1;
+    min-width: 0;
 }
 
 .carousel-card.carousel-center {
     opacity: 1;
-    transform: scale(1.05);
+    transform: scale(1);
     border-color: var(--home-accent, #2f6a52);
     box-shadow: 0 8px 24px rgba(47,106,82,0.2);
     z-index: 2;
 }
 
 .carousel-card.carousel-side {
-    opacity: 0.6;
-    transform: scale(0.85);
+    opacity: 0.7;
+    transform: scale(1);
 }
 
 .carousel-card:hover { opacity: 0.9; }
