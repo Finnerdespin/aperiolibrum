@@ -416,7 +416,23 @@
 .carousel-features { font-size: 0.8rem; color: var(--home-muted, #666); }
 .carousel-card .addon-badge { display: inline-block; margin-bottom: 0.5rem; }
 
-#packageDetail { text-align: center; color: var(--home-muted, #666); font-size: 0.9rem; min-height: 1.2rem; }
+.carousel-choose-btn {
+    margin-top: 0.75rem;
+    padding: 8px 20px;
+    background: var(--home-accent, #2f6a52);
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.carousel-choose-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(47,106,82,0.3);
+}
 
 /* ---------- Responsief ---------- */
 
