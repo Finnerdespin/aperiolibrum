@@ -286,16 +286,7 @@ def xp_leaderboard_menu():
 
     library = session["library"]
     user_uuid = session.get("user")
-    league_filter = request.args.get("league", "").strip()
 
-    # League-achievements toekennen op basis van XP (idempotent)
-    try:
-        from python.achievements import award_league_achievements
-        award_league_achievements(library, user_uuid)
-    except Exception:
-        logger.exception("Fout bij toekennen league-achievements")
-
-    # XP per gebruiker: achievements.xp + xp_log.amount
     all_rows = []
     leaders = []
     try:
@@ -313,55 +304,31 @@ def xp_leaderboard_menu():
         )
         for idx, r in enumerate(all_rows, start=1):
             xp = r[2] or 0
-            league = _league_for_xp(xp)
-            if league_filter and league != league_filter:
-                continue
             leaders.append({
                 "rank": idx,
                 "uuid": str(r[0]),
                 "name": r[1],
                 "xp": xp,
                 "level": _level_for_xp(xp),
-                "league": league,
                 "is_me": str(r[0]) == str(user_uuid),
             })
     except psycopg.Error as e:
         logger.exception("Database error bij xp_leaderboard")
 
-    # eigen positie (ongefilterd)
     my_rank = None
     my_xp = 0
-    my_league = None
     for idx, r in enumerate(all_rows, start=1):
         if str(r[0]) == str(user_uuid):
             my_rank = idx
             my_xp = r[2] or 0
-            my_league = _league_for_xp(my_xp)
-
-    leagues = ["Bronze", "Silver", "Gold", "Platinum", "Diamond"]
 
     return render_template(
         "xp_leaderboard/main.html",
         leaders=leaders,
-        leagues=leagues,
-        league_filter=league_filter,
         my_rank=my_rank,
         my_xp=my_xp,
-        my_league=my_league,
         active="xp_leaderboard",
     )
-
-
-def _league_for_xp(xp):
-    if xp >= 1001:
-        return "Diamond"
-    if xp >= 601:
-        return "Platinum"
-    if xp >= 301:
-        return "Gold"
-    if xp >= 101:
-        return "Silver"
-    return "Bronze"
 
 
 def _level_for_xp(xp):
