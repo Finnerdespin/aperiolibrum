@@ -428,12 +428,10 @@ def subscription_catalog():
     packages = []
     try:
         prows = sql_command(
-            "SELECT name, display_name, monthly_pricing, yearly_pricing, features, badge, icon, in_development "
+            "SELECT name, display_name, monthly_pricing, yearly_pricing, features, badge, icon "
             "FROM public.subscription_packages ORDER BY monthly_pricing"
         )
-        for name, display, monthly, yearly, feats, badge, icon, indev in prows:
-            if indev:
-                continue
+        for name, display, monthly, yearly, feats, badge, icon in prows:
             fval = feats
             if isinstance(fval, str):
                 try:

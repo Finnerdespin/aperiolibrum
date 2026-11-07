@@ -23,11 +23,11 @@ def list_packages():
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
     try:
         rows = sql_command(
-            "SELECT name, display_name, monthly_pricing, yearly_pricing, features, badge, icon, in_development "
+            "SELECT name, display_name, monthly_pricing, yearly_pricing, features, badge, icon "
             "FROM public.subscription_packages ORDER BY monthly_pricing"
         )
         items = []
-        for name, display, monthly, yearly, feats, badge, icon, indev in rows:
+        for name, display, monthly, yearly, feats, badge, icon in rows:
             fval = feats
             if isinstance(fval, str):
                 try:
@@ -42,7 +42,6 @@ def list_packages():
                 "features": list(fval) if isinstance(fval, (list, tuple)) else [],
                 "badge": badge,
                 "icon": icon,
-                "in_development": bool(indev),
             })
     except Exception:
         logger.exception("Database error bij list_packages")
@@ -65,7 +64,6 @@ def create_package():
     features = data.get("features") or []
     badge = (data.get("badge") or "").strip() or None
     icon = (data.get("icon") or "package").strip()
-    in_dev = bool(data.get("in_development", False))
 
     if not name or not display_name:
         return jsonify({"status": "fail", "message": "Naam en weergavenaam zijn verplicht"}), 400
@@ -74,9 +72,9 @@ def create_package():
 
     try:
         sql_command(
-            "INSERT INTO public.subscription_packages (name, display_name, monthly_pricing, yearly_pricing, features, badge, icon, in_development) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-            (name, display_name, monthly, yearly, _json.dumps(features), badge, icon, in_dev),
+            "INSERT INTO public.subscription_packages (name, display_name, monthly_pricing, yearly_pricing, features, badge, icon) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (name, display_name, monthly, yearly, _json.dumps(features), badge, icon),
         )
     except Exception:
         logger.exception("Database error bij create_package")
@@ -106,8 +104,6 @@ def update_package(name):
         fields.append("badge = %s"); params.append(data["badge"] or None)
     if "icon" in data:
         fields.append("icon = %s"); params.append(data["icon"])
-    if "in_development" in data:
-        fields.append("in_development = %s"); params.append(bool(data["in_development"]))
 
     if not fields:
         return jsonify({"status": "fail", "message": "Geen velden om bij te werken"}), 400
