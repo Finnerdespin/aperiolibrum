@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}XP Leaderboard{% endblock %}
+
+{% block content %}
+    <h2>XP Leaderboard</h2>
+
+    {% if my_xp is not none %}
+        <div class="widget-card" style="margin-bottom:1rem; max-width:400px;">
+            <div class="widget-value">{{ my_xp }} XP</div>
+            <div class="widget-label">Jouw totaal — rank #{{ my_rank }}</div>
+        </div>
+    {% endif %}
+
+    {% if leaders %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Naam</th>
+                        <th>XP</th>
+                        <th>Level</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in leaders %}
+                        <tr class="{{ 'highlight' if l.is_me }}">
+                            <td>{{ l.rank }}</td>
+                            <td>{{ l.name }}{% if l.is_me %} <em>(jij)</em>{% endif %}</td>
+                            <td>{{ l.xp }}</td>
+                            <td>{{ l.level }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message">Geen deelnemers.</p>
+    {% endif %}
+{% endblock %}
+HTMLEOF
+echo done
