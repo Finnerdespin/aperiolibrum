@@ -445,7 +445,7 @@
     .plan-builder * { transition: none !important; }
 }
 
-.plan-builder .builder-grid:has(#summaryStep[style*="display: none"]) {
+.plan-builder .builder-grid.carousel-full-width {
     grid-template-columns: minmax(0, 1fr);
     max-width: 100%;
 }
