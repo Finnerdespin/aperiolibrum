@@ -62,6 +62,10 @@
     var billingOptsTop = el.billingToggleTop ? el.billingToggleTop.querySelectorAll(".billing-opt") : [];
 
     function metaOf(feature) { return SUBSCRIPTION_CATALOG.features[feature]; }
+    function featureLabel(feature) {
+        var m = metaOf(feature);
+        return m ? m.label : feature;
+    }
 
     function isHidden(feature) {
         var meta = metaOf(feature);
@@ -176,15 +180,13 @@
             var price = state.period === "yearly" ? (pkg.yearlyPrice || 0) : (pkg.monthlyPrice || 0);
 
             card.innerHTML =
-                '<div class="carousel-card-inner">' +
                 '<div class="carousel-badge">' + (pkg.badge ? pkg.badge : '') + '</div>' +
                 '<div class="carousel-icon">' + (ICONS[pkg.icon] || ICONS.sparkles) + '</div>' +
                 '<div class="carousel-name">' + pkg.label + '</div>' +
-                '<div class="carousel-desc">' + ((pkg.features || []).length > 0 ? (pkg.features || []).join(', ') : 'Geen add-ons') + '</div>' +
+                '<div class="carousel-desc">' + ((pkg.features || []).length > 0 ? (pkg.features || []).map(function(f) { return featureLabel(f); }).join(', ') : 'Geen add-ons') + '</div>' +
                 '<div class="carousel-price">' + (isCustom ? 'Kies zelf' : euro(price) + perLabel()) + '</div>' +
-                '<div class="carousel-features">' + (pkg.features || []).map(function(f) { return '• ' + f; }).join('<br>') + '</div>' +
-                (pos === 1 || (n < 3 && idx === state.activeIndex) ? '<button type="button" class="carousel-choose-btn">Kies dit pakket</button>' : '') +
-                '</div>';
+                '<div class="carousel-features">' + (pkg.features || []).map(function(f) { return '• ' + featureLabel(f); }).join('<br>') + '</div>' +
+                (pos === 1 || (n < 3 && idx === state.activeIndex) ? '<button type="button" class="carousel-choose-btn">Kies dit pakket</button>' : '');
 
             card.addEventListener("click", function (e) {
                 if (e.target && e.target.classList && e.target.classList.contains('carousel-choose-btn')) return;
@@ -240,7 +242,7 @@
                 el.packageDetail.innerHTML = "<p>Kies zelf welke add-ons je wilt — alle extra's zijn hieronder beschikbaar.</p>";
             } else {
                 var p = centerItem.data;
-                el.packageDetail.innerHTML = "<p><strong>" + p.label + "</strong> bevat: " + (p.features || []).join(", ") + "</p>";
+                el.packageDetail.innerHTML = "<p><strong>" + p.label + "</strong> bevat: " + (p.features || []).map(function(f) { return featureLabel(f); }).join(", ") + "</p>";
             }
         }
     }
