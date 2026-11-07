@@ -111,11 +111,6 @@ def create_loan():
     award_after_lending(library, user_uuid)
     sync_badge_achievement(library, user_uuid)
     award_loan_xp(library, user_uuid)
-    try:
-        from python.achievements import award_league_achievements
-        award_league_achievements(library, user_uuid)
-    except Exception:
-        logger.exception("Fout bij toekennen league-achievements")
 
     return jsonify({"status": "success", "message": "Boek uitgeleend"}), 200
 
