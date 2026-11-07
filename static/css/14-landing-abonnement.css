@@ -374,7 +374,7 @@
     justify-content: center;
     gap: 16px;
     flex: 1;
-    max-width: 720px;
+    width: 100%;
     min-height: 220px;
     position: relative;
 }
@@ -443,4 +443,9 @@
 
 @media (prefers-reduced-motion: reduce) {
     .plan-builder * { transition: none !important; }
+}
+
+.plan-builder .builder-grid:has(#summaryStep[style*="display: none"]) {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
 }
