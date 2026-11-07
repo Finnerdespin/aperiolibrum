@@ -212,8 +212,23 @@
 }
 
 .quick-links a:hover {
-    background: var(--primary-light);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(8, 64, 102, 0.3);
+.wishlist-btn {
+    background: var(--primary, #2f6a52);
+    color: #fff;
+    border: 1px solid var(--primary, #2f6a52);
+}
+
+.wishlist-btn:hover {
+    background: var(--primary-dark, #1f4a3a);
+}
+
+.wishlist-btn.wishlisted {
+    background: var(--danger, #c0392b);
+    border-color: var(--danger, #c0392b);
+    color: #fff;
+}
+
+.wishlist-btn.wishlisted:hover {
+    background: #a93226;
 }
 

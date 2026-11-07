@@ -51,7 +51,7 @@ def api_books_all():
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code, cover_url, isbn FROM {} ORDER BY name").format(find_table("books", library))
+            sql.SQL("SELECT uuid, name, state, genre, code, cover_url, isbn, collection_status FROM {} ORDER BY name").format(find_table("books", library))
         )
         books = [{
             "uuid": str(r[0]),
@@ -60,6 +60,7 @@ def api_books_all():
             "genre": r[3],
             "cover_url": r[5] or None,
             "isbn": r[6] or None,
+            "collection_status": r[7] or "active",
             **({"code": r[4]} if include_code else {}),
         } for r in rows]
     except Exception:
@@ -385,3 +386,50 @@ def delete_book(book_uuid):
         logger.exception("Cover-opschoning mislukt bij delete_book")
 
     return jsonify({"status": "success", "message": "Boek verwijderd"}), 200
+
+
+@csrf.exempt
+@api_routes.route("/api/books/<book_uuid>/collection-status", methods=["POST"])
+@limiter.limit("30 per minute")
+def update_collection_status(book_uuid):
+    library = session.get("library")
+    role = session.get("user_role")
+    if not library or role not in ("super_owner", "owner", "co-owner", "admin"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    new_status = (data.get("status") or "").strip().lower()
+    note = (data.get("note") or "").strip() or None
+    allowed = {"active", "damaged", "lost", "withdrawn"}
+    if new_status not in allowed:
+        return jsonify({"status": "fail", "message": "Ongeldige status"}), 400
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT collection_status FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            (book_uuid,),
+        )
+        if not rows:
+            return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
+        old_status = rows[0][0] or "active"
+        if old_status == new_status:
+            return jsonify({"status": "success", "message": "Status ongewijzigd"}), 200
+
+        state_rows = sql_command(
+            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            (book_uuid,),
+        )
+        state = state_rows[0][0] if state_rows else None
+        if state == "loaned" and new_status in ("lost", "withdrawn"):
+            return jsonify({"status": "fail", "message": "Boek is nog uitgeleend; eerst terugnemen"}), 400
+
+        sql_transaction([
+            (sql.SQL("UPDATE {0} SET collection_status = %s WHERE uuid = %s").format(find_table("books", library)), (new_status, book_uuid)),
+            (sql.SQL("INSERT INTO {0} (book_uuid, old_status, new_status, changed_by, note) VALUES (%s, %s, %s, %s, %s)").format(
+                sql.Identifier("books", library + "_status_history")), (book_uuid, old_status, new_status, session.get("user"), note)),
+        ])
+    except Exception:
+        logger.exception("Database error bij update_collection_status")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Status bijgewerkt naar %s" % new_status}), 200

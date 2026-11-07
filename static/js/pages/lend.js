@@ -59,6 +59,20 @@ if (SELF_DATA) {
     );
 }
 
+// Auto-select boek vanuit ?book=<uuid> query-param (bv. via QR-code)
+const urlParams = new URLSearchParams(window.location.search);
+const preBookUuid = urlParams.get('book');
+if (preBookUuid) {
+    const preBook = BOOKS_DATA.find(b => b.uuid === preBookUuid);
+    if (preBook) {
+        selectedBook = preBook;
+        const el = document.getElementById('loan-book-selected');
+        if (el) { el.textContent = preBook.name; el.className = 'status-message ok'; }
+        const search = document.getElementById('loan-book-search');
+        if (search) search.value = preBook.name;
+    }
+}
+
 setupAutocomplete(
     document.getElementById('loan-book-search'),
     document.getElementById('loan-book-results'),
