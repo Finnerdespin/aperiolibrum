@@ -136,16 +136,15 @@
                 </div>
 
                 <div class="card" id="addonStep">
-                    <h2>Stel je pakket samen</h2>
-                    <p class="card-sub">Zet de extra's aan die je nodig hebt.</p>
-                    <div id="packageStep" style="margin-bottom:1rem;">
-                        <label for="packageSelect" style="font-weight:600; font-size:0.9rem;">Pakket:</label>
-                        <select id="packageSelect" style="margin-left:8px; padding:6px 10px; border-radius:8px; border:1px solid var(--line,#e0e0e0);">
-                            <option value="">Geen pakket (alleen basis)</option>
-                            <option value="__custom__">Eigen pakket samenstellen</option>
-                        </select>
+                    <h2>Kies je pakket</h2>
+                    <p class="card-sub">Kies een pakket of stel je eigen samen.</p>
+                    <div class="package-carousel" id="packageCarousel">
+                        <button type="button" class="carousel-arrow carousel-prev" id="carouselPrev" aria-label="Vorige">&lsaquo;</button>
+                        <div class="carousel-track" id="carouselTrack"></div>
+                        <button type="button" class="carousel-arrow carousel-next" id="carouselNext" aria-label="Volgende">&rsaquo;</button>
                     </div>
-                    <ul class="addon-list" id="addonList"></ul>
+                    <div id="packageDetail" style="margin-top:1rem;"></div>
+                    <ul class="addon-list" id="addonList" style="display:none;"></ul>
                     <p class="addon-empty invisible" id="addonEmpty">Alle extra's zitten al in dit pakket.</p>
                 </div>
             </div>

@@ -36,7 +36,10 @@
         addonStep:     document.getElementById("addonStep"),
         addonList:     document.getElementById("addonList"),
         addonEmpty:    document.getElementById("addonEmpty"),
-        packageSelect: document.getElementById("packageSelect"),
+        carouselTrack: document.getElementById("carouselTrack"),
+        carouselPrev:  document.getElementById("carouselPrev"),
+        carouselNext:  document.getElementById("carouselNext"),
+        packageDetail: document.getElementById("packageDetail"),
         total:         document.getElementById("planTotal"),
         planPer:       document.getElementById("planPer"),
         breakdown:     document.getElementById("planBreakdown"),
@@ -120,29 +123,90 @@
         return pkg ? (pkg.features || []) : [];
     }
 
-    function renderPackages() {
-        if (!el.packageSelect) return;
-        var pkgs = SUBSCRIPTION_CATALOG.packages || [];
-        el.packageSelect.innerHTML = '<option value="">Geen pakket (alleen basis)</option>';
-        var customOpt = document.createElement("option");
-        customOpt.value = "__custom__";
-        customOpt.textContent = "Eigen pakket samenstellen";
-        if (state.package === "__custom__") customOpt.selected = true;
-        el.packageSelect.appendChild(customOpt);
-        pkgs.forEach(function (pkg) {
-            var opt = document.createElement("option");
-            opt.value = pkg.name;
-            opt.textContent = pkg.label + " (+" + euro(packagePrice(pkg)) + perLabel() + ")";
-            if (state.package === pkg.name) opt.selected = true;
-            el.packageSelect.appendChild(opt);
+    // Alle items in de carousel: pakketten (op prijs) + "Eigen pakket"
+    function allCarouselItems() {
+        var pkgs = (SUBSCRIPTION_CATALOG.packages || []).slice().sort(function (a, b) {
+            return (state.period === "yearly" ? (a.yearlyPrice || 0) : (a.monthlyPrice || 0)) -
+                   (state.period === "yearly" ? (b.yearlyPrice || 0) : (b.monthlyPrice || 0));
         });
+        var items = pkgs.map(function (p) { return { type: "package", data: p }; });
+        items.push({ type: "custom", data: { name: "__custom__", label: "Eigen pakket samenstellen", monthlyPrice: 0, yearlyPrice: 0, features: [], badge: "", icon: "sparkles" } });
+        return items;
+    }
+
+    // state.activeIndex = index of the center/featured card
+    if (typeof state.activeIndex === "undefined") state.activeIndex = 1;
+
+    function renderCarousel() {
+        if (!el.carouselTrack) return;
+        var items = allCarouselItems();
+        if (items.length === 0) return;
+        // clamp
+        if (state.activeIndex < 0) state.activeIndex = 0;
+        if (state.activeIndex >= items.length) state.activeIndex = items.length - 1;
+
+        el.carouselTrack.innerHTML = "";
+        var n = items.length;
+        // show 3: left, center, right (with wrap-around)
+        var indices = [];
+        if (n === 1) indices = [0];
+        else if (n === 2) indices = [0, 1];
+        else {
+            var left = (state.activeIndex - 1 + n) % n;
+            var center = state.activeIndex;
+            var right = (state.activeIndex + 1) % n;
+            indices = [left, center, right];
+        }
+
+        indices.forEach(function (idx, pos) {
+            var item = items[idx];
+            var card = document.createElement("div");
+            card.className = "carousel-card" + (pos === 1 || (n < 3 && idx === state.activeIndex) ? " carousel-center" : " carousel-side");
+            if (pos === 0) card.classList.add("carousel-left");
+            if (pos === 2) card.classList.add("carousel-right");
+
+            var isCustom = item.type === "custom";
+            var pkg = item.data;
+            var price = state.period === "yearly" ? (pkg.yearlyPrice || 0) : (pkg.monthlyPrice || 0);
+
+            card.innerHTML =
+                '<div class="carousel-card-inner">' +
+                (pkg.badge ? '<span class="addon-badge">' + pkg.badge + '</span>' : '') +
+                '<div class="carousel-icon">' + (ICONS[pkg.icon] || ICONS.sparkles) + '</div>' +
+                '<div class="carousel-name">' + pkg.label + '</div>' +
+                '<div class="carousel-price">' + (isCustom ? 'Kies zelf' : euro(price) + perLabel()) + '</div>' +
+                (isCustom ? '' : '<div class="carousel-features">' + (pkg.features || []).length + ' features</div>') +
+                '</div>';
+
+            card.addEventListener("click", function () {
+                if (pos === 1) return; // center: do nothing (already selected)
+                // shift carousel
+                if (pos === 0) state.activeIndex = (state.activeIndex - 1 + n) % n;
+                else state.activeIndex = (state.activeIndex + 1) % n;
+                // apply package
+                var newCenter = items[state.activeIndex];
+                applyPackage(newCenter.type === "custom" ? "__custom__" : newCenter.data.name);
+            });
+
+            el.carouselTrack.appendChild(card);
+        });
+
+        // update detail text
+        if (el.packageDetail) {
+            var centerItem = items[state.activeIndex];
+            if (centerItem.type === "custom") {
+                el.packageDetail.innerHTML = "<p>Kies zelf welke add-ons je wilt — alle extra's zijn hieronder beschikbaar.</p>";
+            } else {
+                var p = centerItem.data;
+                el.packageDetail.innerHTML = "<p><strong>" + p.label + "</strong> bevat: " + (p.features || []).join(", ") + "</p>";
+            }
+        }
     }
 
     function applyPackage(name) {
         Object.keys(state.addons).forEach(function (f) { state.addons[f] = false; });
-        if (name === '__custom__') {
-            state.package = '__custom__';
-            // all addons remain toggleable, none pre-enabled
+        if (name === "__custom__") {
+            state.package = "__custom__";
         } else if (name) {
             state.package = name;
             var pkg = selectedPackage();
@@ -157,10 +221,39 @@
         renderAll();
     }
 
-    if (el.packageSelect) {
-        el.packageSelect.addEventListener("change", function () {
-            applyPackage(el.packageSelect.value);
+    function selectedPackage() {
+        var pkgs = SUBSCRIPTION_CATALOG.packages || [];
+        for (var i = 0; i < pkgs.length; i++) {
+            if (pkgs[i].name === state.package) return pkgs[i];
+        }
+        return null;
+    }
+
+    // navigation arrows
+    if (el.carouselPrev) {
+        el.carouselPrev.addEventListener("click", function () {
+            var items = allCarouselItems();
+            state.activeIndex = (state.activeIndex - 1 + items.length) % items.length;
+            var center = items[state.activeIndex];
+            applyPackage(center.type === "custom" ? "__custom__" : center.data.name);
         });
+    }
+    if (el.carouselNext) {
+        el.carouselNext.addEventListener("click", function () {
+            var items = allCarouselItems();
+            state.activeIndex = (state.activeIndex + 1) % items.length;
+            var center = items[state.activeIndex];
+            applyPackage(center.type === "custom" ? "__custom__" : center.data.name);
+        });
+    }
+
+    // initial: center on the middle package (index 1 if 3+ packages)
+    var initItems = allCarouselItems();
+    if (initItems.length >= 3) state.activeIndex = 1;
+    else state.activeIndex = 0;
+    var initCenter = initItems[state.activeIndex];
+    if (initCenter) {
+        applyPackage(initCenter.type === "custom" ? "__custom__" : initCenter.data.name);
     }
     function renderAddons() {
         var list = availableAddons();
@@ -225,7 +318,7 @@
     }
 
     function renderAll() {
-        renderPackages();
+        renderCarousel();
         renderAddons();
         renderSummary();
     }
