@@ -56,6 +56,18 @@ def create_loan():
     if not book_uuid or not user_uuid:
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
+    # Vakantie: schuif inleverdatum op als die in een vakantieperiode valt
+    try:
+        from python.site_routes.api_vacations import check_vacation_conflict
+        if due_date:
+            from datetime import date as _d
+            dd = _d.fromisoformat(due_date)
+            new_dd = check_vacation_conflict(library, dd)
+            if new_dd != dd:
+                due_date = new_dd.isoformat()
+    except Exception:
+        logger.exception("Vakantie-check mislukt")
+
     if role == "leerkracht" and (not class_name or not subject):
         return jsonify({"status": "fail", "message": "Klas en vak zijn verplicht bij het uitlenen"}), 400
 
@@ -67,12 +79,15 @@ def create_loan():
         expire_reservations(library)
 
         rows = sql_command(
-            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            sql.SQL("SELECT state, collection_status FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if not rows:
             return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
         state = rows[0][0]
+        collection_status = rows[0][1] or "active"
+        if collection_status != "active":
+            return jsonify({"status": "fail", "message": "Dit boek is niet beschikbaar (status: %s)" % collection_status}), 400
         if state == "loaned":
             return jsonify({"status": "fail", "message": "Dit boek is al uitgeleend"}), 400
 

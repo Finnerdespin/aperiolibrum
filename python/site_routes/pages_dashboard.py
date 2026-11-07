@@ -25,10 +25,24 @@ def dashboard_menu():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
-    stats = {"total_books": 0, "loaned_books": 0, "members": 0, "genres": 0, "overdue": 0}
+
+    # Periode-filter (bv. ?period=30d of ?period=90d). Standaard 365 dagen.
+    period_raw = request.args.get("period", "365d").strip()
+    period_days = 365
+    if period_raw.endswith("d"):
+        try:
+            period_days = max(7, min(3650, int(period_raw[:-1])))
+        except ValueError:
+            period_days = 365
+    elif period_raw == "all":
+        period_days = 3650
+
+    stats = {"total_books": 0, "loaned_books": 0, "available_books": 0, "members": 0, "genres": 0, "overdue": 0}
     recent_loans = []
     genre_counts = []
     loans_per_month = []
+    loans_per_week = []
+    popular_books = []
     try:
         rows = sql_command(
             sql.SQL("""SELECT
@@ -44,6 +58,7 @@ def dashboard_menu():
             )
         )
         stats["total_books"], stats["loaned_books"], stats["members"], stats["genres"], stats["overdue"] = rows[0]
+        stats["available_books"] = max(0, stats["total_books"] - stats["loaned_books"])
 
         loan_rows = sql_command(
             sql.SQL("""SELECT b.name, {0}, l.due_date, l.loaned_at
@@ -80,10 +95,37 @@ def dashboard_menu():
         month_rows = sql_command(
             sql.SQL("""SELECT to_char(date_trunc('month', loaned_at), 'YYYY-MM'), COUNT(*)::int
                        FROM {0}
-                       WHERE loaned_at >= date_trunc('month', now()) - interval '11 months'
-                       GROUP BY 1 ORDER BY 1""").format(find_table("loans", library))
+                       WHERE loaned_at >= (CURRENT_DATE - %s::int) AND loaned_at IS NOT NULL
+                       GROUP BY 1 ORDER BY 1""").format(find_table("loans", library)),
+            (period_days,),
         )
         loans_per_month = [{"month": r[0], "count": r[1]} for r in month_rows]
+
+        week_rows = sql_command(
+            sql.SQL("""SELECT to_char(date_trunc('week', loaned_at), 'IYYY-"W"IW'), COUNT(*)::int
+                       FROM {0}
+                       WHERE loaned_at >= (CURRENT_DATE - %s::int) AND loaned_at IS NOT NULL
+                       GROUP BY 1 ORDER BY 1""").format(find_table("loans", library)),
+            (period_days,),
+        )
+        loans_per_week = [{"week": r[0], "count": r[1]} for r in week_rows]
+
+        pop_rows = sql_command(
+            sql.SQL("""SELECT b.name, b.code, COUNT(*)::int
+                       FROM {0} l
+                       JOIN {1} b ON b.uuid = l.book_uuid
+                       WHERE l.loaned_at >= (CURRENT_DATE - %s::int)
+                       GROUP BY b.uuid, b.name, b.code
+                       ORDER BY 3 DESC, b.name
+                       LIMIT 10""").format(
+                find_table("loans", library),
+                find_table("books", library),
+            ),
+            (period_days,),
+        )
+        popular_books = [
+            {"name": r[0], "code": r[1], "count": r[2]} for r in pop_rows
+        ]
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
@@ -94,6 +136,10 @@ def dashboard_menu():
         recent_loans=recent_loans,
         genre_counts=genre_counts,
         loans_per_month=loans_per_month,
+        loans_per_week=loans_per_week,
+        popular_books=popular_books,
+        period=period_raw,
+        period_days=period_days,
         active="dashboard",
     )
 
@@ -338,3 +384,25 @@ def _level_for_xp(xp):
         return get_level_progress(xp).get("level", 1)
     except Exception:
         return 1
+      
+      
+@non_api_routes.route("/vacations/")
+def vacations_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("admin"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    vacations = []
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT id, name, start_date, end_date, vacation_type FROM {0} ORDER BY start_date").format(
+                sql.Identifier("books", library + "_vacations")
+            )
+        )
+        vacations = [{"id": r[0], "name": r[1], "start_date": r[2], "end_date": r[3], "vacation_type": r[4] or "pause"} for r in rows]
+    except psycopg.Error as e:
+        logger.exception("Database error")
+
+    return render_template("vacations/main.html", vacations=vacations, active="vacations")
