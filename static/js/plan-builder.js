@@ -61,9 +61,12 @@
 
     /** Add-ons = koopbaar, niet in ontwikkeling en niet al gratis inbegrepen. */
     function availableAddons() {
+        var pkgFeats = packageFeatures();
         return (SUBSCRIPTION_CATALOG.addons || []).filter(function (f) {
             var meta = metaOf(f);
-            return meta && meta.purchasable && !meta.inDevelopment && !meta.free;
+            if (!meta || meta.inDevelopment || meta.free) return false;
+            if (pkgFeats.indexOf(f) !== -1) return false; // already in package
+            return meta.purchasable;
         });
     }
 
@@ -121,6 +124,11 @@
         if (!el.packageSelect) return;
         var pkgs = SUBSCRIPTION_CATALOG.packages || [];
         el.packageSelect.innerHTML = '<option value="">Geen pakket (alleen basis)</option>';
+        var customOpt = document.createElement("option");
+        customOpt.value = "__custom__";
+        customOpt.textContent = "Eigen pakket samenstellen";
+        if (state.package === "__custom__") customOpt.selected = true;
+        el.packageSelect.appendChild(customOpt);
         pkgs.forEach(function (pkg) {
             var opt = document.createElement("option");
             opt.value = pkg.name;
@@ -131,16 +139,20 @@
     }
 
     function applyPackage(name) {
-        // disable addons that were auto-enabled by previous package
-        var prevPkg = null;
-        // just reset all addons first, then enable package features
         Object.keys(state.addons).forEach(function (f) { state.addons[f] = false; });
-        state.package = name || null;
-        var pkg = selectedPackage();
-        if (pkg) {
-            (pkg.features || []).forEach(function (f) {
-                state.addons[f] = true;
-            });
+        if (name === '__custom__') {
+            state.package = '__custom__';
+            // all addons remain toggleable, none pre-enabled
+        } else if (name) {
+            state.package = name;
+            var pkg = selectedPackage();
+            if (pkg) {
+                (pkg.features || []).forEach(function (f) {
+                    state.addons[f] = true;
+                });
+            }
+        } else {
+            state.package = null;
         }
         renderAll();
     }
