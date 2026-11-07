@@ -196,8 +196,13 @@
                     var centerItem = items[state.activeIndex];
                     applyPackage(centerItem.type === "custom" ? "__custom__" : centerItem.data.name);
                     if (el.addonSection) el.addonSection.style.display = 'block';
+    if (el.addonSection) el.addonSection.style.display = 'block';
                     var summaryStep = document.getElementById('summaryStep');
-                    if (summaryStep) summaryStep.style.display = 'block';
+                    if (summaryStep) {
+                        summaryStep.style.display = 'block';
+                        var grid = summaryStep.closest('.builder-grid');
+                        if (grid) grid.classList.remove('carousel-full-width');
+                    }
                 });
             }
 
@@ -447,6 +452,13 @@
     /* Zonder catalogus (leeg/DB-fout) of zonder de wizard-DOM niets doen, zodat
        de landingspagina niet met JS-fouten blijft zitten. */
     if (!SUBSCRIPTION_CATALOG || !SUBSCRIPTION_CATALOG.features || !el.addonStep) { return; }
+
+    // Initial: summaryStep hidden → carousel full width
+    var _ss = document.getElementById('summaryStep');
+    var _grid = _ss ? _ss.closest('.builder-grid') : null;
+    if (_grid && _ss && _ss.style.display === 'none') {
+        _grid.classList.add('carousel-full-width');
+    }
 
     renderAll();
 })();
