@@ -6,6 +6,17 @@
     <h2>Pakketten beheren</h2>
     <p class="status-message">Beheer abonnementspakketten (super_owner). Pakketten bundelen addons; bibliotheken kunnen een pakket kopen en daarnaast losse addons.</p>
 
+    <div style="margin-bottom:16px; padding:12px; border:1px solid var(--line,#e0e0e0); border-radius:8px;">
+        <h4>Basispakket (altijd inbegrepen)</h4>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label>Weergavenaam: <input type="text" id="baseLabel" style="min-width:160px;"></label>
+            <label>Maandprijs (€): <input type="number" id="baseMonthly" step="0.01" style="width:100px;"></label>
+            <label>Jaarprijs (€): <input type="number" id="baseYearly" step="0.01" style="width:100px;"></label>
+            <button id="baseSaveBtn" class="primary">Opslaan</button>
+        </div>
+        <p id="baseMsg" class="status-message"></p>
+    </div>
+
     <div style="margin-bottom:16px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <button id="pkgAddOpenBtn" class="primary">+ Nieuw pakket</button>
         <input type="text" id="pkgSearch" placeholder="Zoek pakket..." style="padding:6px 10px; border-radius:8px; border:1px solid var(--line,#e0e0e0); min-width:200px;">
@@ -115,6 +126,34 @@
     var CATALOG = {{ catalog | tojson }};
     var allAddons = (CATALOG && CATALOG.addons) || [];
     var allFeatures = (CATALOG && CATALOG.features) || {};
+
+    // Laad basispakket
+    fetch('/api/packages/base', {credentials:'same-origin'})
+        .then(function(r){ return r.json(); })
+        .then(function(d) {
+            if (d.status === 'success' && d.base) {
+                document.getElementById('baseLabel').value = d.base.label || 'Abonnement';
+                document.getElementById('baseMonthly').value = d.base.monthly || 0;
+                document.getElementById('baseYearly').value = d.base.yearly || 0;
+            }
+        }).catch(function(){});
+
+    document.getElementById('baseSaveBtn').addEventListener('click', function() {
+        var msg = document.getElementById('baseMsg');
+        msg.textContent = 'Bezig...';
+        fetch('/api/packages/base', {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                label: document.getElementById('baseLabel').value.trim(),
+                monthly_pricing: parseFloat(document.getElementById('baseMonthly').value) || 0,
+                yearly_pricing: parseFloat(document.getElementById('baseYearly').value) || 0
+            })
+        }).then(function(r){ return r.json(); }).then(function(d){
+            msg.textContent = d.message || '';
+            msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error');
+        }).catch(function(){ msg.textContent = 'Netwerkfout'; msg.className='status-message error'; });
+    });
     var allPackages = [];
 
     function renderAddonPicker(containerId, selectedFeatures) {

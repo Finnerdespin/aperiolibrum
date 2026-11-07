@@ -136,3 +136,53 @@ def delete_package(name):
         logger.exception("Database error bij delete_package")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
     return jsonify({"status": "success", "message": "Pakket verwijderd"}), 200
+
+
+@csrf.exempt
+@api_routes.route("/api/packages/base", methods=["GET"])
+@limiter.limit("30 per minute")
+def get_base_package():
+    if not _is_super_owner():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    try:
+        rows = sql_command(
+            "SELECT display_name, monthly_pricing, yearly_pricing FROM public.subscription_features WHERE feature = 'tier'"
+        )
+        if not rows:
+            return jsonify({"status": "success", "base": {"label": "Abonnement", "monthly": 0, "yearly": 0}}), 200
+        return jsonify({"status": "success", "base": {"label": rows[0][0] or "Abonnement", "monthly": float(rows[0][1] or 0), "yearly": float(rows[0][2] or 0)}}), 200
+    except Exception:
+        logger.exception("Database error bij get_base_package")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+
+@csrf.exempt
+@api_routes.route("/api/packages/base", methods=["PUT"])
+@limiter.limit("10 per minute")
+def update_base_package():
+    if not _is_super_owner():
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    fields = []
+    params = []
+    if "label" in data:
+        fields.append("display_name = %s"); params.append(data["label"])
+    if "monthly_pricing" in data:
+        fields.append("monthly_pricing = %s"); params.append(data["monthly_pricing"])
+    if "yearly_pricing" in data:
+        fields.append("yearly_pricing = %s"); params.append(data["yearly_pricing"])
+
+    if not fields:
+        return jsonify({"status": "fail", "message": "Geen velden om bij te werken"}), 400
+
+    params.append("tier")
+    try:
+        sql_execute(
+            "UPDATE public.subscription_features SET " + ", ".join(fields) + " WHERE feature = %s",
+            tuple(params),
+        )
+    except Exception:
+        logger.exception("Database error bij update_base_package")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+    return jsonify({"status": "success", "message": "Basispakket bijgewerkt"}), 200
