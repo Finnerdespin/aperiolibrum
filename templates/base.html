@@ -37,6 +37,7 @@
             'loans_extend': 'uitlenen', 'kiosk': 'uitlenen',
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
+            'packages': 'beheer',
         } %}
         {%- set active_group = group_of.get(active, '') %}
         {%- set name_parts = (user_name or '').split() %}
@@ -85,6 +86,11 @@
                 {'href': '/genres/', 'icon': 'list', 'label': 'Genres', 'active': active == 'genres'},
                 {'href': '/history/', 'icon': 'history', 'label': 'Historie', 'active': active == 'history'},
             ] %}
+            {%- if session.get('user_role') == 'super_owner' %}
+                {%- set items_beheer = items_beheer + [
+                    {'href': '/packages/', 'icon': 'folder-open', 'label': 'Pakketten', 'active': active == 'packages'},
+                ] %}
+            {%- endif %}
         {%- endif %}
 
         {%- set items_instellingen = [] %}
