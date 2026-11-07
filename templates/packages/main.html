@@ -55,8 +55,6 @@
                     <input type="text" id="addIcon" value="package" style="width:100%;">
                 </div>
             </div>
-            <label style="margin-top:8px; display:block;">In ontwikkeling:</label>
-            <input type="checkbox" id="addInDev">
             <div style="margin-top:12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <strong>Addons in dit pakket:</strong>
@@ -102,8 +100,6 @@
                     <input type="text" id="editIcon" style="width:100%;">
                 </div>
             </div>
-            <label style="margin-top:8px; display:block;">In ontwikkeling:</label>
-            <input type="checkbox" id="editInDev">
             <div style="margin-top:12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <strong>Addons in dit pakket:</strong>
@@ -205,7 +201,7 @@
                     document.getElementById('pkgList').innerHTML = '<p class="status-message">Geen pakketten gevonden.</p>';
                     return;
                 }
-                var html = '<div class="table-wrap"><table><thead><tr><th>Naam</th><th>Weergave</th><th>Maand</th><th>Jaar</th><th>Features</th><th>Badge</th><th>In dev</th><th>Actie</th></tr></thead><tbody>';
+                var html = '<div class="table-wrap"><table><thead><tr><th>Naam</th><th>Weergave</th><th>Maand</th><th>Jaar</th><th>Features</th><th>Badge</th><th>Actie</th></tr></thead><tbody>';
                 filtered.forEach(function(p) {
                     html += '<tr>';
                     html += '<td><strong>' + p.name + '</strong></td>';
@@ -214,7 +210,6 @@
                     html += '<td>€' + p.yearly_pricing.toFixed(2) + '</td>';
                     html += '<td style="font-size:0.8rem;">' + (p.features || []).join(', ') + ' <span style="color:var(--muted,#888);">(' + (p.features||[]).length + ')</span></td>';
                     html += '<td>' + (p.badge || '-') + '</td>';
-                    html += '<td>' + (p.in_development ? '✓' : '-') + '</td>';
                     html += '<td style="white-space:nowrap;">';
                     html += '<button class="pkg-edit-btn primary" data-name="' + p.name + '" style="margin-right:4px;">Bewerken</button>';
                     html += '<button class="pkg-del-btn danger" data-name="' + p.name + '">Verwijderen</button>';
@@ -235,7 +230,6 @@
                         document.getElementById('editYearly').value = pkg.yearly_pricing;
                         document.getElementById('editBadge').value = pkg.badge || '';
                         document.getElementById('editIcon').value = pkg.icon || 'package';
-                        document.getElementById('editInDev').checked = pkg.in_development;
                         renderAddonPicker('editAddonPicker', pkg.features || []);
                         document.getElementById('editMsg').textContent = '';
                         document.getElementById('pkgEditModal').classList.remove('hidden');
@@ -272,7 +266,6 @@
         document.getElementById('addYearly').value = '0';
         document.getElementById('addBadge').value = '';
         document.getElementById('addIcon').value = 'package';
-        document.getElementById('addInDev').checked = false;
         renderAddonPicker('addAddonPicker', []);
         document.getElementById('addMsg').textContent = '';
         document.getElementById('pkgAddModal').classList.remove('hidden');
@@ -291,8 +284,7 @@
             yearly_pricing: parseFloat(document.getElementById('addYearly').value) || 0,
             features: features,
             badge: document.getElementById('addBadge').value.trim() || null,
-            icon: document.getElementById('addIcon').value.trim() || 'package',
-            in_development: document.getElementById('addInDev').checked
+            icon: document.getElementById('addIcon').value.trim() || 'package'
         };
         var msg = document.getElementById('addMsg');
         msg.textContent = 'Bezig...';
@@ -324,8 +316,7 @@
             yearly_pricing: parseFloat(document.getElementById('editYearly').value) || 0,
             features: features,
             badge: document.getElementById('editBadge').value.trim() || null,
-            icon: document.getElementById('editIcon').value.trim() || 'package',
-            in_development: document.getElementById('editInDev').checked
+            icon: document.getElementById('editIcon').value.trim() || 'package'
         };
         var msg = document.getElementById('editMsg');
         msg.textContent = 'Bezig...';

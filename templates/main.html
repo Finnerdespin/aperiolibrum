@@ -138,6 +138,10 @@
                 <div class="card" id="addonStep">
                     <h2>Kies je pakket</h2>
                     <p class="card-sub">Kies een pakket of stel je eigen samen.</p>
+                    <div class="billing-toggle" id="billingToggleTop" role="group" aria-label="Betaalperiode" style="margin-bottom:1rem;">
+                        <button type="button" class="billing-opt is-active" data-period="monthly">Maandelijks</button>
+                        <button type="button" class="billing-opt" data-period="yearly">Jaarlijks</button>
+                    </div>
                     <div class="package-carousel" id="packageCarousel">
                         <button type="button" class="carousel-arrow carousel-prev" id="carouselPrev" aria-label="Vorige">&lsaquo;</button>
                         <div class="carousel-track" id="carouselTrack"></div>
@@ -147,6 +151,9 @@
                     <div id="addonSection" style="display:none;">
                         <ul class="addon-list" id="addonList"></ul>
                         <p class="addon-empty invisible" id="addonEmpty">Alle extra's zitten al in dit pakket.</p>
+                    </div>
+                    <div id="changePackageSection" style="display:none; margin-top:1rem; text-align:center;">
+                        <button type="button" id="changePackageBtn" class="btn btn-sm" style="padding:6px 16px;">Verander pakket</button>
                     </div>
                 </div>
             </div>
