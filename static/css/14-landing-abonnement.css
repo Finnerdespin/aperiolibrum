@@ -65,6 +65,47 @@
 .carousel-price { font-weight: 700; font-size: 1.5rem; color: var(--home-text, #1f1f1f); margin-bottom: 0.25rem; }
 .carousel-price-per { font-size: 0.85rem; color: var(--home-muted, #666); font-weight: 500; }
 
+.carousel-choose-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(47,106,82,0.3);
+}
+
+.package-carousel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 1rem 0;
+    position: relative;
+}
+
+.carousel-track {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    flex: 1;
+    width: 100%;
+    min-height: 220px;
+    position: relative;
+}
+
+.carousel-arrow {
+    background: var(--home-accent, #2f6a52);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.2s, background 0.2s;
+    z-index: 2;
+}
+
+.carousel-arrow:hover { transform: scale(1.1); }
+
 .carousel-choose-btn {
     margin-top: 0.75rem;
     padding: 8px 24px;
