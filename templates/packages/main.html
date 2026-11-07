@@ -6,8 +6,9 @@
     <h2>Pakketten beheren</h2>
     <p class="status-message">Beheer abonnementspakketten (super_owner). Pakketten bundelen addons; bibliotheken kunnen een pakket kopen en daarnaast losse addons.</p>
 
-    <div style="margin-bottom:16px;">
+    <div style="margin-bottom:16px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <button id="pkgAddOpenBtn" class="primary">+ Nieuw pakket</button>
+        <input type="text" id="pkgSearch" placeholder="Zoek pakket..." style="padding:6px 10px; border-radius:8px; border:1px solid var(--line,#e0e0e0); min-width:200px;">
     </div>
 
     <h3>Bestaande pakketten</h3>
@@ -15,26 +16,45 @@
 
     <!-- Add Modal -->
     <div id="pkgAddModal" class="modal-overlay hidden">
-        <div class="member-edit-panel" style="max-width:600px;">
+        <div class="member-edit-panel" style="max-width:640px; max-height:85vh; overflow-y:auto;">
             <h3>Nieuw pakket</h3>
-            <label>Naam (sleutel):</label>
-            <input type="text" id="addName" placeholder="bv. custom_pack">
-            <label>Weergavenaam:</label>
-            <input type="text" id="addDisplay" placeholder="bv. Custom Pakket">
-            <label>Maandprijs:</label>
-            <input type="number" id="addMonthly" step="0.01" value="0">
-            <label>Jaarprijs:</label>
-            <input type="number" id="addYearly" step="0.01" value="0">
-            <label>Badge (optioneel):</label>
-            <input type="text" id="addBadge" placeholder="bv. Populair">
-            <label>Icoon:</label>
-            <input type="text" id="addIcon" value="package">
-            <span style="font-size:0.75rem; color:var(--muted); margin-left:8px;">(vakanties, voorraadcontrole, xp-leaderboard)</span>
-            <label>In ontwikkeling:</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div>
+                    <label>Naam (sleutel):</label>
+                    <input type="text" id="addName" placeholder="bv. custom_pack" style="width:100%;">
+                </div>
+                <div>
+                    <label>Weergavenaam:</label>
+                    <input type="text" id="addDisplay" placeholder="bv. Custom Pakket" style="width:100%;">
+                </div>
+                <div>
+                    <label>Maandprijs (€):</label>
+                    <input type="number" id="addMonthly" step="0.01" value="0" style="width:100%;">
+                </div>
+                <div>
+                    <label>Jaarprijs (€):</label>
+                    <input type="number" id="addYearly" step="0.01" value="0" style="width:100%;">
+                </div>
+                <div>
+                    <label>Badge (optioneel):</label>
+                    <input type="text" id="addBadge" placeholder="bv. Populair" style="width:100%;">
+                </div>
+                <div>
+                    <label>Icoon:</label>
+                    <input type="text" id="addIcon" value="package" style="width:100%;">
+                </div>
+            </div>
+            <label style="margin-top:8px; display:block;">In ontwikkeling:</label>
             <input type="checkbox" id="addInDev">
-            <div style="margin-top:8px;">
-                <strong>Addons in dit pakket:</strong>
-                <div id="addAddonPicker" style="margin-top:6px; display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:4px;"></div>
+            <div style="margin-top:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <strong>Addons in dit pakket:</strong>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" id="addSelectAll" class="btn btn-sm">Alles selecteren</button>
+                        <button type="button" id="addDeselectAll" class="btn btn-sm">Alles deselecteren</button>
+                    </div>
+                </div>
+                <div id="addAddonPicker" style="margin-top:6px; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:4px; max-height:200px; overflow-y:auto; padding:8px; border:1px solid var(--line,#e0e0e0); border-radius:8px;"></div>
             </div>
             <div class="file-actions" style="margin-top:12px;">
                 <button id="addSaveBtn" class="primary">Opslaan</button>
@@ -46,24 +66,42 @@
 
     <!-- Edit Modal -->
     <div id="pkgEditModal" class="modal-overlay hidden">
-        <div class="member-edit-panel" style="max-width:600px;">
+        <div class="member-edit-panel" style="max-width:640px; max-height:85vh; overflow-y:auto;">
             <h3>Pakket bewerken: <span id="editNameLabel"></span></h3>
-            <label>Weergavenaam:</label>
-            <input type="text" id="editDisplay">
-            <label>Maandprijs:</label>
-            <input type="number" id="editMonthly" step="0.01">
-            <label>Jaarprijs:</label>
-            <input type="number" id="editYearly" step="0.01">
-            <label>Badge (optioneel):</label>
-            <input type="text" id="editBadge">
-            <label>Icoon:</label>
-            <input type="text" id="editIcon">
-            <span style="font-size:0.75rem; color:var(--muted); margin-left:8px;">(vakanties, voorraadcontrole, xp-leaderboard)</span>
-            <label>In ontwikkeling:</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div>
+                    <label>Weergavenaam:</label>
+                    <input type="text" id="editDisplay" style="width:100%;">
+                </div>
+                <div></div>
+                <div>
+                    <label>Maandprijs (€):</label>
+                    <input type="number" id="editMonthly" step="0.01" style="width:100%;">
+                </div>
+                <div>
+                    <label>Jaarprijs (€):</label>
+                    <input type="number" id="editYearly" step="0.01" style="width:100%;">
+                </div>
+                <div>
+                    <label>Badge (optioneel):</label>
+                    <input type="text" id="editBadge" style="width:100%;">
+                </div>
+                <div>
+                    <label>Icoon:</label>
+                    <input type="text" id="editIcon" style="width:100%;">
+                </div>
+            </div>
+            <label style="margin-top:8px; display:block;">In ontwikkeling:</label>
             <input type="checkbox" id="editInDev">
-            <div style="margin-top:8px;">
-                <strong>Addons in dit pakket:</strong>
-                <div id="editAddonPicker" style="margin-top:6px; display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:4px;"></div>
+            <div style="margin-top:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <strong>Addons in dit pakket:</strong>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" id="editSelectAll" class="btn btn-sm">Alles selecteren</button>
+                        <button type="button" id="editDeselectAll" class="btn btn-sm">Alles deselecteren</button>
+                    </div>
+                </div>
+                <div id="editAddonPicker" style="margin-top:6px; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:4px; max-height:200px; overflow-y:auto; padding:8px; border:1px solid var(--line,#e0e0e0); border-radius:8px;"></div>
             </div>
             <div class="file-actions" style="margin-top:12px;">
                 <button id="editSaveBtn" class="primary">Opslaan</button>
@@ -77,6 +115,7 @@
     var CATALOG = {{ catalog | tojson }};
     var allAddons = (CATALOG && CATALOG.addons) || [];
     var allFeatures = (CATALOG && CATALOG.features) || {};
+    var allPackages = [];
 
     function renderAddonPicker(containerId, selectedFeatures) {
         var container = document.getElementById(containerId);
@@ -85,13 +124,17 @@
         allAddons.forEach(function(feat) {
             var meta = allFeatures[feat] || {label: feat};
             var label = document.createElement('label');
-            label.style.cssText = 'display:flex; align-items:center; gap:4px; font-size:0.85rem;';
+            label.style.cssText = 'display:flex; align-items:center; gap:4px; font-size:0.85rem; padding:2px 4px; border-radius:4px; cursor:pointer;';
+            label.onmouseover = function(){ label.style.background = 'var(--bg-main,#f4f4f4)'; };
+            label.onmouseout = function(){ label.style.background = ''; };
             var cb = document.createElement('input');
             cb.type = 'checkbox';
             cb.value = feat;
             cb.checked = (selectedFeatures || []).indexOf(feat) !== -1;
             label.appendChild(cb);
-            label.appendChild(document.createTextNode(meta.label || feat));
+            var span = document.createElement('span');
+            span.textContent = meta.label || feat;
+            label.appendChild(span);
             container.appendChild(label);
         });
     }
@@ -104,21 +147,36 @@
         return result;
     }
 
+    function selectAllAddons(containerId, checked) {
+        var container = document.getElementById(containerId);
+        container.querySelectorAll('input[type="checkbox"]').forEach(function(cb) { cb.checked = checked; });
+    }
+
     function loadPackages() {
         fetch('/api/packages', {credentials:'same-origin'})
             .then(function(r){ return r.json(); })
             .then(function(d) {
                 if (d.status !== 'success') { document.getElementById('pkgList').innerHTML = '<p class="status-message error">Kon pakketten niet laden.</p>'; return; }
-                var html = '<div class="table-wrap"><table><thead><tr><th>Naam</th><th>Weergave</th><th>Maand</th><th>Jaar</th><th>Features</th><th>Badge</th><th>Actie</th></tr></thead><tbody>';
-                d.packages.forEach(function(p) {
+                allPackages = d.packages || [];
+                var search = (document.getElementById('pkgSearch').value || '').toLowerCase();
+                var filtered = allPackages.filter(function(p) {
+                    return !search || p.name.toLowerCase().indexOf(search) !== -1 || (p.display_name || '').toLowerCase().indexOf(search) !== -1;
+                });
+                if (filtered.length === 0) {
+                    document.getElementById('pkgList').innerHTML = '<p class="status-message">Geen pakketten gevonden.</p>';
+                    return;
+                }
+                var html = '<div class="table-wrap"><table><thead><tr><th>Naam</th><th>Weergave</th><th>Maand</th><th>Jaar</th><th>Features</th><th>Badge</th><th>In dev</th><th>Actie</th></tr></thead><tbody>';
+                filtered.forEach(function(p) {
                     html += '<tr>';
-                    html += '<td>' + p.name + '</td>';
+                    html += '<td><strong>' + p.name + '</strong></td>';
                     html += '<td>' + p.display_name + '</td>';
                     html += '<td>€' + p.monthly_pricing.toFixed(2) + '</td>';
                     html += '<td>€' + p.yearly_pricing.toFixed(2) + '</td>';
-                    html += '<td>' + (p.features || []).join(', ') + '</td>';
+                    html += '<td style="font-size:0.8rem;">' + (p.features || []).join(', ') + ' <span style="color:var(--muted,#888);">(' + (p.features||[]).length + ')</span></td>';
                     html += '<td>' + (p.badge || '-') + '</td>';
-                    html += '<td>';
+                    html += '<td>' + (p.in_development ? '✓' : '-') + '</td>';
+                    html += '<td style="white-space:nowrap;">';
                     html += '<button class="pkg-edit-btn primary" data-name="' + p.name + '" style="margin-right:4px;">Bewerken</button>';
                     html += '<button class="pkg-del-btn danger" data-name="' + p.name + '">Verwijderen</button>';
                     html += '</td>';
@@ -130,21 +188,18 @@
                 document.querySelectorAll('.pkg-edit-btn').forEach(function(btn) {
                     btn.addEventListener('click', function() {
                         var name = btn.getAttribute('data-name');
-                        fetch('/api/packages', {credentials:'same-origin'})
-                            .then(function(r){ return r.json(); })
-                            .then(function(d) {
-                                var pkg = d.packages.find(function(p){ return p.name === name; });
-                                if (!pkg) return;
-                                document.getElementById('editNameLabel').textContent = pkg.name;
-                                document.getElementById('editDisplay').value = pkg.display_name;
-                                document.getElementById('editMonthly').value = pkg.monthly_pricing;
-                                document.getElementById('editYearly').value = pkg.yearly_pricing;
-                                document.getElementById('editBadge').value = pkg.badge || '';
-                                document.getElementById('editIcon').value = pkg.icon || 'package';
-                                document.getElementById('editInDev').checked = pkg.in_development;
-                                renderAddonPicker('editAddonPicker', pkg.features || []);
-                                document.getElementById('pkgEditModal').classList.remove('hidden');
-                            });
+                        var pkg = allPackages.find(function(p){ return p.name === name; });
+                        if (!pkg) return;
+                        document.getElementById('editNameLabel').textContent = pkg.name;
+                        document.getElementById('editDisplay').value = pkg.display_name;
+                        document.getElementById('editMonthly').value = pkg.monthly_pricing;
+                        document.getElementById('editYearly').value = pkg.yearly_pricing;
+                        document.getElementById('editBadge').value = pkg.badge || '';
+                        document.getElementById('editIcon').value = pkg.icon || 'package';
+                        document.getElementById('editInDev').checked = pkg.in_development;
+                        renderAddonPicker('editAddonPicker', pkg.features || []);
+                        document.getElementById('editMsg').textContent = '';
+                        document.getElementById('pkgEditModal').classList.remove('hidden');
                     });
                 });
 
@@ -160,6 +215,15 @@
             })
             .catch(function(){ document.getElementById('pkgList').innerHTML = '<p class="status-message error">Netwerkfout.</p>'; });
     }
+
+    // Search filter
+    document.getElementById('pkgSearch').addEventListener('input', function() { loadPackages(); });
+
+    // Select all / deselect all
+    document.getElementById('addSelectAll').addEventListener('click', function() { selectAllAddons('addAddonPicker', true); });
+    document.getElementById('addDeselectAll').addEventListener('click', function() { selectAllAddons('addAddonPicker', false); });
+    document.getElementById('editSelectAll').addEventListener('click', function() { selectAllAddons('editAddonPicker', true); });
+    document.getElementById('editDeselectAll').addEventListener('click', function() { selectAllAddons('editAddonPicker', false); });
 
     // Add modal
     document.getElementById('pkgAddOpenBtn').addEventListener('click', function() {
@@ -239,18 +303,6 @@
             }
         }).catch(function(){ msg.textContent = 'Netwerkfout'; msg.className='status-message error'; });
     });
-
-    // Need subscription catalog endpoint for addon list
-    // Fetch it from the landing page catalog or a dedicated endpoint
-    fetch('/api/subscription-catalog', {credentials:'same-origin'})
-        .then(function(r){ return r.json(); })
-        .then(function(d) {
-            if (d.status === 'success' && d.catalog) {
-                allAddons = d.catalog.addons || [];
-                allFeatures = d.catalog.features || {};
-            }
-            loadPackages();
-        }).catch(function(){ loadPackages(); });
 
     // Start
     loadPackages();
