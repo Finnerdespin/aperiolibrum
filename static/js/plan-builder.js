@@ -177,12 +177,13 @@
 
             card.innerHTML =
                 '<div class="carousel-card-inner">' +
-                (pkg.badge ? '<span class="addon-badge">' + pkg.badge + '</span>' : '') +
+                '<div class="carousel-badge">' + (pkg.badge ? pkg.badge : '') + '</div>' +
                 '<div class="carousel-icon">' + (ICONS[pkg.icon] || ICONS.sparkles) + '</div>' +
                 '<div class="carousel-name">' + pkg.label + '</div>' +
+                '<div class="carousel-desc">' + ((pkg.features || []).length > 0 ? (pkg.features || []).join(', ') : 'Geen add-ons') + '</div>' +
                 '<div class="carousel-price">' + (isCustom ? 'Kies zelf' : euro(price) + perLabel()) + '</div>' +
-                (isCustom ? '' : '<div class="carousel-features">' + (pkg.features || []).length + ' features</div>') +
-                (pos === 1 || (n < 3 && idx === state.activeIndex) ? '<button type="button" class="carousel-choose-btn">Kies deze</button>' : '') +
+                '<div class="carousel-features">' + (pkg.features || []).map(function(f) { return '• ' + f; }).join('<br>') + '</div>' +
+                (pos === 1 || (n < 3 && idx === state.activeIndex) ? '<button type="button" class="carousel-choose-btn">Kies dit pakket</button>' : '') +
                 '</div>';
 
             card.addEventListener("click", function (e) {
@@ -193,13 +194,16 @@
                 else state.activeIndex = (state.activeIndex + 1) % n;
                 var newCenter = items[state.activeIndex];
                 applyPackage(newCenter.type === "custom" ? "__custom__" : newCenter.data.name);
-                // Toon addon sectie en samenvatting na pakketselectie via zijkant
+                // Toon addon sectie, verberg carousel
                 if (el.addonSection) el.addonSection.style.display = 'block';
+                if (el.carouselTrack) el.carouselTrack.style.display = 'none';
+                if (el.carouselPrev) el.carouselPrev.style.display = 'none';
+                if (el.carouselNext) el.carouselNext.style.display = 'none';
                 var summaryStep2 = document.getElementById('summaryStep');
                 if (summaryStep2) {
-                    summaryStep2.style.display = 'block';
+                    summaryStep2.style.display = 'none';
                     var grid2 = summaryStep2.closest('.builder-grid');
-                    if (grid2) grid2.classList.remove('carousel-full-width');
+                    if (grid2) grid2.classList.add('carousel-full-width');
                 }
                 var changePkg2 = document.getElementById('changePackageSection');
                 if (changePkg2) changePkg2.style.display = 'block';
@@ -213,11 +217,13 @@
                     applyPackage(centerItem.type === "custom" ? "__custom__" : centerItem.data.name);
                     if (el.addonSection) el.addonSection.style.display = 'block';
                     if (el.carouselTrack) el.carouselTrack.style.display = 'none';
+                    if (el.carouselPrev) el.carouselPrev.style.display = 'none';
+                    if (el.carouselNext) el.carouselNext.style.display = 'none';
                     var summaryStep = document.getElementById('summaryStep');
                     if (summaryStep) {
-                        summaryStep.style.display = 'block';
+                        summaryStep.style.display = 'none';
                         var grid = summaryStep.closest('.builder-grid');
-                        if (grid) grid.classList.remove('carousel-full-width');
+                        if (grid) grid.classList.add('carousel-full-width');
                     }
                     var changePkg = document.getElementById('changePackageSection');
                     if (changePkg) changePkg.style.display = 'block';
@@ -283,13 +289,15 @@
         });
     }
 
-    // "Verander pakket" knop: toon carousel weer en verberg samenvatting
+    // "Verander pakket" knop: toon carousel weer en verberg samenvatting/addons
     var changePkgBtn = document.getElementById("changePackageBtn");
     if (changePkgBtn) {
         changePkgBtn.addEventListener("click", function () {
             state.package = null;
             Object.keys(state.addons).forEach(function (f) { state.addons[f] = false; });
             if (el.carouselTrack) el.carouselTrack.style.display = 'block';
+            if (el.carouselPrev) el.carouselPrev.style.display = 'block';
+            if (el.carouselNext) el.carouselNext.style.display = 'block';
             var addonSection = document.getElementById('addonSection');
             if (addonSection) addonSection.style.display = 'none';
             var changePkg = document.getElementById('changePackageSection');
