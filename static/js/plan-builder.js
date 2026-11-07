@@ -25,7 +25,7 @@
         sparkles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>',
         vakanties: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 19.5a1 1 0 0 0 1.73.44l2.83-2.83a1 1 0 0 1 1.42 1.17l-1.06 2.05a1 1 0 0 1-.32.78l-3.5 2.5a1 1 0 0 1-1.64-.58l-2.83 2.83a1 1 0 0 1-.7-.31l1.96-3.37Z"/><circle cx="8.5" cy="8.5" r="3"/><path d="M15.5 19.5a1 1 0 0 0 1.73.44l2.83-2.83a1 1 0 0 1 1.42 1.17l-1.06 2.05a1 1 0 0 1-.32.78l-3.5 2.5a1 1 0 0 1-1.64-.58l-2.83 2.83a1 1 0 0 1-.7-.31l1.96-3.37Z"/></svg>',
         voorraadcontrole: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2" ry="2"/><rect x="5" y="10" width="14" height="6" rx="1" ry="1"/><rect x="9" y="10" width="14" height="6" rx="1" ry="1"/><rect x="13" y="10" width="14" height="6" rx="1" ry="1"/></svg>',
-        xp-leaderboard: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l12-9L6 9Z"/><path d="M6 15h12"/><path d="M12 9v6l6-3"/></svg>',
+        'xp-leaderboard': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l12-9L6 9Z"/><path d="M6 15h12"/><path d="M12 9v6l6-3"/></svg>',
         check:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>'
     };
 
@@ -50,6 +50,7 @@
         includedList:  document.getElementById("includedList"),
         cta:           document.getElementById("planCta"),
         billingToggle: document.getElementById("billingToggle"),
+        billingToggleTop: document.getElementById("billingToggleTop"),
         modal:         document.getElementById("requestModal"),
         modalRecap:    document.getElementById("modalRecap"),
         form:          document.getElementById("requestForm"),
@@ -58,6 +59,7 @@
         toast:         document.getElementById("toast")
     };
     var billingOpts = el.billingToggle ? el.billingToggle.querySelectorAll(".billing-opt") : [];
+    var billingOptsTop = el.billingToggleTop ? el.billingToggleTop.querySelectorAll(".billing-opt") : [];
 
     function metaOf(feature) { return SUBSCRIPTION_CATALOG.features[feature]; }
 
@@ -191,6 +193,16 @@
                 else state.activeIndex = (state.activeIndex + 1) % n;
                 var newCenter = items[state.activeIndex];
                 applyPackage(newCenter.type === "custom" ? "__custom__" : newCenter.data.name);
+                // Toon addon sectie en samenvatting na pakketselectie via zijkant
+                if (el.addonSection) el.addonSection.style.display = 'block';
+                var summaryStep2 = document.getElementById('summaryStep');
+                if (summaryStep2) {
+                    summaryStep2.style.display = 'block';
+                    var grid2 = summaryStep2.closest('.builder-grid');
+                    if (grid2) grid2.classList.remove('carousel-full-width');
+                }
+                var changePkg2 = document.getElementById('changePackageSection');
+                if (changePkg2) changePkg2.style.display = 'block';
             });
 
             var chooseBtn = card.querySelector('.carousel-choose-btn');
@@ -200,12 +212,15 @@
                     var centerItem = items[state.activeIndex];
                     applyPackage(centerItem.type === "custom" ? "__custom__" : centerItem.data.name);
                     if (el.addonSection) el.addonSection.style.display = 'block';
+                    if (el.carouselTrack) el.carouselTrack.style.display = 'none';
                     var summaryStep = document.getElementById('summaryStep');
                     if (summaryStep) {
                         summaryStep.style.display = 'block';
                         var grid = summaryStep.closest('.builder-grid');
                         if (grid) grid.classList.remove('carousel-full-width');
                     }
+                    var changePkg = document.getElementById('changePackageSection');
+                    if (changePkg) changePkg.style.display = 'block';
                 });
             }
 
@@ -265,6 +280,27 @@
             state.activeIndex = (state.activeIndex + 1) % items.length;
             var center = items[state.activeIndex];
             applyPackage(center.type === "custom" ? "__custom__" : center.data.name);
+        });
+    }
+
+    // "Verander pakket" knop: toon carousel weer en verberg samenvatting
+    var changePkgBtn = document.getElementById("changePackageBtn");
+    if (changePkgBtn) {
+        changePkgBtn.addEventListener("click", function () {
+            state.package = null;
+            Object.keys(state.addons).forEach(function (f) { state.addons[f] = false; });
+            if (el.carouselTrack) el.carouselTrack.style.display = 'block';
+            var addonSection = document.getElementById('addonSection');
+            if (addonSection) addonSection.style.display = 'none';
+            var changePkg = document.getElementById('changePackageSection');
+            if (changePkg) changePkg.style.display = 'none';
+            var summaryStep = document.getElementById('summaryStep');
+            if (summaryStep) {
+                summaryStep.style.display = 'none';
+                var grid = summaryStep.closest('.builder-grid');
+                if (grid) grid.classList.add('carousel-full-width');
+            }
+            renderCarousel();
         });
     }
 
@@ -351,10 +387,16 @@
         Array.prototype.forEach.call(billingOpts, function (b) {
             b.classList.toggle("is-active", b.getAttribute("data-period") === state.period);
         });
+        Array.prototype.forEach.call(billingOptsTop, function (b) {
+            b.classList.toggle("is-active", b.getAttribute("data-period") === state.period);
+        });
         renderAll();
     }
 
     Array.prototype.forEach.call(billingOpts, function (b) {
+        b.addEventListener("click", function () { setPeriod(b.getAttribute("data-period")); });
+    });
+    Array.prototype.forEach.call(billingOptsTop, function (b) {
         b.addEventListener("click", function () { setPeriod(b.getAttribute("data-period")); });
     });
 
