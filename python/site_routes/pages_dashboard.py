@@ -290,7 +290,7 @@ def packages_menu():
     if not is_allowed_to("super_owner"):
         return redirect(url_for("non_api_routes.books_menu"))
 
-    return render_template("packages/main.html", active="packages")
+    return render_template("packages/main.html", active="packages", catalog=subscription_catalog())
 
 
 @non_api_routes.route("/secret-links/")
