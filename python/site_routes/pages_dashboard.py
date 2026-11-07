@@ -291,3 +291,12 @@ def packages_menu():
         return redirect(url_for("non_api_routes.books_menu"))
 
     return render_template("packages/main.html", active="packages")
+
+
+@non_api_routes.route("/secret-links/")
+def secret_links_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if session.get("user_role") != "super_owner":
+        return redirect(url_for("non_api_routes.books_menu"))
+    return render_template("secret_links/main.html", active="secret_links")

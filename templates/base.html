@@ -37,7 +37,7 @@
             'loans_extend': 'uitlenen', 'kiosk': 'uitlenen',
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
-            'packages': 'beheer',
+            'packages': 'superbeheer', 'secret_links': 'superbeheer',
         } %}
         {%- set active_group = group_of.get(active, '') %}
         {%- set name_parts = (user_name or '').split() %}
@@ -86,11 +86,6 @@
                 {'href': '/genres/', 'icon': 'list', 'label': 'Genres', 'active': active == 'genres'},
                 {'href': '/history/', 'icon': 'history', 'label': 'Historie', 'active': active == 'history'},
             ] %}
-            {%- if session.get('user_role') == 'super_owner' %}
-                {%- set items_beheer = items_beheer + [
-                    {'href': '/packages/', 'icon': 'folder-open', 'label': 'Pakketten', 'active': active == 'packages'},
-                ] %}
-            {%- endif %}
         {%- endif %}
 
         {%- set items_instellingen = [] %}
@@ -130,6 +125,13 @@
                 {%- endif %}
                 {%- if is_admin %}
                     {{ nav.nav_group('beheer', 'Beheer', items_beheer, active_group == 'beheer') }}
+                {%- endif %}
+                {%- if session.get('user_role') == 'super_owner' %}
+                    {%- set items_superbeheer = [
+                        {'href': '/packages/', 'icon': 'folder-open', 'label': 'Pakketten', 'active': active == 'packages'},
+                        {'href': '/secret-links/', 'icon': 'lock', 'label': 'Geheime links', 'active': active == 'secret_links'},
+                    ] %}
+                    {{ nav.nav_group('superbeheer', 'Superbeheer', items_superbeheer, active_group == 'superbeheer') }}
                 {%- endif %}
                 {{ nav.nav_group('instellingen', 'Instellingen', items_instellingen, active_group == 'instellingen') }}
             </nav>

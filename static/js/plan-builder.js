@@ -84,7 +84,9 @@
 
     function addonTotal() {
         var pkgPrice = packagePrice(selectedPackage());
+        var pkgFeats = packageFeatures();
         var addOnSum = availableAddons().reduce(function (sum, f) {
+            if (pkgFeats.indexOf(f) !== -1) return sum; // already in package, don't double-charge
             return sum + (state.addons[f] ? addonPrice(metaOf(f)) : 0);
         }, 0);
         return pkgPrice + addOnSum;
