@@ -23,6 +23,8 @@ def dashboard_menu():
         return redirect(url_for("non_api_routes.home"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
+    if not subscription_allows("statistieken"):
+        return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
     stats = {"total_books": 0, "loaned_books": 0, "members": 0, "genres": 0, "overdue": 0}
@@ -101,6 +103,8 @@ def dashboard_menu():
 def reservations_menu():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("reserveringen"):
+        return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
     user_uuid = session.get("user")
@@ -277,3 +281,13 @@ def history_menu():
         pass
 
     return render_template("history/main.html", history=history, active="history")
+
+
+@non_api_routes.route("/packages/")
+def packages_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("super_owner"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    return render_template("packages/main.html", active="packages")

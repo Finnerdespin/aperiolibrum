@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Pakketten beheren{% endblock %}
+
+{% block content %}
+    <h2>Pakketten beheren</h2>
+    <p class="status-message">Beheer abonnementspakketten (super_owner). Pakketten bundelen addons; bibiotheken kunnen een pakket kopen en daarnaast losse addons.</p>
+
+    <div style="margin-bottom:16px; padding:12px; border:1px solid var(--line,#e0e0e0); border-radius:8px;">
+        <h4>Nieuw pakket</h4>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="pkgName" placeholder="Sleutel (bv. custom_pack)" style="min-width:160px;">
+            <input type="text" id="pkgDisplay" placeholder="Weergavenaam" style="min-width:160px;">
+            <input type="number" id="pkgMonthly" placeholder="Maandprijs" step="0.01" style="width:100px;">
+            <input type="number" id="pkgYearly" placeholder="Jaarprijs" step="0.01" style="width:100px;">
+            <input type="text" id="pkgFeatures" placeholder="Features (komma-gescheiden)" style="min-width:200px;">
+            <input type="text" id="pkgBadge" placeholder="Badge (optioneel)" style="width:120px;">
+            <button id="pkgAddBtn" class="primary">Toevoegen</button>
+        </div>
+        <p id="pkgMsg" class="status-message"></p>
+    </div>
+
+    <h3>Bestaande pakketten</h3>
+    <div id="pkgList"><p class="status-message">Laden...</p></div>
+
+    <script>
+    function loadPackages() {
+        fetch('/api/packages', {credentials:'same-origin'})
+            .then(function(r){ return r.json(); })
+            .then(function(d) {
+                if (d.status !== 'success') { document.getElementById('pkgList').innerHTML = '<p class="status-message error">Kon pakketten niet laden.</p>'; return; }
+                var html = '<div class="table-wrap"><table><thead><tr><th>Naam</th><th>Weergave</th><th>Maand</th><th>Jaar</th><th>Features</th><th>Badge</th><th>Actie</th></tr></thead><tbody>';
+                d.packages.forEach(function(p) {
+                    html += '<tr>';
+                    html += '<td>' + p.name + '</td>';
+                    html += '<td>' + p.display_name + '</td>';
+                    html += '<td>€' + p.monthly_pricing.toFixed(2) + '</td>';
+                    html += '<td>€' + p.yearly_pricing.toFixed(2) + '</td>';
+                    html += '<td>' + (p.features || []).join(', ') + '</td>';
+                    html += '<td>' + (p.badge || '-') + '</td>';
+                    html += '<td><button class="pkg-del-btn danger" data-name="' + p.name + '">Verwijderen</button></td>';
+                    html += '</tr>';
+                });
+                html += '</tbody></table></div>';
+                document.getElementById('pkgList').innerHTML = html;
+                document.querySelectorAll('.pkg-del-btn').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        if (!confirm('Pakket verwijderen?')) return;
+                        fetch('/api/packages/' + btn.getAttribute('data-name'), {method:'DELETE', credentials:'same-origin'})
+                            .then(function(r){ return r.json(); })
+                            .then(function(d){ if (d.status === 'success') loadPackages(); else alert(d.message); })
+                            .catch(function(){ alert('Netwerkfout'); });
+                    });
+                });
+            })
+            .catch(function(){ document.getElementById('pkgList').innerHTML = '<p class="status-message error">Netwerkfout.</p>'; });
+    }
+
+    document.getElementById('pkgAddBtn').addEventListener('click', function() {
+        var name = document.getElementById('pkgName').value.trim();
+        var display = document.getElementById('pkgDisplay').value.trim();
+        var monthly = parseFloat(document.getElementById('pkgMonthly').value) || 0;
+        var yearly = parseFloat(document.getElementById('pkgYearly').value) || 0;
+        var features = document.getElementById('pkgFeatures').value.split(',').map(function(s){ return s.trim(); }).filter(function(s){ return s; });
+        var badge = document.getElementById('pkgBadge').value.trim() || null;
+        var msg = document.getElementById('pkgMsg');
+        msg.textContent = 'Bezig...';
+        fetch('/api/packages', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name: name, display_name: display, monthly_pricing: monthly, yearly_pricing: yearly, features: features, badge: badge})
+        }).then(function(r){ return r.json(); }).then(function(d){
+            msg.textContent = d.message || '';
+            msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error');
+            if (d.status === 'success') { loadPackages(); }
+        }).catch(function(){ msg.textContent = 'Netwerkfout'; msg.className='status-message error'; });
+    });
+
+    loadPackages();
+    </script>
+{% endblock %}

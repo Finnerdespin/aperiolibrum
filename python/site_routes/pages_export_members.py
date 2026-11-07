@@ -19,6 +19,8 @@ from ._constants import *
 def export_members():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("exports"):
+        return redirect(url_for("non_api_routes.books_menu"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
@@ -58,6 +60,8 @@ def export_members():
 def export_members_json():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("exports"):
+        return redirect(url_for("non_api_routes.books_menu"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
@@ -98,6 +102,8 @@ def export_members_json():
 def export_members_pdf():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("exports"):
+        return redirect(url_for("non_api_routes.books_menu"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
