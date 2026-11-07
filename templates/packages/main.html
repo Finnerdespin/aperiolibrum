@@ -163,16 +163,18 @@
         allAddons.forEach(function(feat) {
             var meta = allFeatures[feat] || {label: feat};
             var label = document.createElement('label');
-            label.style.cssText = 'display:flex; align-items:center; gap:4px; font-size:0.85rem; padding:2px 4px; border-radius:4px; cursor:pointer;';
+            label.style.cssText = 'display:flex; align-items:center; gap:6px; font-size:0.85rem; padding:3px 4px; border-radius:4px; cursor:pointer; width:100%;';
             label.onmouseover = function(){ label.style.background = 'var(--bg-main,#f4f4f4)'; };
             label.onmouseout = function(){ label.style.background = ''; };
             var cb = document.createElement('input');
             cb.type = 'checkbox';
             cb.value = feat;
             cb.checked = (selectedFeatures || []).indexOf(feat) !== -1;
+            cb.style.cssText = 'margin:0; flex-shrink:0;';
             label.appendChild(cb);
             var span = document.createElement('span');
             span.textContent = meta.label || feat;
+            span.style.cssText = 'flex:1;';
             label.appendChild(span);
             container.appendChild(label);
         });
