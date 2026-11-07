@@ -186,10 +186,11 @@
             card.addEventListener("click", function (e) {
                 if (e.target && e.target.classList && e.target.classList.contains('carousel-choose-btn')) return;
                 if (pos === 1) return; // center: do nothing on card click (use button)
-                // shift carousel
+                // shift carousel en selecteer nieuw middelste pakket
                 if (pos === 0) state.activeIndex = (state.activeIndex - 1 + n) % n;
                 else state.activeIndex = (state.activeIndex + 1) % n;
-                renderCarousel();
+                var newCenter = items[state.activeIndex];
+                applyPackage(newCenter.type === "custom" ? "__custom__" : newCenter.data.name);
             });
 
             var chooseBtn = card.querySelector('.carousel-choose-btn');
@@ -199,7 +200,6 @@
                     var centerItem = items[state.activeIndex];
                     applyPackage(centerItem.type === "custom" ? "__custom__" : centerItem.data.name);
                     if (el.addonSection) el.addonSection.style.display = 'block';
-    if (el.addonSection) el.addonSection.style.display = 'block';
                     var summaryStep = document.getElementById('summaryStep');
                     if (summaryStep) {
                         summaryStep.style.display = 'block';
