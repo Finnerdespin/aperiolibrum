@@ -37,6 +37,7 @@
             'loans_extend': 'uitlenen', 'kiosk': 'uitlenen',
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
+            'xp_leaderboard': 'bibliotheek',
             'vacations': 'beheer',
             'wishlist': 'bibliotheek',
         } %}
@@ -47,6 +48,8 @@
         {%- set items_bibliotheek = [
             {'href': '/books/', 'icon': 'book', 'label': 'Boeken', 'active': active == 'books'},
             {'href': '/reservations/', 'icon': 'calendar', 'label': 'Jouw reservaties', 'active': active == 'reservations'},
+            {'href': '/xp-leaderboard/', 'icon': 'trophy', 'label': 'XP Leaderboard', 'active': active == 'xp_leaderboard'},
+            {'href': '/achievements/', 'icon': 'star', 'label': 'Prestaties', 'active': active == 'achievements'},
             {'href': '/wishlist/', 'icon': 'heart', 'label': 'Verlanglijst', 'active': active == 'wishlist'},
             {'href': '/achievements/', 'icon': 'trophy', 'label': 'Prestaties', 'active': active == 'achievements'},
         ] %}

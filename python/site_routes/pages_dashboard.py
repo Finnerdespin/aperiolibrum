@@ -325,6 +325,67 @@ def history_menu():
     return render_template("history/main.html", history=history, active="history")
 
 
+@non_api_routes.route("/xp-leaderboard/")
+def xp_leaderboard_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+
+    library = session["library"]
+    user_uuid = session.get("user")
+
+    all_rows = []
+    leaders = []
+    try:
+        all_rows = sql_command(
+            sql.SQL("""SELECT u.uuid, {0}, COALESCE(a.xp_sum, 0) + COALESCE(x.xp_sum, 0) AS total_xp
+                       FROM {1} u
+                       LEFT JOIN (SELECT user_uuid, COALESCE(SUM(xp), 0)::int AS xp_sum FROM {2} GROUP BY user_uuid) a ON a.user_uuid = u.uuid
+                       LEFT JOIN (SELECT user_uuid, COALESCE(SUM(amount), 0)::int AS xp_sum FROM {3} GROUP BY user_uuid) x ON x.user_uuid = u.uuid
+                       ORDER BY total_xp DESC, u.first_name, u.last_name""").format(
+                full_name_sql(),
+                find_table("db_users", library),
+                sql.Identifier("achievements", library),
+                find_table("xp_log", library),
+            )
+        )
+        for idx, r in enumerate(all_rows, start=1):
+            xp = r[2] or 0
+            leaders.append({
+                "rank": idx,
+                "uuid": str(r[0]),
+                "name": r[1],
+                "xp": xp,
+                "level": _level_for_xp(xp),
+                "is_me": str(r[0]) == str(user_uuid),
+            })
+    except psycopg.Error as e:
+        logger.exception("Database error bij xp_leaderboard")
+
+    my_rank = None
+    my_xp = 0
+    for idx, r in enumerate(all_rows, start=1):
+        if str(r[0]) == str(user_uuid):
+            my_rank = idx
+            my_xp = r[2] or 0
+
+    return render_template(
+        "xp_leaderboard/main.html",
+        leaders=leaders,
+        my_rank=my_rank,
+        my_xp=my_xp,
+        active="xp_leaderboard",
+    )
+
+
+def _level_for_xp(xp):
+    # zelfde formule als achievements.get_level_progress
+    try:
+        from python.achievements import get_level_progress
+        return get_level_progress(xp).get("level", 1)
+    except Exception:
+        return 1
+      
+      
 @non_api_routes.route("/vacations/")
 def vacations_menu():
     if not logged_in():
