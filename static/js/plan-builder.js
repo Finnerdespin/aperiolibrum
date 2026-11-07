@@ -36,6 +36,7 @@
         addonStep:     document.getElementById("addonStep"),
         addonList:     document.getElementById("addonList"),
         addonEmpty:    document.getElementById("addonEmpty"),
+        addonSection:  document.getElementById("addonSection"),
         carouselTrack: document.getElementById("carouselTrack"),
         carouselPrev:  document.getElementById("carouselPrev"),
         carouselNext:  document.getElementById("carouselNext"),
@@ -176,17 +177,27 @@
                 '<div class="carousel-name">' + pkg.label + '</div>' +
                 '<div class="carousel-price">' + (isCustom ? 'Kies zelf' : euro(price) + perLabel()) + '</div>' +
                 (isCustom ? '' : '<div class="carousel-features">' + (pkg.features || []).length + ' features</div>') +
+                (pos === 1 || (n < 3 && idx === state.activeIndex) ? '<button type="button" class="carousel-choose-btn">Kies deze</button>' : '') +
                 '</div>';
 
-            card.addEventListener("click", function () {
-                if (pos === 1) return; // center: do nothing (already selected)
+            card.addEventListener("click", function (e) {
+                if (e.target && e.target.classList && e.target.classList.contains('carousel-choose-btn')) return;
+                if (pos === 1) return; // center: do nothing on card click (use button)
                 // shift carousel
                 if (pos === 0) state.activeIndex = (state.activeIndex - 1 + n) % n;
                 else state.activeIndex = (state.activeIndex + 1) % n;
-                // apply package
-                var newCenter = items[state.activeIndex];
-                applyPackage(newCenter.type === "custom" ? "__custom__" : newCenter.data.name);
+                renderCarousel();
             });
+
+            var chooseBtn = card.querySelector('.carousel-choose-btn');
+            if (chooseBtn) {
+                chooseBtn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    var centerItem = items[state.activeIndex];
+                    applyPackage(centerItem.type === "custom" ? "__custom__" : centerItem.data.name);
+                    if (el.addonSection) el.addonSection.style.display = 'block';
+                });
+            }
 
             el.carouselTrack.appendChild(card);
         });
