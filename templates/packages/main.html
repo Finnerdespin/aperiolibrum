@@ -162,21 +162,19 @@
         container.innerHTML = '';
         allAddons.forEach(function(feat) {
             var meta = allFeatures[feat] || {label: feat};
-            var label = document.createElement('label');
-            label.style.cssText = 'display:flex; align-items:flex-start; gap:6px; font-size:0.85rem; padding:2px 0; cursor:pointer; width:100%;';
-            label.onmouseover = function(){ label.style.background = 'var(--bg-main,#f4f4f4)'; };
-            label.onmouseout = function(){ label.style.background = ''; };
+            var wrapper = document.createElement('div');
+            wrapper.style.cssText = 'display:flex; align-items:flex-start; gap:8px; font-size:0.85rem; padding:2px 0; width:100%;';
             var cb = document.createElement('input');
             cb.type = 'checkbox';
             cb.value = feat;
             cb.checked = (selectedFeatures || []).indexOf(feat) !== -1;
-            cb.style.cssText = 'margin:0; margin-top:2px; flex-shrink:0;';
-            label.appendChild(cb);
+            cb.style.cssText = 'margin:0; margin-top:1px; flex-shrink:0; width:16px; height:16px;';
+            wrapper.appendChild(cb);
             var span = document.createElement('span');
             span.textContent = meta.label || feat;
-            span.style.cssText = 'flex:1; line-height:1.4;';
-            label.appendChild(span);
-            container.appendChild(label);
+            span.style.cssText = 'line-height:1.5;';
+            wrapper.appendChild(span);
+            container.appendChild(wrapper);
         });
     }
 
