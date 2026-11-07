@@ -196,6 +196,8 @@
                     var centerItem = items[state.activeIndex];
                     applyPackage(centerItem.type === "custom" ? "__custom__" : centerItem.data.name);
                     if (el.addonSection) el.addonSection.style.display = 'block';
+                    var summaryStep = document.getElementById('summaryStep');
+                    if (summaryStep) summaryStep.style.display = 'block';
                 });
             }
 
