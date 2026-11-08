@@ -275,8 +275,10 @@ def _subscription_feature_allowed(feature, library):
             (feature,),
         )
     except Exception:
+        # Fail-closed: zonder DB-antwoord kunnen we niet bewijzen dat de
+        # bibliotheek de add-on bezit, dus weigeren we de feature.
         logger.exception("Database error bij subscription_allows")
-        return True
+        return False
 
     if not rows:
         return True
@@ -287,8 +289,7 @@ def _subscription_feature_allowed(feature, library):
     # check add_ons
     if feature in _library_add_ons(library):
         return True
-    # check packages
-    return feature in _library_package_features(library)
+    return False
 
 
 def _library_add_ons(library):
@@ -312,52 +313,6 @@ def _library_add_ons(library):
     if isinstance(value, (list, tuple, set)):
         return {str(item) for item in value}
     return set()
-
-
-def _library_package_features(library):
-    """Geeft de set features die via gekochte pakketten beschikbaar zijn."""
-    try:
-        rows = sql_command("SELECT packages FROM all_dbs WHERE name_db = %s", (library,))
-    except Exception:
-        logger.exception("Database error bij _library_package_features")
-        return set()
-
-    if not rows or rows[0][0] is None:
-        return set()
-
-    value = rows[0][0]
-    if isinstance(value, str):
-        try:
-            value = _json.loads(value)
-        except ValueError:
-            return set()
-    if not isinstance(value, (list, tuple, set)):
-        return set()
-
-    # fetch package features
-    package_names = [str(p) for p in value]
-    if not package_names:
-        return set()
-    try:
-        rows = sql_command(
-            "SELECT features FROM public.subscription_packages WHERE name = ANY(%s)",
-            (package_names,),
-        )
-    except Exception:
-        logger.exception("Database error bij ophalen package features")
-        return set()
-
-    result = set()
-    for r in rows:
-        v = r[0]
-        if isinstance(v, str):
-            try:
-                v = _json.loads(v)
-            except ValueError:
-                continue
-        if isinstance(v, (list, tuple, set)):
-            result.update(str(f) for f in v)
-    return result
 # bevat per feature free (altijd inbegrepen), purchasable (betaalde add-on),
 # monthly_pricing/yearly_pricing, badge, in_development (true = niet tonen) en
 # icon. Welke add-ons een bibliotheek daadwerkelijk gekocht heeft, staat in de
@@ -382,7 +337,6 @@ def subscription_catalog():
         "base": {"label": "Abonnement", "monthlyPrice": 0.0, "yearlyPrice": 0.0},
         "included": [],
         "addons": [],
-        "packages": [],
         "features": {},
     }
     try:
@@ -424,37 +378,10 @@ def subscription_catalog():
         elif meta["purchasable"]:
             addons.append(feature)
 
-    # Pakketten ophalen
-    packages = []
-    try:
-        prows = sql_command(
-            "SELECT name, display_name, monthly_pricing, yearly_pricing, features, badge, icon "
-            "FROM public.subscription_packages ORDER BY monthly_pricing"
-        )
-        for name, display, monthly, yearly, feats, badge, icon in prows:
-            fval = feats
-            if isinstance(fval, str):
-                try:
-                    fval = _json.loads(fval)
-                except ValueError:
-                    fval = []
-            packages.append({
-                "name": name,
-                "label": display or name,
-                "monthlyPrice": float(monthly or 0),
-                "yearlyPrice": float(yearly or 0),
-                "features": list(fval) if isinstance(fval, (list, tuple)) else [],
-                "badge": badge or "",
-                "icon": icon or "package",
-            })
-    except Exception:
-        logger.exception("Database error bij ophalen packages")
-
     return {
         "base": base,
         "included": included,
         "addons": addons,
-        "packages": packages,
         "features": features,
     }
 

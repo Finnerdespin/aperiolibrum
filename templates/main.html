@@ -119,7 +119,7 @@
             </div>
 
             <div class="builder-grid">
-                <div class="card" id="summaryStep" style="display:none;">
+                <div class="card" id="summaryStep">
                     <div class="billing-toggle" id="billingToggle" role="group" aria-label="Betaalperiode">
                         <button type="button" class="billing-opt is-active" data-period="monthly">Maandelijks</button>
                         <button type="button" class="billing-opt" data-period="yearly">Jaarlijks</button>
@@ -136,27 +136,10 @@
                 </div>
 
                 <div class="card" id="addonStep">
-                    <h2>Kies je pakket</h2>
-                    <p class="card-sub">Stap 1 van 3: Kies een pakket</p>
-                    <div class="billing-toggle" id="billingToggleTop" role="group" aria-label="Betaalperiode" style="margin-bottom:1rem;">
-                        <button type="button" class="billing-opt is-active" data-period="monthly">Maandelijks</button>
-                        <button type="button" class="billing-opt" data-period="yearly">Jaarlijks</button>
-                    </div>
-                    <div class="package-carousel" id="packageCarousel">
-                        <button type="button" class="carousel-arrow carousel-prev" id="carouselPrev" aria-label="Vorige">&lsaquo;</button>
-                        <div class="carousel-track" id="carouselTrack"></div>
-                        <button type="button" class="carousel-arrow carousel-next" id="carouselNext" aria-label="Volgende">&rsaquo;</button>
-                    </div>
-                    <div id="packageDetail" style="margin-top:1rem;"></div>
-                    <div id="addonSection" style="display:none;">
-                        <h2>Add-ons toevoegen</h2>
-                        <p class="card-sub">Stap 2 van 3: Kies extra's.</p>
-                        <ul class="addon-list" id="addonList"></ul>
-                        <p class="addon-empty invisible" id="addonEmpty">Alle extra's zitten al in dit pakket.</p>
-                    </div>
-                    <div id="changePackageSection" style="display:none; margin-top:1rem; text-align:center;">
-                        <button type="button" id="changePackageBtn" class="btn btn-sm" style="padding:6px 16px;">Verander pakket</button>
-                    </div>
+                    <h2>Stel je pakket samen</h2>
+                    <p class="card-sub">Zet de extra's aan die je nodig hebt.</p>
+                    <ul class="addon-list" id="addonList"></ul>
+                    <p class="addon-empty invisible" id="addonEmpty">Alle extra's zitten al in dit pakket.</p>
                 </div>
             </div>
         </div>
@@ -208,7 +191,7 @@
     <script src="../static/js/text-highlight.js"></script>
     <script src="../static/js/pwa.js"></script>
     <script>window.SUBSCRIPTION_CATALOG = {{ catalog | tojson }};</script>
-    <script src="../static/js/plan-builder.js?v=2"></script>
+    <script src="../static/js/plan-builder.js"></script>
 
 </body>
 </html>
