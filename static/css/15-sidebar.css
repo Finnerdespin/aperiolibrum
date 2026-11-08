@@ -123,7 +123,7 @@
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--text-main);
     font-family: inherit;
     font-size: 11px;
     font-weight: 700;
@@ -134,7 +134,7 @@
 }
 
 .nav-group-toggle:hover {
-    color: #fff;
+    color: var(--text-main);
     background: rgba(255, 255, 255, 0.1);
 }
 

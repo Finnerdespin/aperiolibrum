@@ -395,6 +395,8 @@ def profile_menu():
 def achievements_menu():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("prestaties"):
+        return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
     user_uuid = session.get("user")

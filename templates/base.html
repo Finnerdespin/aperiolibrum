@@ -37,9 +37,11 @@
             'loans_extend': 'uitlenen', 'kiosk': 'uitlenen',
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
+            'secret_links': 'superbeheer',
             'xp_leaderboard': 'bibliotheek',
             'vacations': 'beheer',
             'wishlist': 'bibliotheek',
+
         } %}
         {%- set active_group = group_of.get(active, '') %}
         {%- set name_parts = (user_name or '').split() %}
@@ -49,10 +51,14 @@
             {'href': '/books/', 'icon': 'book', 'label': 'Boeken', 'active': active == 'books'},
             {'href': '/reservations/', 'icon': 'calendar', 'label': 'Jouw reservaties', 'active': active == 'reservations'},
             {'href': '/xp-leaderboard/', 'icon': 'trophy', 'label': 'XP Leaderboard', 'active': active == 'xp_leaderboard'},
-            {'href': '/achievements/', 'icon': 'star', 'label': 'Prestaties', 'active': active == 'achievements'},
             {'href': '/wishlist/', 'icon': 'heart', 'label': 'Verlanglijst', 'active': active == 'wishlist'},
-            {'href': '/achievements/', 'icon': 'trophy', 'label': 'Prestaties', 'active': active == 'achievements'},
+
         ] %}
+        {%- if subscription_allows('prestaties') %}
+            {%- set items_bibliotheek = items_bibliotheek + [
+                {'href': '/achievements/', 'icon': 'trophy', 'label': 'Prestaties', 'active': active == 'achievements'},
+            ] %}
+        {%- endif %}
         {%- if subscription_allows('boek_aanvragen') %}
             {%- set items_bibliotheek = items_bibliotheek + [
                 {'href': '/book-requests/', 'icon': 'plus-circle', 'label': 'Boek aanvragen', 'active': active == 'book_requests'},
@@ -132,6 +138,12 @@
                 {%- if is_admin %}
                     {{ nav.nav_group('beheer', 'Beheer', items_beheer, active_group == 'beheer') }}
                 {%- endif %}
+                {%- if session.get('user_role') == 'super_owner' %}
+                    {%- set items_superbeheer = [
+                        {'href': '/secret-links/', 'icon': 'lock', 'label': 'Geheime links', 'active': active == 'secret_links'},
+                    ] %}
+                    {{ nav.nav_group('superbeheer', 'Superbeheer', items_superbeheer, active_group == 'superbeheer') }}
+                {%- endif %}
                 {{ nav.nav_group('instellingen', 'Instellingen', items_instellingen, active_group == 'instellingen') }}
             </nav>
 
@@ -176,6 +188,7 @@
         </button>
     </div>
     <div class="toast-container" id="toastContainer"></div>
+    {% if subscription_allows('xp') %}
     <template id="boostToastTpl">
         <div class="boost-toast" role="alert" aria-live="polite">
             <span class="boost-toast-icon">{{ icons.icon('star', 26, 26) }}</span>
@@ -187,6 +200,7 @@
             <span class="boost-toast-bar"></span>
         </div>
     </template>
+    {% endif %}
     {% block scripts %}{% endblock %}
     <script src="{{ url_for('static', filename='js/common.js') }}"></script>
     <script src="{{ url_for('static', filename='js/base.js') }}"></script>

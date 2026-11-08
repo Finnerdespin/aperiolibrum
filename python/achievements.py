@@ -13,6 +13,7 @@ from python.sql_utils import (
     sql_command,
     sql_execute,
 )
+from python.utils import subscription_allows
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,17 @@ def _next_reservation_milestone(earned, count):
     return None
 
 
+def _feature_enabled(feature, library):
+    """True als de bibliotheek de betaalde add-on heeft (fail-closed)."""
+    if not library:
+        return False
+    try:
+        return bool(subscription_allows(feature, library))
+    except Exception:
+        logger.exception("Fout bij subscription_allows('%s')", feature)
+        return False
+
+
 @contextmanager
 def _library_context(library):
     """Zet de RLS-bibliotheek voor de duur van de actie, zonder de oude waarde te breken."""
@@ -115,6 +127,8 @@ def award(library, user_uuid, keys):
     """Kent achievements toe (idempotent). XP wordt meegegeven. Nieuwe prestaties leveren een boost-bonus
     én een x{ACHIEVEMENT_BOOST_MULTIPLIER}-boost op. Fouten mogen de hoofdaactie nooit breken."""
     if not keys or not user_uuid:
+        return
+    if not _feature_enabled("prestaties", library):
         return
     inserted_keys = []
     with _library_context(library):
@@ -218,6 +232,8 @@ def sync_badge_achievement(library, user_uuid):
 
 def get_achievements(library, user_uuid):
     """Geeft de catalogus terug met per achievement of/wanneer ie verdiend is."""
+    if not _feature_enabled("prestaties", library):
+        return []
     earned = _earned_map(library, user_uuid)
     result = []
     for a in ACHIEVEMENTS:
@@ -232,6 +248,8 @@ def get_achievements(library, user_uuid):
 
 def get_user_badges(library, user_uuid):
     """Geeft de verdiende badges terug (badge=True), nieuwste eerst."""
+    if not _feature_enabled("prestaties", library):
+        return []
     earned = _earned_map(library, user_uuid)
     badges = []
     for a in ACHIEVEMENTS:
@@ -244,6 +262,8 @@ def get_user_badges(library, user_uuid):
 def badges_for_users(library, user_uuids):
     """Geeft {user_uuid: [badge_key, ...]} terug voor een set gebruikers (ledenlijst)."""
     if not user_uuids:
+        return {}
+    if not _feature_enabled("prestaties", library):
         return {}
     result = {str(u): [] for u in user_uuids}
     try:
@@ -280,6 +300,8 @@ def total_xp(library, user_uuid):
     """Totaal verdiende XP van een gebruiker: achievements.xp + xp_log."""
     if not user_uuid or not library:
         return 0
+    if not _feature_enabled("xp", library):
+        return 0
     total = 0
     try:
         with _library_context(library):
@@ -306,6 +328,8 @@ def add_xp_log(library, user_uuid, amount, reason=""):
     """Logt XP voor een gebruiker."""
     if not user_uuid or not library or not amount:
         return
+    if not _feature_enabled("xp", library):
+        return
     try:
         with _library_context(library):
             sql_execute(
@@ -314,32 +338,6 @@ def add_xp_log(library, user_uuid, amount, reason=""):
             )
     except Exception:
         logger.exception("Fout bij loggen XP")
-
-
-def add_xp_boost(library, user_uuid, multiplier, source=""):
-    """Kent een XP-boost toe (vermenigvuldigend, max BOOST_MAX, timer reset). Faalt nooit."""
-    if not library or not user_uuid:
-        return 0
-    multiplier = int(multiplier)
-    if multiplier < 2:
-        return 0
-    current = get_xp_multiplier(library, user_uuid)
-    new_mult = min(current * multiplier, BOOST_MAX)
-    try:
-        with _library_context(library):
-            sql_execute(
-                sql.SQL(
-                    "INSERT INTO {0} (user_uuid, multiplier, source, expires_at) VALUES (%s, %s, %s, now() + interval '%s days') "
-                    "ON CONFLICT (user_uuid) DO UPDATE SET multiplier = EXCLUDED.multiplier, source = EXCLUDED.source, "
-                    "expires_at = EXCLUDED.expires_at, updated_at = now()"
-                ).format(_boost_table(library)),
-                (user_uuid, new_mult, source or None, BOOST_DAYS),
-            )
-        return new_mult
-    except Exception:
-        logger.exception("Fout bij toekennen XP-boost")
-        return 0
-
 
 def get_level_progress(xp):
     """Level o.b.v. de formule LVL = (xp / 70)^(5/6), gecapt op MAX_LEVEL."""
@@ -376,6 +374,8 @@ def get_xp_multiplier(library, user_uuid):
     """Geeft de huidige XP-vermenigvuldiger (1 als er geen actieve boost is)."""
     if not library or not user_uuid:
         return 1
+    if not _feature_enabled("xp", library):
+        return 1
     try:
         with _library_context(library):
             rows = sql_command(
@@ -395,6 +395,8 @@ def get_xp_multiplier(library, user_uuid):
 def get_active_boost(library, user_uuid):
     """Geeft de actieve boost terug als dict, of None."""
     if not library or not user_uuid:
+        return None
+    if not _feature_enabled("xp", library):
         return None
     try:
         with _library_context(library):
@@ -417,6 +419,33 @@ def get_active_boost(library, user_uuid):
     except Exception:
         logger.exception("Fout bij ophalen actieve xp-boost")
         return None
+def add_xp_boost(library, user_uuid, multiplier, source=""):
+    """Kent een XP-boost toe (vermenigvuldigend, max BOOST_MAX, timer reset). Faalt nooit."""
+    if not library or not user_uuid:
+        return 0
+    if not _feature_enabled("xp", library):
+        return 0
+    multiplier = int(multiplier)
+    if multiplier < 2:
+        return 0
+    current = get_xp_multiplier(library, user_uuid)
+    new_mult = min(current * multiplier, BOOST_MAX)
+    try:
+        with _library_context(library):
+            sql_execute(
+                sql.SQL(
+                    "INSERT INTO {0} (user_uuid, multiplier, source, expires_at) VALUES (%s, %s, %s, now() + interval '%s days') "
+                    "ON CONFLICT (user_uuid) DO UPDATE SET multiplier = EXCLUDED.multiplier, source = EXCLUDED.source, "
+                    "expires_at = EXCLUDED.expires_at, updated_at = now()"
+                ).format(_boost_table(library)),
+                (user_uuid, new_mult, source or None, BOOST_DAYS),
+            )
+        return new_mult
+    except Exception:
+        logger.exception("Fout bij toekennen xp-boost voor user %s", user_uuid)
+        return 0
+
+
 def _boost_roll(r):
     """Bepaalt de boost op basis van één worp: first x3 (BOOST_X3_CHANCE), anders x2 (BOOST_X2_CHANCE). Max telt."""
     if r < BOOST_X3_CHANCE:
@@ -429,6 +458,8 @@ def _boost_roll(r):
 def roll_login_boost(library, user_uuid):
     """Worpt bij inloggen of de gebruiker een x2- of x3-boost krijgt. Geeft 0, 2 of 3 terug."""
     if not library or not user_uuid:
+        return 0
+    if not _feature_enabled("xp", library):
         return 0
     try:
         granted = _boost_roll(random.random())
@@ -452,6 +483,8 @@ def _boost_bonus(library, user_uuid, base_xp):
 def award_loan_xp(library, user_uuid):
     """XP per uitlening, inclusief eventuele boost-bonus."""
     if not library or not user_uuid:
+        return
+    if not _feature_enabled("xp", library):
         return
     add_xp_log(library, user_uuid, XP_PER_LOAN, "uitlening")
     _boost_bonus(library, user_uuid, XP_PER_LOAN)

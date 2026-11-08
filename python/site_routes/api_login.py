@@ -244,9 +244,10 @@ def login_form_handler_2():
     session["can_report"] = can_report
 
     award_welcome(library, user_uuid)
-    granted = roll_login_boost(library, user_uuid)
-    if granted:
-        session["pending_xp_boost"] = granted
+    if subscription_allows("xp"):
+        granted = roll_login_boost(library, user_uuid)
+        if granted:
+            session["pending_xp_boost"] = granted
 
     return jsonify({"status": "success", "user": full_name, "role": role}), 200
 

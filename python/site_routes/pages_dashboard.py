@@ -23,6 +23,8 @@ def dashboard_menu():
         return redirect(url_for("non_api_routes.home"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
+    if not subscription_allows("statistieken"):
+        return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
 
@@ -147,6 +149,8 @@ def dashboard_menu():
 def reservations_menu():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("reserveringen"):
+        return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
     user_uuid = session.get("user")
@@ -325,6 +329,13 @@ def history_menu():
     return render_template("history/main.html", history=history, active="history")
 
 
+@non_api_routes.route("/secret-links/")
+def secret_links_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if session.get("user_role") != "super_owner":
+        return redirect(url_for("non_api_routes.books_menu"))
+    return render_template("secret_links/main.html", active="secret_links")
 @non_api_routes.route("/xp-leaderboard/")
 def xp_leaderboard_menu():
     if not logged_in():
