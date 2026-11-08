@@ -22,12 +22,12 @@ jobs:
       # 1. Update Render Environment Variables voor Service 1
       - name: Update Render Service 1
         run: |
-          curl -X PATCH "https://render.com{{ secrets.RENDER_SERVICE_ID_MAIN }}/env-vars" \
+          curl -X PATCH "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_MAIN }}/env-vars" \
                -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
                -H "Content-Type: application/json" \
                -d '[
                  {
-                   "key": "MAINTENANCE_MODE",
+                   "key": "MAINTENANCE",
                    "value": "${{ github.event.inputs.status }}"
                  },
                  {
@@ -39,12 +39,12 @@ jobs:
       # 2. Update Render Environment Variables voor Service 2
       - name: Update Render Service 2
         run: |
-          curl -X PATCH "https://render.com{{ secrets.RENDER_SERVICE_ID_DEV }}/env-vars" \
+          curl -X PATCH "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_DEV }}/env-vars" \
                -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
                -H "Content-Type: application/json" \
                -d '[
                  {
-                   "key": "MAINTENANCE_MODE",
+                   "key": "MAINTENANCE",
                    "value": "${{ github.event.inputs.status }}"
                  },
                  {
@@ -57,7 +57,7 @@ jobs:
       - name: Shut down Supabase DB
         if: ${{ github.event.inputs.status == 'true' }}
         run: |
-          curl -X POST "https://supabase.com{{ secrets.SUPABASE_PROJECT_ID }}/pause" \
+          curl -X POST "https://api.supabase.com/v1/projects/${{ secrets.SUPABASE_PROJECT_ID }}/pause" \
                -H "Authorization: Bearer ${{ secrets.SUPABASE_ACCESS_TOKEN }}" \
                -H "Content-Type: application/json"
 
@@ -65,6 +65,6 @@ jobs:
       - name: Wake up Supabase DB
         if: ${{ github.event.inputs.status == 'false' }}
         run: |
-          curl -X POST "https://supabase.com{{ secrets.SUPABASE_PROJECT_ID }}/restore" \
+          curl -X POST "https://api.supabase.com/v1/projects/${{ secrets.SUPABASE_PROJECT_ID }}/restore" \
                -H "Authorization: Bearer ${{ secrets.SUPABASE_ACCESS_TOKEN }}" \
                -H "Content-Type: application/json"
