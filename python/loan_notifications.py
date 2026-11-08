@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from psycopg import sql
 from python.sql_utils import sql_command, sql_execute, find_table, set_current_library, clear_current_library
 from python.mail import send_email
+from python.utils import subscription_allows
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +38,20 @@ def _reminder_days_sql():
     return sql.SQL(", ".join(str(d) for d in LOAN_REMINDER_DAYS)) # NOQA
 
 
+def _notifications_enabled(library):
+    """E-mailmeldingen zijn een betaalde add-on; zonder add-on versturen we niets."""
+    if subscription_allows("e-mail_meldingen", library):
+        return True
+    logger.info(
+        "E-mailmeldingen overgeslagen: add-on niet actief voor bibliotheek %s", library
+    )
+    return False
+
+
 def notify_due_loans(library):
     """Verstuurt last-loan-day mails voor leningen die binnenkort verlopen."""
+    if not _notifications_enabled(library):
+        return
     try:
         rows = sql_command(
             sql.SQL("""SELECT u.first_name, u.email, b.name, b.code,
@@ -79,6 +92,8 @@ def notify_due_loans(library):
 
 def notify_overdue_loans(library):
     """Verstuurt missed-loan mails voor te laat teruggebrachte boeken (één keer per lening)."""
+    if not _notifications_enabled(library):
+        return
     try:
         rows = sql_command(
             sql.SQL("""SELECT l.book_uuid, u.first_name, u.email, b.name, b.code,
@@ -149,6 +164,8 @@ def notify_available_reservations(promoted, library):
     """Verstuurt reservation-available-book mails voor gepromoveerde reserveringen."""
     if not promoted:
         return
+    if not _notifications_enabled(library):
+        return
     try:
         rows = sql_command(
             sql.SQL("""SELECT t.book_uuid, u.first_name, u.email, b.name, b.code
@@ -186,6 +203,8 @@ def notify_available_reservations(promoted, library):
 
 def notify_loaned_reservation(library, book_uuid, user_uuid):
     """Verstuurt reservation-loaned-book na het reserveren van een uitgeleend boek."""
+    if not _notifications_enabled(library):
+        return
     try:
         recipient = _fetch_reservation_recipient(library, book_uuid, user_uuid)
         if not recipient:

@@ -12,8 +12,8 @@
         {% endif %}
         <div class="profile-summary">
             <h2>{{ member.name }}</h2>
-            <p class="status-message">Code: {{ member.code or '-' }}{% if member.role and member.uuid != user_uuid %} &middot; Rol: {{ member.role }}{% endif %} &middot; <span id="memberLevelVal">Level {{ member_progress.level }}{% if member_progress.maxed %} (max){% endif %} ({{ member_progress.xp }} XP)</span></p>
-            {% if member_badges %}
+            <p class="status-message">Code: {{ member.code or '-' }}{% if member.role and member.uuid != user_uuid %} &middot; Rol: {{ member.role }}{% endif %}{% if subscription_allows('xp') %} &middot; <span id="memberLevelVal">Level {{ member_progress.level }}{% if member_progress.maxed %} (max){% endif %} ({{ member_progress.xp }} XP)</span>{% endif %}</p>
+            {% if subscription_allows('prestaties') and member_badges %}
             <div class="badge-row">
                 {% for badge in member_badges %}
                     <span class="achievement-badge" title="{{ badge.name }}">
@@ -53,7 +53,7 @@
         <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
     {% endif %}
 
-    {% if role in ('super_owner', 'owner') and manage_achievements %}
+    {% if role in ('super_owner', 'owner') and manage_achievements and subscription_allows('prestaties') %}
         <h3>Prestaties beheren</h3>
         <div class="achievement-grid">
             {% for a in manage_achievements %}
@@ -74,7 +74,7 @@
         <p id="achManageStatus" class="status-message"></p>
     {% endif %}
 
-    {% if role in ('super_owner', 'owner') %}
+    {% if role in ('super_owner', 'owner') and subscription_allows('xp') %}
         <h3>XP beheren</h3>
         <div class="xp-manage">
             <input type="number" id="xpAmount" value="10" min="1" max="1000" step="1">
@@ -85,7 +85,7 @@
         <p id="xpStatus" class="status-message"></p>
     {% endif %}
 
-    {% if role in ('super_owner', 'owner') %}
+    {% if role in ('super_owner', 'owner') and subscription_allows('xp') %}
         <h3>XP-boost beheren</h3>
         <div class="boost-card" id="boostCard" {% if member_boost %}data-expires-at="{{ member_boost.expires_at.isoformat() if member_boost.expires_at else '' }}"{% endif %}>
             <span class="boost-icon">{{ icons.icon('star', 24, 24) }}</span>
@@ -189,7 +189,7 @@
     <script src="{{ url_for('static', filename='js/password-strength.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pages/members.js') }}" data-member-uuid="{{ member.uuid }}"></script>
     {% endif %}
-    {% if role in ('super_owner', 'owner') %}
+    {% if role in ('super_owner', 'owner') and (subscription_allows('prestaties') or subscription_allows('xp')) %}
     <script src="{{ url_for('static', filename='js/pages/achievements_manage.js') }}"></script>
     {% endif %}
 {% endblock %}
