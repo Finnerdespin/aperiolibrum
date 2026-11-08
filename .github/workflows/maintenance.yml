@@ -1,0 +1,70 @@
+name: Toggle Maintenance Mode & DB
+on:
+  workflow_dispatch:
+    inputs:
+      status:
+        description: 'Activeer onderhoudsmodus & stop database?'
+        required: true
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      message:
+        description: 'Onderhoudsbericht (alleen nodig bij inschakelen):'
+        required: false
+        type: string
+        default: 'We voeren momenteel gepland onderhoud uit om AperioLibrum nog simpeler te maken. We zijn snel weer terug!'
+
+jobs:
+  toggle-system:
+    runs-on: ubuntu-latest
+    steps:
+      # 1. Update Render Environment Variables voor Service 1
+      - name: Update Render Service 1
+        run: |
+          curl -X PATCH "https://render.com{{ secrets.RENDER_SERVICE_ID_MAIN }}/env-vars" \
+               -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
+               -H "Content-Type: application/json" \
+               -d '[
+                 {
+                   "key": "MAINTENANCE_MODE",
+                   "value": "${{ github.event.inputs.status }}"
+                 },
+                 {
+                   "key": "MAINTENANCE_MESSAGE",
+                   "value": "${{ github.event.inputs.message }}"
+                 }
+               ]'
+
+      # 2. Update Render Environment Variables voor Service 2
+      - name: Update Render Service 2
+        run: |
+          curl -X PATCH "https://render.com{{ secrets.RENDER_SERVICE_ID_DEV }}/env-vars" \
+               -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
+               -H "Content-Type: application/json" \
+               -d '[
+                 {
+                   "key": "MAINTENANCE_MODE",
+                   "value": "${{ github.event.inputs.status }}"
+                 },
+                 {
+                   "key": "MAINTENANCE_MESSAGE",
+                   "value": "${{ github.event.inputs.message }}"
+                 }
+               ]'
+
+      # 3. Indien TRUE: Pauzeer de Supabase Database
+      - name: Shut down Supabase DB
+        if: ${{ github.event.inputs.status == 'true' }}
+        run: |
+          curl -X POST "https://supabase.com{{ secrets.SUPABASE_PROJECT_ID }}/pause" \
+               -H "Authorization: Bearer ${{ secrets.SUPABASE_ACCESS_TOKEN }}" \
+               -H "Content-Type: application/json"
+
+      # 4. Indien FALSE: Activeer de Supabase Database weer
+      - name: Wake up Supabase DB
+        if: ${{ github.event.inputs.status == 'false' }}
+        run: |
+          curl -X POST "https://supabase.com{{ secrets.SUPABASE_PROJECT_ID }}/restore" \
+               -H "Authorization: Bearer ${{ secrets.SUPABASE_ACCESS_TOKEN }}" \
+               -H "Content-Type: application/json"

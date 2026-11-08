@@ -141,6 +141,14 @@ def notify_discord_on_error(response):
 if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
     start_scheduler()
 
+@app.before_request
+def maintenance_mode():
+    if os.getenv("MAINTENANCE") == "true":
+        if os.getenv("MAINTENANCE_MESSAGE") is None:
+            message = "This site is temporary closed."
+        else:
+            message = os.getenv("MAINTENANCE_MESSAGE")
+        return render_template("maintenance/main.html", message=message)
 
 if __name__ == "__main__":
     app.run(debug=os.environ.get("FLASK_DEBUG") == "1", host="0.0.0.0")
