@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Onderhoud - AperioLibrum</title>
+    <link rel="icon" href="/static/images/favicon.ico">
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="apple-touch-icon" href="/static/images/icons/apple-touch-icon.png">
+    <meta name="theme-color" content="#89bfa3">
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('aperioTheme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
+    {% include '_stylesheets.html' %}
+    <style>
+        .maintenance-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 70vh;
+            padding: 2rem;
+            text-align: center;
+        }
+        .maintenance-icon {
+            font-size: 4rem;
+            margin-bottom: 1.5rem;
+            color: var(--primary, #89bfa3);
+        }
+        .maintenance-title {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            font-weight: bold;
+        }
+        .maintenance-message {
+            font-size: 1.15rem;
+            max-width: 600px;
+            line-height: 1.6;
+            margin-bottom: 2rem;
+        }
+    </style>
+</head>
+<body class="standalone">
+
+    <main class="maintenance-container">
+        <div class="maintenance-icon">
+           🛠️
+        </div>
+        <h1 class="maintenance-title">Tijdelijk offline</h1>
+        <p class="maintenance-message">
+            {{ message | default('We zijn momenteel bezig met updates om AperioLibrum nog simpeler en beter te maken. We zijn snel weer terug!') }}
+        </p>
+    </main>
+
+    <footer class="footer">
+        <p>Gemaakt door Finn Rijnhout &hearts;</p>
+    </footer>
+
+    <script src="/static/js/common.js"></script>
+    <script src="/static/js/theme.js"></script>
+    <script src="/static/js/pwa.js"></script>
+</body>
+</html>
