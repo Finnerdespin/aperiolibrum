@@ -19,39 +19,35 @@ jobs:
   toggle-system:
     runs-on: ubuntu-latest
     steps:
-      # 1. Update Render Environment Variables voor Service 1
+      # 1. Update Render Environment Variables voor Service 1 (MAIN)
       - name: Update Render Service 1
         run: |
-          curl -X PATCH "https://render.com{{ secrets.RENDER_SERVICE_ID_MAIN }}/env-vars" \
+          curl -X PUT "https://render.com{{ secrets.RENDER_SERVICE_ID_MAIN }}/env-vars/MAINTENANCE" \
                -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
                -H "Content-Type: application/json" \
-               -d '[
-                 {
-                   "key": "MAINTENANCE_MODE",
-                   "value": "${{ github.event.inputs.status }}"
-                 },
-                 {
-                   "key": "MAINTENANCE_MESSAGE",
-                   "value": "${{ github.event.inputs.message }}"
-                 }
-               ]'
+               -d '{"value": "${{ github.event.inputs.status }}"}'
+          
+          curl -X PUT "https://render.com{{ secrets.RENDER_SERVICE_ID_MAIN }}/env-vars/MAINTENANCE_MESSAGE" \
+               -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
+               -H "Content-Type: application/json" \
+               -d '{"value": "${{ github.event.inputs.message }}"}'
+          
+          curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_MAIN }}"
 
-      # 2. Update Render Environment Variables voor Service 2
+      # 2. Update Render Environment Variables voor Service 2 (DEV)
       - name: Update Render Service 2
         run: |
-          curl -X PATCH "https://render.com{{ secrets.RENDER_SERVICE_ID_DEV }}/env-vars" \
+          curl -X PUT "https://render.com{{ secrets.RENDER_SERVICE_ID_DEV }}/env-vars/MAINTENANCE" \
                -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
                -H "Content-Type: application/json" \
-               -d '[
-                 {
-                   "key": "MAINTENANCE_MODE",
-                   "value": "${{ github.event.inputs.status }}"
-                 },
-                 {
-                   "key": "MAINTENANCE_MESSAGE",
-                   "value": "${{ github.event.inputs.message }}"
-                 }
-               ]'
+               -d '{"value": "${{ github.event.inputs.status }}"}'
+          
+          curl -X PUT "https://render.com{{ secrets.RENDER_SERVICE_ID_DEV }}/env-vars/MAINTENANCE_MESSAGE" \
+               -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
+               -H "Content-Type: application/json" \
+               -d '{"value": "${{ github.event.inputs.message }}"}'
+          
+          curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_DEV }}"
 
       # 3. Indien TRUE: Pauzeer de Supabase Database
       - name: Shut down Supabase DB
