@@ -56,6 +56,12 @@ def manage_member_achievement(user_uuid, achievement_key):
     if not library or not is_allowed_to("owner"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
+    if not subscription_allows("prestaties"):
+        return jsonify({
+            "status": "fail",
+            "message": "Prestaties is een betaalde add-on die niet voor deze bibliotheek is geactiveerd.",
+        }), 403
+
     if achievement_key not in ACHIEVEMENT_BY_KEY:
         return jsonify({"status": "fail", "message": "Onbekende prestatie"}), 400
 
@@ -86,6 +92,12 @@ def manage_member_xp(user_uuid):
     library = session.get("library")
     if not library or not is_allowed_to("owner"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    if not subscription_allows("xp"):
+        return jsonify({
+            "status": "fail",
+            "message": "XP is een betaalde add-on die niet voor deze bibliotheek is geactiveerd.",
+        }), 403
 
     data = request.get_json(silent=True) or {}
     try:
@@ -122,6 +134,12 @@ def manage_member_xp_boost(user_uuid):
     library = session.get("library")
     if not library or not is_allowed_to("owner"):
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    if not subscription_allows("xp"):
+        return jsonify({
+            "status": "fail",
+            "message": "XP is een betaalde add-on die niet voor deze bibliotheek is geactiveerd.",
+        }), 403
 
     data = request.get_json(silent=True) or {}
     try:

@@ -37,7 +37,7 @@
             'loans_extend': 'uitlenen', 'kiosk': 'uitlenen',
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
-            'packages': 'superbeheer', 'secret_links': 'superbeheer',
+            'secret_links': 'superbeheer',
         } %}
         {%- set active_group = group_of.get(active, '') %}
         {%- set name_parts = (user_name or '').split() %}
@@ -46,8 +46,12 @@
         {%- set items_bibliotheek = [
             {'href': '/books/', 'icon': 'book', 'label': 'Boeken', 'active': active == 'books'},
             {'href': '/reservations/', 'icon': 'calendar', 'label': 'Jouw reservaties', 'active': active == 'reservations'},
-            {'href': '/achievements/', 'icon': 'trophy', 'label': 'Prestaties', 'active': active == 'achievements'},
         ] %}
+        {%- if subscription_allows('prestaties') %}
+            {%- set items_bibliotheek = items_bibliotheek + [
+                {'href': '/achievements/', 'icon': 'trophy', 'label': 'Prestaties', 'active': active == 'achievements'},
+            ] %}
+        {%- endif %}
         {%- if subscription_allows('boek_aanvragen') %}
             {%- set items_bibliotheek = items_bibliotheek + [
                 {'href': '/book-requests/', 'icon': 'plus-circle', 'label': 'Boek aanvragen', 'active': active == 'book_requests'},
@@ -128,7 +132,6 @@
                 {%- endif %}
                 {%- if session.get('user_role') == 'super_owner' %}
                     {%- set items_superbeheer = [
-                        {'href': '/packages/', 'icon': 'folder-open', 'label': 'Pakketten', 'active': active == 'packages'},
                         {'href': '/secret-links/', 'icon': 'lock', 'label': 'Geheime links', 'active': active == 'secret_links'},
                     ] %}
                     {{ nav.nav_group('superbeheer', 'Superbeheer', items_superbeheer, active_group == 'superbeheer') }}
@@ -177,6 +180,7 @@
         </button>
     </div>
     <div class="toast-container" id="toastContainer"></div>
+    {% if subscription_allows('xp') %}
     <template id="boostToastTpl">
         <div class="boost-toast" role="alert" aria-live="polite">
             <span class="boost-toast-icon">{{ icons.icon('star', 26, 26) }}</span>
@@ -188,6 +192,7 @@
             <span class="boost-toast-bar"></span>
         </div>
     </template>
+    {% endif %}
     {% block scripts %}{% endblock %}
     <script src="{{ url_for('static', filename='js/common.js') }}"></script>
     <script src="{{ url_for('static', filename='js/base.js') }}"></script>
