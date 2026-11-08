@@ -38,6 +38,10 @@
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
             'secret_links': 'superbeheer',
+            'xp_leaderboard': 'bibliotheek',
+            'vacations': 'beheer',
+            'wishlist': 'bibliotheek',
+
         } %}
         {%- set active_group = group_of.get(active, '') %}
         {%- set name_parts = (user_name or '').split() %}
@@ -46,6 +50,9 @@
         {%- set items_bibliotheek = [
             {'href': '/books/', 'icon': 'book', 'label': 'Boeken', 'active': active == 'books'},
             {'href': '/reservations/', 'icon': 'calendar', 'label': 'Jouw reservaties', 'active': active == 'reservations'},
+            {'href': '/xp-leaderboard/', 'icon': 'trophy', 'label': 'XP Leaderboard', 'active': active == 'xp_leaderboard'},
+            {'href': '/wishlist/', 'icon': 'heart', 'label': 'Verlanglijst', 'active': active == 'wishlist'},
+
         ] %}
         {%- if subscription_allows('prestaties') %}
             {%- set items_bibliotheek = items_bibliotheek + [
@@ -89,6 +96,7 @@
                 {'href': '/users/', 'icon': 'users', 'label': 'Leden', 'active': active == 'users'},
                 {'href': '/genres/', 'icon': 'list', 'label': 'Genres', 'active': active == 'genres'},
                 {'href': '/history/', 'icon': 'history', 'label': 'Historie', 'active': active == 'history'},
+                {'href': '/vacations/', 'icon': 'calendar', 'label': 'Vakanties', 'active': active == 'vacations'},
             ] %}
         {%- endif %}
 
