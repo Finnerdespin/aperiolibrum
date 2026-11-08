@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Onderhoud - AperioLibrum</title>
+    <link rel="icon" href="/static/images/favicon.ico">
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="apple-touch-icon" href="/static/images/icons/apple-touch-icon.png">
+    <meta name="theme-color" content="#89bfa3">
+    <script>
+        (function() {
+            try {
+                var t = localStorage.getItem('aperioTheme');
+                if (t !== 'light' && t !== 'dark') {
+                    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
+    {% include '_stylesheets.html' %}
+</head>
+<body class="standalone">
+
+    <div class="hero-container">
+        <main class="hero-card" style="text-align: center;">
+            <div style="font-size: 4rem; margin-bottom: 1.5rem; color: var(--primary);">🛠️</div>
+            <h2>Tijdelijk offline</h2>
+            <p style="color: var(--text-muted); font-size: 1.15rem; max-width: 600px; margin: 0 auto 2rem; line-height: 1.6;">
+                {{ message | default('We zijn momenteel bezig met updates om AperioLibrum nog simpeler en beter te maken. We zijn snel weer terug!') }}
+            </p>
+            <p style="font-size: 13px; color: var(--text-muted);">Gemaakt door Finn Rijnhout &hearts;</p>
+        </main>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+    <script src="/static/js/common.js"></script>
+    <script src="/static/js/theme.js"></script>
+    <script src="/static/js/pwa.js"></script>
+</body>
+</html>
