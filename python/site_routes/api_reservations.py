@@ -68,12 +68,15 @@ def reserve_book(book_uuid):
             return jsonify({"status": "fail", "message": f"Maximaal {RESERVATION_MAX_ACTIVE} actieve reserveringen"}), 400
 
         rows = sql_command(
-            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            sql.SQL("SELECT state, collection_status FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if not rows:
             return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
         state = rows[0][0]
+        collection_status = rows[0][1] or "active"
+        if collection_status != "active":
+            return jsonify({"status": "fail", "message": "Dit boek is niet beschikbaar (status: %s)" % collection_status}), 400
 
         existing = sql_command(
             sql.SQL("""SELECT id FROM {0}

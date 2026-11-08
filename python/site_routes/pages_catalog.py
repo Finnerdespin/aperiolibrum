@@ -3,6 +3,8 @@
 Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
 """
 
+import os
+import urllib.parse
 from datetime import date, datetime, timezone
 from flask import render_template, redirect, url_for, send_from_directory, current_app
 
@@ -52,7 +54,7 @@ def book_detail(book_uuid):
 
     try:
         rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code, cover_url, isbn FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            sql.SQL("SELECT uuid, name, state, genre, code, cover_url, isbn, collection_status FROM {0} WHERE uuid = %s").format(find_table("books", library)),
             (book_uuid,),
         )
         if rows:
@@ -64,7 +66,18 @@ def book_detail(book_uuid):
                 "code": rows[0][4],
                 "cover_url": rows[0][5],
                 "isbn": rows[0][6],
+                "collection_status": rows[0][7] or "active",
             }
+
+            try:
+                wl = sql_command(
+                    sql.SQL("SELECT 1 FROM {0} WHERE user_uuid = %s AND book_uuid = %s LIMIT 1").format(
+                        sql.Identifier("books", library + "_wishlist")),
+                    (user_uuid, book_uuid),
+                )
+                book["in_wishlist"] = bool(wl)
+            except Exception:
+                book["in_wishlist"] = False
     except psycopg.Error as e:
         logger.exception("Database error")
         pass
@@ -404,3 +417,76 @@ def achievements_menu():
         active_boost=get_active_boost(library, user_uuid),
         active="achievements",
     )
+
+
+@non_api_routes.route("/books/<book_uuid>/qr/")
+def book_qr_label(book_uuid):
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    if not is_allowed_to("admin"):
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    library = session["library"]
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT name, code FROM {0} WHERE uuid = %s").format(find_table("books", library)),
+            (book_uuid,),
+        )
+        if not rows:
+            return redirect(url_for("non_api_routes.books_menu"))
+        name, code = rows[0][0], rows[0][1]
+    except psycopg.Error:
+        logger.exception("Database error bij book_qr_label")
+        return redirect(url_for("non_api_routes.books_menu"))
+
+    base_url = os.environ.get("BASE_URL", "https://aperiolibrum.com")
+    if not base_url.startswith("http"):
+        base_url = "https://" + base_url
+    target_url = "%s/loans/lend/?book=%s" % (base_url.rstrip("/"), book_uuid)
+    qr_image_url = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=%s" % urllib.parse.quote(target_url, safe="")
+
+    return render_template(
+        "books/qr_label.html",
+        book_name=name,
+        book_code=code,
+        book_uuid=book_uuid,
+        target_url=target_url,
+        qr_image_url=qr_image_url,
+        active="books",
+    )
+  
+  
+@non_api_routes.route("/wishlist/")
+def wishlist_menu():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+
+    library = session["library"]
+    user_uuid = session.get("user")
+    items = []
+    try:
+        rows = sql_command(
+            sql.SQL("""SELECT w.id, w.book_uuid, b.name, b.code, b.cover_url, b.state, w.added_at
+                       FROM {0} w JOIN {1} b ON b.uuid = w.book_uuid
+                       WHERE w.user_uuid = %s ORDER BY w.added_at DESC""").format(
+                sql.Identifier("books", library + "_wishlist"),
+                find_table("books", library),
+            ),
+            (user_uuid,),
+        )
+        items = [
+            {
+                "id": r[0],
+                "book_uuid": str(r[1]),
+                "name": r[2],
+                "code": r[3],
+                "cover_url": r[4],
+                "state": r[5],
+                "added_at": r[6].date() if r[6] else None,
+            }
+            for r in rows
+        ]
+    except psycopg.Error as e:
+        logger.exception("Database error bij wishlist_menu")
+
+    return render_template("wishlist/main.html", items=items, active="wishlist")

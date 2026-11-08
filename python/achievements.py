@@ -325,26 +325,47 @@ def total_xp(library, user_uuid):
 
 
 def add_xp_log(library, user_uuid, amount, reason=""):
-    """Voegt een XP-regel toe (bv. per lening of handmatig). Faalt nooit."""
-    if not library or not user_uuid or not amount:
+    """Logt XP voor een gebruiker."""
+    if not user_uuid or not library or not amount:
         return
     if not _feature_enabled("xp", library):
         return
     try:
         with _library_context(library):
             sql_execute(
-                sql.SQL("INSERT INTO {0} (user_uuid, amount, reason) VALUES (%s, %s, %s)").format(
-                    find_table("xp_log", library)
-                ),
-                (user_uuid, int(amount), reason or None),
+                sql.SQL("INSERT INTO {0} (user_uuid, amount, reason) VALUES (%s, %s, %s)").format(find_table("xp_log", library)),
+                (user_uuid, amount, reason),
             )
     except Exception:
-        logger.exception("Fout bij XP-log voor user %s", user_uuid)
+        logger.exception("Fout bij loggen XP")
+
+def get_level_progress(xp):
+    """Level o.b.v. de formule LVL = (xp / 70)^(5/6), gecapt op MAX_LEVEL."""
+    if xp <= 0:
+        return {
+            "xp": 0, "raw": 0.0, "level": 0, "into_next": 0.0,
+            "next_level": 1, "xp_to_next": round(LEVEL_XP_DIVISOR), "maxed": False,
+        }
+    raw = (xp / LEVEL_XP_DIVISOR) ** LEVEL_EXPONENT
+    level = int(math.floor(min(raw, MAX_LEVEL)))
+    if level >= MAX_LEVEL:
+        return {
+            "xp": xp, "raw": float(MAX_LEVEL), "level": MAX_LEVEL,
+            "into_next": 0.0, "next_level": MAX_LEVEL, "xp_to_next": 0, "maxed": True,
+        }
+    into_next = raw - level
+    xp_to_next = round(LEVEL_XP_DIVISOR * ((level + 1) ** (1 / LEVEL_EXPONENT)) - xp)
+    return {
+        "xp": xp,
+        "raw": raw,
+        "level": level,
+        "into_next": into_next,
+        "next_level": level + 1,
+        "xp_to_next": max(xp_to_next, 0),
+        "maxed": False,
+    }
 
 
-# ==========================================
-# XP-BOOSTS
-# ==========================================
 def _boost_table(library):
     return find_table("xp_boosts", library)
 
@@ -398,8 +419,6 @@ def get_active_boost(library, user_uuid):
     except Exception:
         logger.exception("Fout bij ophalen actieve xp-boost")
         return None
-
-
 def add_xp_boost(library, user_uuid, multiplier, source=""):
     """Kent een XP-boost toe (vermenigvuldigend, max BOOST_MAX, timer reset). Faalt nooit."""
     if not library or not user_uuid:
@@ -469,30 +488,3 @@ def award_loan_xp(library, user_uuid):
         return
     add_xp_log(library, user_uuid, XP_PER_LOAN, "uitlening")
     _boost_bonus(library, user_uuid, XP_PER_LOAN)
-
-
-def get_level_progress(xp):
-    """Level o.b.v. de formule LVL = (xp / 70)^(5/6), gecapt op MAX_LEVEL."""
-    if xp <= 0:
-        return {
-            "xp": 0, "raw": 0.0, "level": 0, "into_next": 0.0,
-            "next_level": 1, "xp_to_next": round(LEVEL_XP_DIVISOR), "maxed": False,
-        }
-    raw = (xp / LEVEL_XP_DIVISOR) ** LEVEL_EXPONENT
-    level = int(math.floor(min(raw, MAX_LEVEL)))
-    if level >= MAX_LEVEL:
-        return {
-            "xp": xp, "raw": float(MAX_LEVEL), "level": MAX_LEVEL,
-            "into_next": 0.0, "next_level": MAX_LEVEL, "xp_to_next": 0, "maxed": True,
-        }
-    into_next = raw - level
-    xp_to_next = round(LEVEL_XP_DIVISOR * ((level + 1) ** (1 / LEVEL_EXPONENT)) - xp)
-    return {
-        "xp": xp,
-        "raw": raw,
-        "level": level,
-        "into_next": into_next,
-        "next_level": level + 1,
-        "xp_to_next": max(xp_to_next, 0),
-        "maxed": False,
-    }
