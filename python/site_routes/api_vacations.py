@@ -20,9 +20,10 @@ def _adjust_due_date(library, due_date):
     """Past een inleverdatum aan op basis van vakantieperiodes.
 
     - PAUZE: schuif de datum op tot na de vakantieperiode.
-    - STOP: schuif de datum terug tot vóór de vakantieperiode, maar alleen als de
-      inleverdatum zelf binnen een STOP-vakantie valt. Een datum die ná een
-      STOP-vakantie ligt (lening aangemaakt na de vakantie) blijft ongewijzigd.
+    - STOP: schuif de datum terug tot vóór de vakantieperiode. Alleen relevante
+      (nog niet afgelopen) STOP-vakanties tellen mee, zodat een lening die pas
+      ná een vakantie is aangemaakt ongewijzigd blijft. Een lening vóór de
+      vakantie loopt maximaal tot de dag vóór de vakantie.
     """
     if not due_date:
         return due_date
@@ -40,6 +41,21 @@ def _adjust_due_date(library, due_date):
         except Exception:
             break
         if not vac:
+            # STOP: een datum op of ná de start van een (nog niet afgelopen)
+            # STOP-vakantie schuift terug naar vóór die vakantie.
+            stop_vac = None
+            try:
+                rows = sql_command(
+                    sql.SQL("SELECT start_date FROM {0} WHERE vacation_type = 'stop' AND %s >= start_date AND end_date >= CURRENT_DATE ORDER BY start_date DESC LIMIT 1").format(_vac(library)),
+                    (d,),
+                )
+                if rows:
+                    stop_vac = rows[0]
+            except Exception:
+                break
+            if stop_vac:
+                d = stop_vac[0] - timedelta(days=1)
+                continue
             break
         vtype, start, end = vac
         if vtype == "pause":
