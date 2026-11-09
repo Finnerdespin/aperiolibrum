@@ -177,6 +177,18 @@ def extend_loan(book_uuid):
     if not due_date:
         return jsonify({"status": "fail", "message": "Nieuwe inleverdatum is verplicht"}), 400
 
+    # Vakantiecorrectie (issue #127): dezelfde regels als bij het aanmaken van een lening.
+    try:
+        from datetime import date as _date
+        _dd = _date.fromisoformat(due_date)
+    except ValueError:
+        return jsonify({"status": "fail", "message": "Ongeldige datum"}), 400
+    from .api_vacations import _adjust_due_date
+    _adjusted = _adjust_due_date(library, _dd)
+    if _adjusted is None:
+        return jsonify({"status": "fail", "message": "Kon geen geldige inleverdatum buiten vakantieperiodes bepalen"}), 400
+    due_date = _adjusted.isoformat()
+
     try:
         if role == "leerkracht":
             borrower_rows = sql_command(
