@@ -143,11 +143,10 @@ if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
 
 @app.before_request
 def maintenance_mode():
-    if os.getenv("MAINTENANCE") == "true":
-        if os.getenv("MAINTENANCE_MESSAGE") is None:
-            message = "This site is temporary closed."
-        else:
-            message = os.getenv("MAINTENANCE_MESSAGE")
+    if request.path.startswith("/static/") or request.path in ("/favicon.ico", "/manifest.json", "/robots.txt"):
+        return None
+    if os.getenv("MAINTENANCE", "").strip().lower() == "true":
+        message = os.getenv("MAINTENANCE_MESSAGE", "").strip() or "This site is temporary closed."
         return render_template("maintenance/main.html", message=message)
 
 if __name__ == "__main__":
