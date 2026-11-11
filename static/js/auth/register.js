@@ -15,7 +15,7 @@ function setVisible(element, visible) {
 }
 
 function hideAllSteps() {
-    ['step1', 'step2', 'step3', 'step4'].forEach(id => {
+    ['step1', 'stepChoice', 'step2', 'step3', 'step4'].forEach(id => {
         setVisible(document.getElementById(id), false);
     });
 }
@@ -46,6 +46,8 @@ function setupLibrarySearch() {
 
     input.addEventListener('input', () => {
         clearTimeout(debounceTimer);
+        const btn = document.getElementById('googleSignupBtn');
+        if (btn) btn.style.display = 'none';
         const q = input.value.trim().toLowerCase();
         if (q.length < 1) {
             results.innerHTML = '';
@@ -69,6 +71,8 @@ function setupLibrarySearch() {
                 el.addEventListener('click', () => {
                     input.value = el.dataset.name;
                     results.classList.remove('visible');
+                    const btn = document.getElementById('googleSignupBtn');
+                    if (btn) btn.style.display = '';
                 });
             });
         }, 200);
@@ -81,6 +85,23 @@ function setupLibrarySearch() {
 
 loadLibraries();
 setupLibrarySearch();
+
+const googleSignupBtn = document.getElementById('googleSignupBtn');
+if (googleSignupBtn) {
+    googleSignupBtn.addEventListener('click', () => {
+        if (!loggedInLibrary) {
+            showToast('Kies eerst een bibliotheek.', 'error');
+            return;
+        }
+        window.location.href = '/api/auth/google/start?library=' + encodeURIComponent(loggedInLibrary);
+    });
+}
+
+const regParams = new URLSearchParams(window.location.search);
+const regGoogleError = regParams.get('google_error');
+if (regGoogleError) {
+    showToast(decodeURIComponent(regGoogleError.replace(/\+/g, ' ')), 'error');
+}
 
 // ── Stap 1: bibliotheek kiezen ──
 document.getElementById('step1').addEventListener('submit', async (event) => {
@@ -96,8 +117,7 @@ document.getElementById('step1').addEventListener('submit', async (event) => {
             loggedInLibrary = data.library || document.getElementById('name_db').value;
             localStorage.setItem(LIBRARY_SESSION_KEY, data.token);
             hideAllSteps();
-            setVisible(document.getElementById('step2'), true);
-            document.getElementById('first_name_input').focus();
+            setVisible(document.getElementById('stepChoice'), true);
         } else {
             showToast('Bibliotheek niet gevonden.', 'error');
         }
@@ -150,6 +170,20 @@ document.getElementById('step2').addEventListener('submit', async (event) => {
 });
 
 document.getElementById('backToStep1').addEventListener('click', () => {
+    loggedInLibrary = null;
+    localStorage.removeItem(LIBRARY_SESSION_KEY);
+    hideAllSteps();
+    setVisible(document.getElementById('step1'), true);
+    document.getElementById('name_db').focus();
+});
+
+document.getElementById('emailSignupBtn')?.addEventListener('click', () => {
+    hideAllSteps();
+    setVisible(document.getElementById('step2'), true);
+    document.getElementById('first_name_input').focus();
+});
+
+document.getElementById('backToStep1Choice')?.addEventListener('click', () => {
     loggedInLibrary = null;
     localStorage.removeItem(LIBRARY_SESSION_KEY);
     hideAllSteps();
