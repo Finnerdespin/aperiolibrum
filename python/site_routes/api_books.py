@@ -388,7 +388,6 @@ def delete_book(book_uuid):
     return jsonify({"status": "success", "message": "Boek verwijderd"}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/books/<book_uuid>/collection-status", methods=["POST"])
 @limiter.limit("30 per minute")
 def update_collection_status(book_uuid):
