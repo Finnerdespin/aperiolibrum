@@ -143,11 +143,19 @@ if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
 
 @app.before_request
 def maintenance_mode():
+    # Statische bestanden en manifest/favicon moeten altijd bereikbaar blijven,
+    # zodat de onderhoudspagina correct gestyled kan worden.
     if request.path.startswith("/static/") or request.path in ("/favicon.ico", "/manifest.json", "/robots.txt"):
         return None
     if os.getenv("MAINTENANCE", "").strip().lower() == "true":
         message = os.getenv("MAINTENANCE_MESSAGE", "").strip() or "This site is temporary closed."
-        return render_template("maintenance/main.html", message=message)
+        # API-requests krijgen een JSON-fout i.p.v. HTML, zodat clients niet
+        # stilletjes een HTML-pagina met status 200 ontvangen.
+        if request.path.startswith("/api/"):
+            resp = jsonify({"status": "error", "message": message})
+            resp.status_code = 503
+            return resp
+        return render_template("maintenance/main.html", message=message), 503
 
 if __name__ == "__main__":
     app.run(debug=os.environ.get("FLASK_DEBUG") == "1", host="0.0.0.0")
