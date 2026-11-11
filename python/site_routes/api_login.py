@@ -8,7 +8,11 @@ import bcrypt
 import json
 import secrets
 from uuid import uuid4
-from flask import jsonify
+from flask import jsonify, redirect, request
+import os
+import psycopg
+import requests
+from urllib.parse import urlencode
 
 from python.sql_utils import *
 from python.utils import *
@@ -371,3 +375,220 @@ def reset_password():
         return jsonify({"status": "fail", "message": "Ongeldige of verlopen herstelcode"}), 400
 
     return jsonify({"status": "success", "message": "Wachtwoord succesvol gewijzigd. Je kunt nu inloggen."}), 200
+
+
+# ── Google login ──────────────────────────────────────────────────────────────
+
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
+
+
+def _google_credentials():
+    return os.environ.get("GOOGLE_CLIENT_ID"), os.environ.get("GOOGLE_CLIENT_SECRET")
+
+
+@csrf.exempt
+@api_routes.route("/api/auth/google/start", methods=["GET"])
+def google_login_start():
+    library = (request.args.get("library") or "").strip()
+
+    if not library:
+        return redirect("/login/?google_error=Kies+eerst+een+bibliotheek.")
+
+    try:
+        rows = sql_command("SELECT 1 FROM all_dbs WHERE name_db = %s", (library,))
+    except Exception:
+        logger.exception("Database error bij google_login_start")
+        return redirect("/login/?google_error=Serverfout.")
+    if not rows:
+        return redirect("/login/?google_error=Bibliotheek+niet+gevonden.")
+
+    client_id, _ = _google_credentials()
+    if not client_id:
+        return redirect("/login/?google_error=Google+login+is+niet+geconfigureerd.")
+
+    state = secrets.token_urlsafe(32)
+    session["google_oauth_state"] = state
+    session["google_oauth_library"] = library
+
+    redirect_uri = base_url() + "/api/auth/google/callback"
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "access_type": "online",
+        "prompt": "select_account",
+    }
+    return redirect(GOOGLE_AUTH_URL + "?" + urlencode(params))
+
+
+@csrf.exempt
+@api_routes.route("/api/auth/google/callback", methods=["GET"])
+def google_login_callback():
+    state = (request.args.get("state") or "").strip()
+    stored_state = session.get("google_oauth_state")
+    library = session.get("google_oauth_library")
+
+    if not state or not stored_state or not hmac.compare_digest(state, stored_state):
+        return redirect("/login/?google_error=Ongeldige+OAuth+state.")
+
+    session.pop("google_oauth_state", None)
+    session.pop("google_oauth_library", None)
+
+    code = (request.args.get("code") or "").strip()
+    if not code:
+        err = request.args.get("error") or "Geen+autorisatiecode+ontvangen."
+        return redirect("/login/?google_error=" + err)
+
+    if not library:
+        return redirect("/login/?google_error=Bibliotheek+ontbreekt.")
+
+    try:
+        rows = sql_command("SELECT 1 FROM all_dbs WHERE name_db = %s", (library,))
+    except Exception:
+        logger.exception("Database error bij google_login_callback")
+        return redirect("/login/?google_error=Serverfout.")
+    if not rows:
+        return redirect("/login/?google_error=Bibliotheek+niet+gevonden.")
+
+    client_id, client_secret = _google_credentials()
+    if not client_id or not client_secret:
+        return redirect("/login/?google_error=Google+login+is+niet+geconfigureerd.")
+
+    redirect_uri = base_url() + "/api/auth/google/callback"
+    try:
+        token_resp = requests.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "code": code,
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "redirect_uri": redirect_uri,
+                "grant_type": "authorization_code",
+            },
+            timeout=10,
+        )
+    except Exception:
+        logger.exception("Netwerkfout bij Google token exchange")
+        return redirect("/login/?google_error=Netwerkfout+bij+Google.")
+
+    if not token_resp.ok:
+        logger.warning("Google token exchange mislukt: %s", token_resp.text)
+        return redirect("/login/?google_error=Google+inloggen+mislukt.")
+
+    access_token = (token_resp.json() or {}).get("access_token")
+    if not access_token:
+        return redirect("/login/?google_error=Geen+access+token+van+Google.")
+
+    try:
+        info_resp = requests.get(
+            GOOGLE_USERINFO_URL,
+            headers={"Authorization": "Bearer " + access_token},
+            timeout=10,
+        )
+    except Exception:
+        logger.exception("Netwerkfout bij ophalen Google profiel")
+        return redirect("/login/?google_error=Netwerkfout+bij+Google.")
+
+    if not info_resp.ok:
+        return redirect("/login/?google_error=Kon+Google+profiel+niet+ophalen.")
+
+    info = info_resp.json() or {}
+    email = normalize_email(info.get("email"))
+    if not email:
+        return redirect("/login/?google_error=Geen+e-mailadres+van+Google.")
+    if not info.get("email_verified", False):
+        return redirect("/login/?google_error=E-mailadres+niet+geverifieerd+bij+Google.")
+
+    set_current_library(library)
+    try:
+        suffix = load_email_suffix(library)
+    except Exception:
+        logger.exception("Fout bij laden email suffix")
+        suffix = None
+    if not email_allowed(email, suffix):
+        return redirect("/login/?google_error=" + (suffix_rejected_message(suffix) or "E-mailadres+niet+toegestaan.").replace(" ", "+"))
+
+    try:
+        user_table = find_table("db_users", library)
+        rows = sql_command(
+            sql.SQL("SELECT uuid, {name_sql}, role, is_beta_tester, can_report FROM {table} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
+                name_sql=full_name_sql(), table=user_table
+            ),
+            (email,),
+        )
+    except Exception:
+        logger.exception("Database error bij zoeken Google gebruiker")
+        return redirect("/login/?google_error=Serverfout.")
+
+    if rows:
+        user_uuid, full_name, role, is_beta_tester, can_report = rows[0]
+        user_uuid = str(user_uuid)
+    else:
+        first_name = (info.get("given_name") or "").strip()
+        last_name = (info.get("family_name") or "").strip()
+        if not first_name or not last_name:
+            parts = (info.get("name") or email.split("@")[0]).split()
+            first_name = (parts[0] if parts else "Google").strip()
+            last_name = (" ".join(parts[1:]) if len(parts) > 1 else "Gebruiker").strip()
+        if len(first_name) > 60:
+            first_name = first_name[:60]
+        if len(last_name) > 60:
+            last_name = last_name[:60]
+
+        try:
+            prefix = initials_code(first_name, last_name)
+            code = f"{prefix}{next_code(user_table, prefix)}"
+            insert_rows = sql_command(
+                sql.SQL("""
+                    INSERT INTO {table} (first_name, last_name, role, use_password, hashed_password, code, email)
+                    VALUES (%s, %s, 'user', FALSE, 'NULL', %s, %s)
+                    RETURNING uuid, {name_sql};
+                """).format(table=user_table, name_sql=full_name_sql()),
+                (first_name, last_name, code, email),
+            )
+            if not insert_rows:
+                return redirect("/login/?google_error=Kon+account+niet+aanmaken.")
+            user_uuid, full_name = insert_rows[0]
+            user_uuid = str(user_uuid)
+            role = "user"
+            is_beta_tester = False
+            can_report = False
+            award_welcome(library, user_uuid)
+        except psycopg.errors.UniqueViolation:
+            # Race: account werd inmiddels aangemaakt — haal het opnieuw op.
+            rows = sql_command(
+                sql.SQL("SELECT uuid, {name_sql}, role, is_beta_tester, can_report FROM {table} WHERE LOWER(TRIM(email)) = %s LIMIT 1").format(
+                    name_sql=full_name_sql(), table=user_table
+                ),
+                (email,),
+            )
+            if not rows:
+                return redirect("/login/?google_error=Kon+account+niet+aanmaken.")
+            user_uuid, full_name, role, is_beta_tester, can_report = rows[0]
+            user_uuid = str(user_uuid)
+        except Exception:
+            logger.exception("Database error bij aanmaken Google gebruiker")
+            return redirect("/login/?google_error=Serverfout.")
+
+    session.clear()
+    session["library"] = library
+    session["user"] = user_uuid
+    session["user_name"] = full_name
+    session["user_role"] = role
+    session["is_beta"] = bool(is_beta_tester) or library_beta_always_on(library)
+    session["can_report"] = bool(can_report)
+
+    try:
+        award_welcome(library, user_uuid)
+        if subscription_allows("xp"):
+            granted = roll_login_boost(library, user_uuid)
+            if granted:
+                session["pending_xp_boost"] = granted
+    except Exception:
+        logger.exception("Fout bij toekennen welcome/boost na Google login")
+
+    return redirect("/start/")

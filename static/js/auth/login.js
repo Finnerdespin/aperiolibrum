@@ -27,6 +27,11 @@ function showCredentialsForm() {
     document.getElementById('password_user').focus();
 }
 
+function showLoginChoice() {
+    setVisible(document.getElementById('loginForm1'), false);
+    setVisible(document.getElementById('loginChoice'), true);
+}
+
 async function tryResumeLibrarySession() {
     const token = localStorage.getItem(LIBRARY_SESSION_KEY);
     if (!token) return;
@@ -54,7 +59,7 @@ async function tryResumeLibrarySession() {
             });
             hint.appendChild(switchLink);
             setVisible(hint, true);
-            showCredentialsForm();
+            showLoginChoice();
         } else {
             localStorage.removeItem(LIBRARY_SESSION_KEY);
             localStorage.removeItem(USER_EMAIL_KEY);
@@ -128,7 +133,7 @@ document.getElementById('loginForm1').addEventListener('submit', async (event) =
             const data = await response.json();
             localStorage.setItem(LIBRARY_SESSION_KEY, data.token);
             loggedInLibrary = data.library || document.getElementById('name_db').value;
-            showCredentialsForm();
+            showLoginChoice();
         } else {
             showToast('Bibliotheek niet gevonden.', 'error');
         }
@@ -174,6 +179,48 @@ document.getElementById('backToLibraryBtn').addEventListener('click', () => {
     document.getElementById('name_db').value = '';
     document.getElementById('name_db').focus();
 });
+
+const googleBtn = document.getElementById('googleLoginBtn');
+if (googleBtn) {
+    googleBtn.addEventListener('click', () => {
+        if (!loggedInLibrary) {
+            showToast('Kies eerst een bibliotheek.', 'error');
+            return;
+        }
+        window.location.href = '/api/auth/google/start?library=' + encodeURIComponent(loggedInLibrary);
+    });
+}
+
+const emailLoginBtn = document.getElementById('emailLoginBtn');
+if (emailLoginBtn) {
+    emailLoginBtn.addEventListener('click', () => {
+        setVisible(document.getElementById('loginChoice'), false);
+        setVisible(document.getElementById('credentialsForm'), true);
+        const saved = localStorage.getItem(USER_EMAIL_KEY);
+        if (saved) document.getElementById('email_input').value = saved;
+        document.getElementById('password_user').focus();
+    });
+}
+
+const backToLibraryChoice = document.getElementById('backToLibraryChoice');
+if (backToLibraryChoice) {
+    backToLibraryChoice.addEventListener('click', () => {
+        loggedInLibrary = null;
+        localStorage.removeItem(LIBRARY_SESSION_KEY);
+        localStorage.removeItem(USER_EMAIL_KEY);
+        setVisible(document.getElementById('loginChoice'), false);
+        setVisible(document.getElementById('loginForm1'), true);
+        document.getElementById('name_db').value = '';
+        document.getElementById('name_db').focus();
+    });
+}
+
+// Toon eventuele foutmelding van Google-login
+const urlParams = new URLSearchParams(window.location.search);
+const googleError = urlParams.get('google_error');
+if (googleError) {
+    showToast(decodeURIComponent(googleError.replace(/\+/g, ' ')), 'error');
+}
 
 tryResumeLibrarySession();
 loadLibraries();
