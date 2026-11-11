@@ -103,7 +103,6 @@ def list_vacations():
     return jsonify({"status": "success", "vacations": items}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/vacations", methods=["POST"])
 @limiter.limit("10 per minute")
 def create_vacation():
@@ -144,7 +143,6 @@ def create_vacation():
     return jsonify({"status": "success", "message": "Vakantieperiode toegevoegd"}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/vacations/<int:vac_id>", methods=["DELETE"])
 @limiter.limit("10 per minute")
 def delete_vacation(vac_id):
