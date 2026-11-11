@@ -44,6 +44,15 @@
                     <input type="submit" value="Volgende">
                 </form>
 
+                <div id="loginChoice" class="invisible">
+                    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">Kies hoe je wilt inloggen.</p>
+                    <div style="display: grid; gap: 12px;">
+                        <button type="button" id="googleLoginBtn" class="btn btn-secondary" style="width: 100%;">Inloggen met Google</button>
+                        <button type="button" id="emailLoginBtn" class="btn btn-primary" style="width: 100%;">Inloggen met e-mail</button>
+                    </div>
+                    <button type="button" id="backToLibraryChoice" style="margin-top: 16px;">Terug</button>
+                </div>
+
                 <form id="credentialsForm" class="invisible">
                     <label for="email_input">E-mailadres:</label><br>
                     <input type="email" id="email_input" name="email" autocomplete="email" required><br><br>
