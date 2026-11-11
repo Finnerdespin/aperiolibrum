@@ -41,7 +41,6 @@ def list_wishlist():
     return jsonify({"status": "success", "items": items}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/wishlist/<book_uuid>", methods=["POST"])
 @limiter.limit("30 per minute")
 def add_to_wishlist(book_uuid):
@@ -60,7 +59,6 @@ def add_to_wishlist(book_uuid):
     return jsonify({"status": "success", "message": "Toegevoegd aan verlanglijst"}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/wishlist/<book_uuid>", methods=["DELETE"])
 @limiter.limit("30 per minute")
 def remove_from_wishlist(book_uuid):
@@ -114,7 +112,6 @@ def list_suggestions():
     return jsonify({"status": "success", "suggestions": items, "is_admin": is_admin}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/book-suggestions", methods=["POST"])
 @limiter.limit("10 per minute")
 def create_suggestion():
@@ -155,7 +152,6 @@ def create_suggestion():
     return jsonify(resp), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/book-suggestions/<int:suggestion_id>/status", methods=["POST"])
 @limiter.limit("30 per minute")
 def update_suggestion_status(suggestion_id):
