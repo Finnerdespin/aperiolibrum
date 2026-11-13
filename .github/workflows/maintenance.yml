@@ -18,65 +18,63 @@ on:
 jobs:
   toggle-system:
     runs-on: ubuntu-latest
+    env:
+      STATUS: ${{ github.event.inputs.status }}
+      MESSAGE: ${{ github.event.inputs.message }}
     steps:
-      # 0. Indien FALSE: activeer de Supabase Database weer (eerst, zodat de app na deploy kan verbinden)
       - name: Wake up Supabase DB
         if: ${{ github.event.inputs.status == 'false' }}
         run: |
-          curl -X POST "https://api.supabase.com/v1/projects/${{ secrets.SUPABASE_PROJECT_ID }}/restore" \
+          curl --fail -X POST "https://api.supabase.com/v1/projects/${{ secrets.SUPABASE_PROJECT_ID }}/restore" \
                -H "Authorization: Bearer ${{ secrets.SUPABASE_ACCESS_TOKEN }}" \
                -H "Content-Type: application/json"
           sleep 90
 
-      # 1. Update Render env-var MAINTENANCE voor Service 1 (per-key, overschrijft alleen deze variabele)
       - name: Update Render Service 1 - MAINTENANCE
         run: |
-          curl -X PUT "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_MAIN }}/env-vars/MAINTENANCE" \
+          curl --fail -X PUT "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_MAIN }}/env-vars/MAINTENANCE" \
                -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
                -H "Content-Type: application/json" \
-               -d '{"value": "${{ github.event.inputs.status }}"}'
+               -d "$(jq -n --arg v "$STATUS" '{value: $v}')"
 
       - name: Update Render Service 1 - MAINTENANCE_MESSAGE
         run: |
-          curl -X PUT "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_MAIN }}/env-vars/MAINTENANCE_MESSAGE" \
+          curl --fail -X PUT "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_MAIN }}/env-vars/MAINTENANCE_MESSAGE" \
                -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
                -H "Content-Type: application/json" \
-               -d '{"value": "${{ github.event.inputs.message }}"}'
+               -d "$(jq -n --arg v "$MESSAGE" '{value: $v}')"
 
-      # 2. Update Render env-var MAINTENANCE voor Service 2
       - name: Update Render Service 2 - MAINTENANCE
         run: |
-          curl -X PUT "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_DEV }}/env-vars/MAINTENANCE" \
+          curl --fail -X PUT "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_DEV }}/env-vars/MAINTENANCE" \
                -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
                -H "Content-Type: application/json" \
-               -d '{"value": "${{ github.event.inputs.status }}"}'
+               -d "$(jq -n --arg v "$STATUS" '{value: $v}')"
 
       - name: Update Render Service 2 - MAINTENANCE_MESSAGE
         run: |
-          curl -X PUT "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_DEV }}/env-vars/MAINTENANCE_MESSAGE" \
+          curl --fail -X PUT "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_DEV }}/env-vars/MAINTENANCE_MESSAGE" \
                -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
                -H "Content-Type: application/json" \
-               -d '{"value": "${{ github.event.inputs.message }}"}'
+               -d "$(jq -n --arg v "$MESSAGE" '{value: $v}')"
 
-      # 3. Deploy beide services zodat de nieuwe env-vars worden opgepikt
       - name: Deploy Render Service 1
         run: |
-          curl -X POST "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_MAIN }}/deploys" \
+          curl --fail -X POST "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_MAIN }}/deploys" \
                -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
                -H "Content-Type: application/json" \
                -d '{"clearCache": "do_not_clear"}'
 
       - name: Deploy Render Service 2
         run: |
-          curl -X POST "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_DEV }}/deploys" \
+          curl --fail -X POST "https://api.render.com/v1/services/${{ secrets.RENDER_SERVICE_ID_DEV }}/deploys" \
                -H "Authorization: Bearer ${{ secrets.RENDER_API_KEY }}" \
                -H "Content-Type: application/json" \
                -d '{"clearCache": "do_not_clear"}'
 
-      # 4. Indien TRUE: pauzeer de Supabase Database (na deploy, zodat de app al in maintenance-mode staat)
       - name: Shut down Supabase DB
         if: ${{ github.event.inputs.status == 'true' }}
         run: |
-          curl -X POST "https://api.supabase.com/v1/projects/${{ secrets.SUPABASE_PROJECT_ID }}/pause" \
+          curl --fail -X POST "https://api.supabase.com/v1/projects/${{ secrets.SUPABASE_PROJECT_ID }}/pause" \
                -H "Authorization: Bearer ${{ secrets.SUPABASE_ACCESS_TOKEN }}" \
                -H "Content-Type: application/json"
