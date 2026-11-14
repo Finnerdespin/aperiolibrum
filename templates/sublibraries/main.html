@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}Deelbibs{% endblock %}
+
+{% block content %}
+    <div class="file-actions">
+        <button id="newSubLibBtn" class="primary">Nieuwe deelbib</button>
+    </div>
+
+    <p class="sublib-intro">Een deelbib is een afgeschermde selectie binnen je bibliotheek, bijvoorbeeld <em>Groenhout Kasteel | Economie</em>. Alleen leden die je toevoegt, mogen boeken uit die deelbib lenen of reserveren.</p>
+
+    <div class="sublib-toolbar">
+        <label for="subLibSearch">Zoeken:</label>
+        <input type="text" id="subLibSearch" placeholder="Naam of beschrijving van een deelbib" autocomplete="off">
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Naam</th>
+                    <th>Beschrijving</th>
+                    <th>Boeken</th>
+                    <th>Leden</th>
+                    <th>Acties</th>
+                </tr>
+            </thead>
+            <tbody id="subLibsBody">
+                <tr><td colspan="5" class="sublib-loading">Deelbibs laden...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p id="subLibsEmpty" class="status-message empty-state hidden">Nog geen deelbibs. Maak er een aan om boeken per doelgroep af te schermen.</p>
+    <p id="subLibsError" class="status-message error hidden"></p>
+
+    <div id="newSubLibModal" class="modal-overlay hidden">
+        <div class="member-edit-panel">
+            <h3>Nieuwe deelbib</h3>
+            <label for="newSubLibName">Naam:</label>
+            <input type="text" id="newSubLibName" placeholder="bijv. Groenhout Kasteel | Economie" maxlength="120">
+            <label for="newSubLibDescription">Beschrijving (optioneel):</label>
+            <textarea id="newSubLibDescription" rows="2" placeholder="Waarvoor is deze deelbib bedoeld?"></textarea>
+            <div class="file-actions">
+                <button id="newSubLibSave" class="primary">Toevoegen</button>
+                <button id="newSubLibCancel">Annuleren</button>
+            </div>
+            <p id="newSubLibStatus" class="status-message"></p>
+        </div>
+    </div>
+
+    <div id="editSubLibModal" class="modal-overlay hidden">
+        <div class="member-edit-panel">
+            <h3>Deelbib bewerken</h3>
+            <label for="editSubLibName">Naam:</label>
+            <input type="text" id="editSubLibName" maxlength="120">
+            <label for="editSubLibDescription">Beschrijving (optioneel):</label>
+            <textarea id="editSubLibDescription" rows="2"></textarea>
+            <div class="file-actions">
+                <button id="editSubLibSave" class="primary">Opslaan</button>
+                <button id="editSubLibCancel">Annuleren</button>
+            </div>
+            <p id="editSubLibStatus" class="status-message"></p>
+        </div>
+    </div>
+
+    <div id="membersSubLibModal" class="modal-overlay hidden">
+        <div class="member-edit-panel sublib-members-panel">
+            <h3 id="membersSubLibTitle">Leden beheren</h3>
+            <p class="sublib-hint">Alleen deze leden mogen boeken uit deze deelbib lenen of reserveren.</p>
+
+            <h4 class="sublib-section-title">Heeft toegang</h4>
+            <div id="subLibMemberList" class="sublib-member-list">
+                <p class="sublib-empty">Nog geen leden met toegang.</p>
+            </div>
+
+            <h4 class="sublib-section-title">Lid toevoegen</h4>
+            <label for="subLibMemberSearch" class="sr-only">Zoek een lid</label>
+            <input type="text" id="subLibMemberSearch" placeholder="Zoek op naam of lidcode" autocomplete="off">
+            <div id="subLibCandidates" class="sublib-member-list"></div>
+
+            <div class="file-actions">
+                <button id="membersSubLibClose">Sluiten</button>
+            </div>
+            <p id="membersSubLibStatus" class="status-message"></p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/sublibraries.js') }}"></script>
+{% endblock %}
