@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Gebruikers &amp; flags{% endblock %}
+
+{% block content %}
+    <p style="color: var(--text-muted); font-size: 14px;">
+        Kies een bibliotheek en beheer per lid de rol en de flags
+        (<code>is_beta_tester</code>, <code>can_report</code>,
+        <code>email_notifications</code>). Geblokkeerde accounts kun je ontgrendelen.
+    </p>
+
+    <div class="filter-bar">
+        <label for="usersLibrary" style="font-weight:600; font-size:14px;">Bibliotheek:</label>
+        <select id="usersLibrary" style="max-width:320px;">
+            <option value="">Laden...</option>
+        </select>
+    </div>
+
+    <div class="table-wrap">
+        <table id="usersTable" class="hidden">
+            <thead>
+                <tr>
+                    <th>Naam</th>
+                    <th>E-mail</th>
+                    <th>Rol</th>
+                    <th>Beta</th>
+                    <th>Bug melden</th>
+                    <th>E-mail meldingen</th>
+                    <th>Status</th>
+                    <th>Acties</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/admin.js') }}"></script>
+    <script>initUsersPage();</script>
+{% endblock %}

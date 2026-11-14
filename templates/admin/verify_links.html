@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Verificatie-links{% endblock %}
+
+{% block content %}
+    <p style="color: var(--text-muted); font-size: 14px;">
+        Eenmalige inloglinks voor leden (rijen in <code>public.verify_links</code>). De
+        link wijst naar de hoofdbapp; stel <code>MAIN_APP_URL</code> in de omgeving in
+        voor een volledige URL.
+    </p>
+
+    <div class="filter-bar">
+        <label for="vlLibrary" style="font-weight:600; font-size:14px;">Bibliotheek:</label>
+        <select id="vlLibrary" style="max-width:280px;">
+            <option value="">Laden...</option>
+        </select>
+        <label for="vlMember" style="font-weight:600; font-size:14px;">Persoon (met wachtwoord):</label>
+        <select id="vlMember" style="max-width:280px;" disabled>
+            <option value="">Kies eerst een bibliotheek</option>
+        </select>
+        <button class="primary" id="vlGenerateBtn" disabled>Link genereren</button>
+    </div>
+
+    <div id="vlResult" class="hidden">
+        <label for="vlUrl" style="font-weight:600; font-size:14px;">Link:</label>
+        <div class="filter-bar" style="margin-top:8px;">
+            <input type="text" id="vlUrl" readonly style="flex:1;">
+            <button id="vlCopyBtn">Kopieer</button>
+        </div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:1rem;">
+        <table id="vlTable">
+            <thead>
+                <tr><th>Lid</th><th>Bibliotheek</th><th>Status</th><th>Aangemaakt</th><th>Verloopt</th><th>Acties</th></tr>
+            </thead>
+            <tbody><tr><td colspan="6">Laden...</td></tr></tbody>
+        </table>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/admin.js') }}"></script>
+    <script>initVerifyLinksPage();</script>
+{% endblock %}

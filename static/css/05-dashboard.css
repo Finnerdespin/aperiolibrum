@@ -153,6 +153,27 @@
     color: var(--badge-reserved-text);
 }
 
+/* Collectiestatus (voorraadcontrole) */
+.badge-collection-damaged {
+    background: var(--badge-damaged-bg);
+    color: var(--badge-damaged-text);
+}
+
+.badge-collection-lost {
+    background: var(--badge-lost-bg);
+    color: var(--badge-lost-text);
+}
+
+.badge-collection-withdrawn {
+    background: var(--badge-withdrawn-bg);
+    color: var(--badge-withdrawn-text);
+}
+
+.collection-muted {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
 /* ── Achievements & badges ── */
 .badge-row {
     display: flex;

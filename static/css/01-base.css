@@ -88,6 +88,12 @@
     --badge-loaned-text: #c0392b;
     --badge-reserved-bg: #fff3cd;
     --badge-reserved-text: #856404;
+    --badge-damaged-bg: #fdecea;
+    --badge-damaged-text: #b3261e;
+    --badge-lost-bg: #ede7f6;
+    --badge-lost-text: #5e35b1;
+    --badge-withdrawn-bg: #eceff1;
+    --badge-withdrawn-text: #455a64;
     --overlay-bg: rgba(0, 0, 0, 0.5);
     --loading-bg: transparent;
     --spinner-border: var(--line);
@@ -160,6 +166,12 @@
     --badge-loaned-text: #e87a7a;
     --badge-reserved-bg: #3d351a;
     --badge-reserved-text: #e8d07a;
+    --badge-damaged-bg: #3d1f1c;
+    --badge-damaged-text: #ff9a8f;
+    --badge-lost-bg: #2d2440;
+    --badge-lost-text: #b39ddb;
+    --badge-withdrawn-bg: #2a3230;
+    --badge-withdrawn-text: #a8b8b0;
     --overlay-bg: rgba(0, 0, 0, 0.7);
     --loading-bg: transparent;
     --spinner-border: rgba(255, 255, 255, 0.18);

@@ -46,12 +46,23 @@ from . import api_friends
 from . import api_webhooks
 from . import api_reports
 from . import api_kiosk
+from . import api_sublibraries
+from . import admin_libraries
+from . import admin_subscriptions
+from . import admin_users
+from . import admin_demo_books
+from . import admin_verify_links
+from . import admin_bug_labels
+from . import admin_moderation
+from . import admin_audit
 
 # HTML-pagina's
 from . import pages_home
 from . import pages_public
 from . import pages_auth
 from . import pages_catalog
+from . import pages_sublibraries
+from . import admin_pages
 from . import pages_social
 from . import pages_dashboard
 from . import pages_loans

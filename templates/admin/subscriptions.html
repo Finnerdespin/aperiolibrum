@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Abonnement &amp; prijzen{% endblock %}
+
+{% block content %}
+    <div class="file-actions">
+        <button class="primary" id="addFeatBtn">Nieuwe feature</button>
+    </div>
+
+    <p style="color: var(--text-muted); font-size: 14px;">
+        Alles in <code>public.subscription_features</code>. <strong>Gratis</strong> =
+        altijd inbegrepen; <strong>aankoopbaar</strong> = betaalde add-on. De rij met
+        sleutel <code>tier</code> is het basispakket (naam + prijs).
+    </p>
+
+    <div class="table-wrap">
+        <table id="subsTable">
+            <thead>
+                <tr>
+                    <th>Sleutel</th>
+                    <th>Naam</th>
+                    <th>Gratis</th>
+                    <th>Aankoopbaar</th>
+                    <th>&euro;/maand</th>
+                    <th>&euro;/jaar</th>
+                    <th>Badge</th>
+                    <th>In ontwikkeling</th>
+                    <th>Acties</th>
+                </tr>
+            </thead>
+            <tbody><tr><td colspan="9">Laden...</td></tr></tbody>
+        </table>
+    </div>
+
+    <div id="newFeatureModal" class="modal-overlay hidden">
+        <div class="member-edit-panel">
+            <h3>Nieuwe feature</h3>
+            <label for="newFeatureKey">Sleutel:</label>
+            <input type="text" id="newFeatureKey" placeholder="bv. statistieken">
+            <label for="newFeatureName">Naam:</label>
+            <input type="text" id="newFeatureName" placeholder="bv. Statistieken">
+            <div class="file-actions">
+                <button class="primary" id="newFeatureSave">Toevoegen</button>
+                <button id="newFeatureCancel">Annuleren</button>
+            </div>
+            <p id="newFeatureStatus" class="status-message"></p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/admin.js') }}"></script>
+    <script>initSubscriptionsPage();</script>
+{% endblock %}

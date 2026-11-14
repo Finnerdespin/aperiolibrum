@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Moderatie{% endblock %}
+
+{% block content %}
+    <p style="color: var(--text-muted); font-size: 14px;">
+        Inhoud die door de AI verdacht is bevonden of door leden is gemeld
+        (<code>public.moderation_queue</code>). <strong>Toestaan</strong> laat de inhoud
+        staan; <strong>Blokkeren</strong> verbergt of verwijdert ze (bugmeldingen staan
+        op GitHub en blijven daar staan).
+    </p>
+
+    <div class="table-wrap">
+        <table id="moderationTable">
+            <thead>
+                <tr>
+                    <th>Bibliotheek</th>
+                    <th>Soort</th>
+                    <th>Auteur</th>
+                    <th>Inhoud</th>
+                    <th>Context</th>
+                    <th>AI-oordeel</th>
+                    <th>Bron</th>
+                    <th>Datum</th>
+                    <th>Acties</th>
+                </tr>
+            </thead>
+            <tbody><tr><td colspan="9">Laden...</td></tr></tbody>
+        </table>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/admin.js') }}"></script>
+    <script>initModerationPage();</script>
+{% endblock %}

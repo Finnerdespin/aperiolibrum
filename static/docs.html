@@ -213,6 +213,7 @@ python/
     api_loans.py            Uitlenen, terugbrengen, verlengen
     api_reservations.py     Reserveren/annuleren, snel lid toevoegen
     api_genres.py           Genre-CRUD
+    api_sublibraries.py     Deelbibs: beheer + toegang per lid (leerlingen)
     api_import.py           Import vanuit Excel (boeken, leden, genres)
     api_book_requests.py    Boek-aanvragen
     api_friends.py          Vrienden: vriendenlijst, verzoeken, aanbevelingen (add-on 'vrienden')
@@ -224,6 +225,7 @@ python/
     pages_auth.py           Login/register/verificatielink-pagina, bug-melder
     pages_home.py           Gedeelde startpagina "Home" (/start/)
     pages_catalog.py        Boeken, genres, leden, profiel, prestaties
+    pages_sublibraries.py   Deelbib-beheer (/sublibraries/)
     pages_dashboard.py      Dashboard, reserveringen, aanvragen, instellingen, historie
     pages_social.py         Vriendenpagina (/friends/)
     pages_loans.py          Uitlenen/terugbrengen/verlengen (pagina's)
@@ -241,6 +243,7 @@ python/
 add_indexes.py             Idempotent index-script (handmatig draaien tegen productie-DB)
 templates/
   base.html                Layout met sidebar, CSRF-meta, toast-container
+  admin/*.html             Superbeheer-pagina's (super_owner-only, /admin/...)
   &lt;pagina&gt;/main.html       E&eacute;n map per pagina; bevat nauwelijks JS meer
 static/
   css/01-base.css ...       15 CSS-bestanden, max. 500 regels elk; 01-11 app,
@@ -252,6 +255,7 @@ static/
   js/password-strength.js  Wachtwoordsterkte-meter
   js/autocomplete.js       Autocomplete-invoerveld (uitlenen/terugbrengen/verlengen)
   js/pages/&lt;pagina&gt;.js     Pagina-specifieke logica
+  js/pages/admin.js        Superbeheer: initializers per /admin/-pagina
   js/auth/*.js, landing*.js Login-, registratie- en landingscripts</code></pre>
 </section>
 
@@ -264,9 +268,12 @@ static/
         <tr><td><code>all_dbs</code></td><td>Register van alle bibliotheken: naam, instellingen (book_code_system, email_suffix, discord_webhook) en <code>add_ons</code> &mdash; JSONB-array met de actieve betaalde add-on-sleutels per bibliotheek (bv. <code>["vrienden"]</code>), gelezen door <code>subscription_allows()</code></td></tr>
         <tr><td><code>library_sessions</code></td><td>Sessietokens uit loginstap 1 (bibliotheek ontgrendelen), max. 30 dagen geldig</td></tr>
         <tr><td><code>db_users.&lt;library&gt;</code></td><td>Leden: uuid, naam, rol, code, e-mail, hashed_password, use_password, missed, login_code(+ip/expiry). <code>avatar_url</code> is de <strong>publieke Supabase Storage-URL</strong>; de foto zelf ligt in bucket <code>profile_pictures</code> (objectnaam = <code>user_uuid</code>).</td></tr>
-        <tr><td><code>books.&lt;library&gt;</code></td><td>Boeken: uuid, name, genre, state (available/loaned/reserved), code, cover_url, isbn. <code>cover_url</code> is altijd een <strong>publieke Supabase Storage-URL</strong> (bucket <code>book_covers</code>, objectnaam = <code>book_uuid</code>); de cover wordt bij het aanmaken van een boek als bestand ge&uuml;pload.</td></tr>
+        <tr><td><code>books.&lt;library&gt;</code></td><td>Boeken: uuid, name, genre, state (available/loaned/reserved), code, cover_url, isbn, <code>collection_status</code> (active/damaged/lost/withdrawn). <code>cover_url</code> is altijd een <strong>publieke Supabase Storage-URL</strong> (bucket <code>book_covers</code>, objectnaam = <code>book_uuid</code>); de cover wordt bij het aanmaken van een boek als bestand ge&uuml;pload.</td></tr>
+        <tr><td><code>books.&lt;library&gt;_status_history</code></td><td>Historiek van collectiestatus-wijzigingen: (id, book_uuid, old_status, new_status, changed_by, changed_at, note). <code>changed_by</code> is de uuid van de beheerder die de status wijzigde</td></tr>
         <tr><td><code>loans.&lt;library&gt;</code></td><td>Uitleningen: book_uuid, user_uuid, uitgifte- en retourdatum</td></tr>
         <tr><td><code>genres.&lt;library&gt;</code></td><td>Genres met afgekorte code die als boekcode-prefix dient</td></tr>
+        <tr><td><code>sub_libraries.&lt;library&gt;</code></td><td>Deelbibs: (id, name, description, created_at). Een deelbib is een afgeschermde selectie binnen de bibliotheek, bijv. &ldquo;Groenhout Kasteel | Economie&rdquo;. <code>books.&lt;library&gt;.sub_library_id</code> verwijst ernaar (NULL = hoofdbib, <code>ON DELETE SET NULL</code>)</td></tr>
+        <tr><td><code>sub_library_access.&lt;library&gt;</code></td><td>Toegang per lid tot een deelbib: (sub_library_id, user_uuid, granted_at), PK op (sub_library_id, user_uuid). Alleen leden met een rij mogen boeken uit die deelbib lenen of reserveren; de server controleert dit bij uitlenen en reserveren</td></tr>
         <tr><td><code>reservations.&lt;library&gt;</code></td><td>Reserveringen met status en missed-teller</td></tr>
         <tr><td><code>book_requests.&lt;library&gt;</code></td><td>Boekaanvragen: (uuid, title, author, status open/gekocht/geweigerd, requested_by, created_at). Aanvragers en beheerders kunnen verwijderen; beheerders wijzigen de status</td></tr>
         <tr><td><code>book_request_votes.&lt;library&gt;</code></td><td>Stemmen per aanvraag: (id, request_uuid, user_uuid) met unieke-index op (request_uuid, user_uuid) zodat elke lener maximaal &eacute;&eacute;n stem per aanvraag uitbrengt</td></tr>
@@ -279,7 +286,7 @@ static/
         <tr><td><code>public.demo_books</code></td><td>Publieke demogegevens voor de zoekfunctie op de landingspagina</td></tr>
         <tr><td><code>public.verify_links</code></td><td>Eenmalige verificatielinks: token, bibliotheek, user_uuid, used_at, expires_at</td></tr>
         <tr><td><code>public.subscription_features</code></td><td>Enige bron voor het abonnement: <code>display_name</code> (&eacute;&eacute;n rij per feature, plus de meta-rij <code>tier</code>=&lsquo;Abonnement&rsquo; die de <strong>basisprijs</strong> in <code>monthly_pricing</code>/<code>yearly_pricing</code> draagt), <code>free</code> (true = altijd inbegrepen), <code>purchasable</code> (true = betaalde add-on), <code>monthly_pricing</code>, <code>yearly_pricing</code>, <code>badge</code> (optioneel label), <code>in_development</code> (true = niet tonen) en <code>icon</code>. De wizard op de landingspagina leest dit live via <code>subscription_catalog()</code>. Er zijn <strong>geen abonnementstiers meer</strong>: de oude <code>public.subscriptions</code>-tabel is verwijderd. Opscripts: <code>test/remove_subscription_tiers.py</code> (<code>free</code>-kolom + drop) en <code>test/add_subscription_feature_meta.py</code> (add-on-meta).</td></tr>
-        <tr><td><code>public.moderation_queue</code></td><td>Moderatiewachtrij: door de AI gemarkeerde inhoud (profieltekst, boekaanbevelingen, boekaanvragen, bugmeldingen) en meldingen van leden. Velden: <code>library</code>, <code>entity_type</code> (book_recommendation/book_request/user_bio/bug_report), <code>entity_id</code>, <code>entity_label</code>, <code>author_uuid</code>, <code>reporter_uuid</code>, <code>source</code> (ai/user), <code>message</code>, <code>ai_action</code>/<code>ai_category</code>/<code>ai_severity</code>/<code>ai_toxicity</code>/<code>ai_reason</code> en <code>status</code> (pending/allowed/blocked). Gevuld door de hoofdbapp; beoordeeld in het administrator-portaal (<code>/moderation/</code>).</td></tr>
+        <tr><td><code>public.moderation_queue</code></td><td>Moderatiewachtrij: door de AI gemarkeerde inhoud (profieltekst, boekaanbevelingen, boekaanvragen, bugmeldingen) en meldingen van leden. Velden: <code>library</code>, <code>entity_type</code> (book_recommendation/book_request/user_bio/bug_report), <code>entity_id</code>, <code>entity_label</code>, <code>author_uuid</code>, <code>reporter_uuid</code>, <code>source</code> (ai/user), <code>message</code>, <code>ai_action</code>/<code>ai_category</code>/<code>ai_severity</code>/<code>ai_toxicity</code>/<code>ai_reason</code> en <code>status</code> (pending/allowed/blocked). Gevuld door de hoofdbapp; beoordeeld in Superbeheer (<code>/admin/moderation/</code>).</td></tr>
     </table>
     <p>Bibliotheekcodesystemen worden bepaald door <code>all_dbs.book_code_system</code>: <code>genre</code> (genrecode + volgnummer), <code>initials</code> (initialen + volgnummer), <code>custom_prefix</code> of <code>custom</code> (vrij veld).</p>
 </section>
@@ -354,8 +361,16 @@ ConnectionPool(
         <tr><td><code>admin</code></td><td>+ boeken/genres beheren, uitlenen/terugbrengen/verlengen, leden toevoegen/bewerken, historie en exports</td></tr>
         <tr><td><code>co-owner</code></td><td>+ instellingen (webhook, codesysteem, e-mailsuffix), importeren</td></tr>
         <tr><td><code>owner</code></td><td>+ rollen wijzigen, leden verwijderen, gemiste reserveringen resetten</td></tr>
-        <tr><td><code>super_owner</code></td><td>Alles wat een eigenaar kan. Alleen via de database toe te kennen; niet zichtbaar in de rol-dropdowns van de UI. Het beheer van bibliotheken, globale configuratie en gebruikersvlaggen gebeurt in het aparte administrator-portaal (eigen app/repo).</td></tr>
+        <tr><td><code>super_owner</code></td><td>Alles wat een eigenaar kan. Alleen via de database toe te kennen; niet zichtbaar in de rol-dropdowns van de UI. Het beheer van bibliotheken, globale configuratie en gebruikersvlaggen gebeurt in Superbeheer (<code>/admin/</code> in deze app, alleen voor super_owner).</td></tr>
     </table>
+    <h3>Superbeheer (/admin/)</h3>
+    <ul class="clean">
+        <li>Alle beheerpagina's staan onder <code>/admin/</code> en zijn server-side beveiligd met <code>@admin_required</code> (sessie met <code>user_role = super_owner</code>); andere rollen worden naar <code>/login/</code> gestuurd.</li>
+        <li>Pagina's: <code>/admin/</code> (overzicht), <code>/admin/libraries/</code> en <code>/admin/libraries/new/</code> (bibliotheken), <code>/admin/subscriptions/</code> (abonnement &amp; prijzen), <code>/admin/users/</code> (gebruikersflags), <code>/admin/demo-books/</code>, <code>/admin/verify-links/</code>, <code>/admin/bug-labels/</code>, <code>/admin/moderation/</code> en <code>/admin/audit/</code>.</li>
+        <li>De bijhorende API's staan onder <code>/api/admin/*</code> (zelfde guard; JSON <code>401</code> zonder toegang) en gebruiken de globale tabellen <code>public.all_dbs</code>, <code>subscription_features</code>, <code>demo_books</code>, <code>verify_links</code>, <code>bug_report_labels</code>, <code>moderation_queue</code> en <code>admin_audit</code>, plus <code>db_users.&lt;bibl&gt;</code> voor de gebruikersflags.</li>
+        <li>De frontend hergebruikt de app-componenten: tabellen in <code>.table-wrap</code>, modals als <code>.modal-overlay &gt; .member-edit-panel</code>, knoppen <code>.primary</code>/<code>.danger</code>, badges en <code>showToast()</code>. De initializers staan in <code>static/js/pages/admin.js</code>.</li>
+        <li>In de zijbalk verschijnt de groep <em>Superbeheer</em> alleen voor <code>super_owner</code>. Het audit-log toont de laatste regels uit <code>public.admin_audit</code>, optioneel gefilterd per bibliotheek.</li>
+    </ul>
     <h3>Leerkrachten</h3>
     <ul class="clean">
         <li>De rol <code>leerkracht</code> zit tussen <code>user</code> en <code>admin</code> en is toewijsbaar door <code>admin</code>, <code>co-owner</code>, <code>owner</code> en <code>super_owner</code> (via ledenpagina of import).</li>
@@ -366,11 +381,11 @@ ConnectionPool(
     </ul>
     <h3>Geheime pagina &amp; loginverificatie</h3>
     <ul class="clean">
-        <li>Het <b>aanmaken en beheren</b> van verificatielinks gebeurt in het aparte administrator-portaal (super_owner-only); de app zelf genereert geen links meer. De link zelf is <code>/secret_settings/&lt;token&gt;</code> (7 dagen geldig, &eacute;&eacute;nmalig). Links worden opgeslagen in <code>public.verify_links</code>.</li>
+        <li>Het <b>aanmaken en beheren</b> van verificatielinks gebeurt in Superbeheer (<code>/admin/verify-links/</code>, super_owner-only); de app zelf genereert geen links. De link zelf is <code>/secret_settings/&lt;token&gt;</code> (7 dagen geldig, &eacute;&eacute;nmalig). Links worden opgeslagen in <code>public.verify_links</code>.</li>
         <li>De persoon logt via die link in met het eigen account (<code>POST /api/secret/verify-login</code>). De backend checkt token (bestaat/niet gebruikt/niet verlopen), de inloggegevens en dat het account overeenkomt met degene voor wie de link bedoeld was.</li>
         <li>Bij succes wordt de link verbruikt, krijgt de persoon een normale sessie en gaat er async een mail naar alle accounts met rol <code>super_owner</code> (opgezocht via <code>_find_super_owner_emails()</code>) met naam, bibliotheek, tijdstip, IP en browser.</li>
         <li>De authenticatieketen (lockout, bcrypt, pogingen-teller) wordt gedeeld via <code>_check_credentials()</code> door zowel <code>login_form_handler_2</code> als het verify-endpoint.</li>
-        <li>Het per gebruiker wisselen van <code>can_report</code> (kolom <code>db_users.&lt;bibl&gt;.can_report BOOLEAN DEFAULT TRUE</code>) gebeurt in het administrator-portaal.</li>
+        <li>Het per gebruiker wisselen van <code>can_report</code> (kolom <code>db_users.&lt;bibl&gt;.can_report BOOLEAN DEFAULT TRUE</code>) gebeurt in Superbeheer (<code>/admin/users/</code>).</li>
     </ul>
     <h3>Bug melden (can_report)</h3>
     <ul class="clean">
@@ -383,7 +398,7 @@ ConnectionPool(
     </ul>
     <h3>Labels bij een melding</h3>
     <ul class="clean">
-        <li>Welke labels een melder mag kiezen staat in de globale tabel <code>public.bug_report_labels</code>: per label een <code>name</code> (NL weergavenaam), <code>color</code> (hex voor de chip) en <code>git_name</code> (exacte GitHub-label), plus een <code>sort_order</code>. De tabel wordt beheerd via het administrator-portaal; wijzigingen werken direct door (geen herstart).</li>
+        <li>Welke labels een melder mag kiezen staat in de globale tabel <code>public.bug_report_labels</code>: per label een <code>name</code> (NL weergavenaam), <code>color</code> (hex voor de chip) en <code>git_name</code> (exacte GitHub-label), plus een <code>sort_order</code>. De tabel wordt beheerd via Superbeheer (<code>/admin/bug-labels/</code>); wijzigingen werken direct door (geen herstart).</li>
         <li><code>python/bug_reports.py</code> bevat de hele label-logica: <code>load_allowed_labels()</code> (lezen uit de database), <code>resolve_labels()</code> (handmatige keuzes case-insensitief valideren tegen de allowlist, plus de automatische basislabels) en <code>build_issue_body()</code> (markdown: wat gebeurde / verwacht / genummerde stappen / context / melder-footer).</li>
         <li>Automatische basislabels: soort &rarr; <code>bug</code>, <code>enhancement</code> of <code>question</code>; ernst &laquo;blokkerend&raquo; &rarr; <code>critical</code>. Een label dat niet in de allowlist staat wordt genegeerd (max. 6 labels per issue), zodat een melder geen willekeurige labels op issues kan plakken.</li>
         <li>Het e-mailadres van de melder wordt alleen opgehaald uit <code>db_users.&lt;bibl&gt;.email</code> wanneer &laquo;contact opnemen mag&raquo; is aangevinkt; de browser stuurt nooit zelf een e-mailadres mee.</li>
@@ -418,6 +433,10 @@ ConnectionPool(
     <p>De knop <strong>Nieuw boek</strong> op <code>/books/</code> opent een modal met titel, ISBN, cover, genre en een bewerkbaar codevoorstel (<code>GET /api/books/suggest-code</code>). <strong>Toevoegen</strong> slaat op en herlaadt de pagina. Linksonder in de modal staat de schakelaar <strong>Nog één toevoegen</strong>: staat die aan, dan slaat <strong>Toevoegen</strong> op, blijft de modal open en wordt het formulier geleegd (incl. een nieuw codevoorstel), zodat je meerdere boeken achter elkaar kunt invoeren; de lijst en het zoekresultaat erachter worden direct bijgewerkt zonder herladen. De stand van de schakelaar wordt in <code>localStorage</code> (<code>aperioNewBookKeepOpen</code>) onthouden.</p>
     <h3>Boek-covers (bestands-upload)</h3>
     <p>Bij het aanmaken van een boek kan een cover-afbeelding worden gekozen (bestands-upload). De cover wordt ge&uuml;pload naar Supabase Storage-bucket <code>book_covers</code> (objectnaam = <code>book_uuid</code>, max 5 MB via <code>upload_book_cover()</code>); <code>books.cover_url</code> bevat de publieke Storage-URL. Verwijderen van een boek wist ook de cover uit Storage (<code>delete_book_cover</code>).</p>
+    <h3>Deelbibs</h3>
+    <p>Op <code>/sublibraries/</code> (Beheer &rarr; Deelbibs, admin) maak je deelbibs aan, bijv. <em>Groenhout Kasteel | Economie</em>. In het paneel <strong>Leden</strong> voeg je per deelbib de leerlingen toe die eruit mogen lenen; zoeken gaat op naam of lidcode via <code>/api/sublibraries/&lt;id&gt;/candidates</code>. In de boekmodal (nieuw en bewerken) kies je de deelbib, of laat je <em>Hoofdbib</em> staan. Op <code>/books/</code> verschijnt dan een deelbib-kolom met filter (alles / alleen hoofdbib / &eacute;&eacute;n deelbib); boeken zonder toegang krijgen het label <em>Geen toegang</em>. De server weigert uitlenen en reserveren met een 403 als de lener geen toegang heeft, ook als iemand de knop omzeilt.</p>
+    <h3>Collectiestatus (voorraadcontrole)</h3>
+    <p>Elk boek heeft een collectiestatus: <em>Actief</em> (standaard), <em>Beschadigd</em>, <em>Verloren</em> of <em>Afgeschreven</em>. Beheerders (admin+) wijzigen die op de boekdetailpagina via <code>POST /api/books/&lt;uuid&gt;/collection-status</code>; elke wijziging wordt met de uuid van de beheerder in <code>changed_by</code> in <code>books.&lt;library&gt;_status_history</code> vastgelegd. Niet-actieve boeken zijn niet uitleenbaar of reserveerbaar (server-side guard in <code>api_loans.py</code> en <code>api_reservations.py</code>) en leden zien ze niet in de boekenlijst. Op <code>/books/</code> filtert de keuzelijst <strong>Collectiestatus</strong> de lijst, toont de teller hoeveel boeken niet actief zijn en verschijnt de kolom <em>Collectiestatus</em> zodra er een niet-actief boek is of zodra je op een status filtert. De exportmodal neemt de actieve filter over en stuurt <code>collection_status</code> mee als kolom en filter: <code>/export/books.{csv,json,pdf}?collection_status=damaged</code>. CSV en JSON bevatten de ruwe waarden (<code>active</code>/<code>damaged</code>/<code>lost</code>/<code>withdrawn</code>), de PDF de Nederlandse labels.</p>
     <h3>Importeren (CSV/JSON)</h3>
     <p>De drie import-endpoints (<code>/api/import/{books,users,genres}</code>) parsen het bestand server-side, lossen code-conflicten op en schrijven alles via <code>sql_transaction_bulk</code> in &eacute;&eacute;n transactie. Conflicten worden in het antwoord teruggegeven en in de UI getoond.</p>
     <h3>Exports</h3>
@@ -427,7 +446,7 @@ ConnectionPool(
     <h3>Vrienden (add-on)</h3>
     <p>Leden van dezelfde bibliotheek kunnen elkaar als vriend toevoegen via <code>/friends/</code>: een verzoek sturen (<code>POST /api/friends/request</code>), aanvaarden of weigeren (de vriendschap is dan wederzijds &mdash; &eacute;&eacute;n rij in <code>friendships.&lt;library&gt;</code>) en boeken aanbevelen aan een vriend (<code>POST /api/friends/recommend</code> met optionele notitie). De hele feature is de <strong>betaalde add-on</strong> <code>vrienden</code>: de pagina en alle <code>/api/friends/*</code>-routes gaten server-side met <code>subscription_allows("vrienden")</code> en weigeren fail-closed (redirect op de pagina, <code>403</code> op de API) als de bibliotheek de add-on niet heeft.</p>
     <h3>AI-moderatie &amp; meldingen</h3>
-    <p>Vrije tekst van leden wordt door een AI gecontroleerd; verdachte inhoud belandt in de wachtrij <code>public.moderation_queue</code>. Gemodereerd worden de profieltekst (<code>POST /api/me/profile</code>), notities bij boekaanbevelingen (<code>POST /api/friends/recommend</code>), titel + auteur van boekaanvragen (<code>POST /api/book-requests</code>) en bugmeldingen (<code>POST /webhook/create-issue</code>). De AI zit in <code>python/moderation.py</code>: via OpenRouter (<code>OPENROUTER_KEY</code>) wordt een willekeurig <em>gratis</em> model (lijst een uur gecachet) om een JSON-oordeel gevraagd (<code>allow</code>/<code>queue</code>/<code>block</code>); bij twijfel of een fout is het oordeel <code>queue</code>. De inhoud blijft gewoon staan (en zichtbaar) tot de super_owner in het administrator-portaal (<code>/moderation/</code>) <em>blokkeert</em>; blokkeren verwijdert/verbergt de inhoud (bugmeldingen staan op GitHub en blijven daar staan). Leden kunnen andermans inhoud ook zelf melden via <code>POST /api/report</code> (boekaanbeveling of boekaanvraag, met een &laquo;Rapporteer&raquo;-knop in de lijst); dat komt in dezelfde wachtrij (bron <code>user</code>).</p>
+    <p>Vrije tekst van leden wordt door een AI gecontroleerd; verdachte inhoud belandt in de wachtrij <code>public.moderation_queue</code>. Gemodereerd worden de profieltekst (<code>POST /api/me/profile</code>), notities bij boekaanbevelingen (<code>POST /api/friends/recommend</code>), titel + auteur van boekaanvragen (<code>POST /api/book-requests</code>) en bugmeldingen (<code>POST /webhook/create-issue</code>). De AI zit in <code>python/moderation.py</code>: via OpenRouter (<code>OPENROUTER_KEY</code>) wordt een willekeurig <em>gratis</em> model (lijst een uur gecachet) om een JSON-oordeel gevraagd (<code>allow</code>/<code>queue</code>/<code>block</code>); bij twijfel of een fout is het oordeel <code>queue</code>. De inhoud blijft gewoon staan (en zichtbaar) tot de super_owner in Superbeheer (<code>/admin/moderation/</code>) <em>blokkeert</em>; blokkeren verwijdert/verbergt de inhoud (bugmeldingen staan op GitHub en blijven daar staan). Leden kunnen andermans inhoud ook zelf melden via <code>POST /api/report</code> (boekaanbeveling of boekaanvraag, met een &laquo;Rapporteer&raquo;-knop in de lijst); dat komt in dezelfde wachtrij (bron <code>user</code>).</p>
     <h3>Prestaties (achievements)</h3>
     <p>Acties in de <code>site_routes/api_*.py</code>-modules kennen via <code>python/achievements.py</code> idempotent prestaties toe (sleutel-catalogus, bv. <code>first_loan</code>, <code>ten_loans</code>, <code>star_collector</code>). Elke prestatie levert <strong>XP</strong> op (catalogusveld <code>xp</code>, opgeslagen in de <code>xp</code>-kolom); het level volgt uit <code>LVL = (xp / 70)^(5/6)</code> gecapt op <strong>level 50</strong> (zie <code>get_level_progress()</code>). Daarnaast geeft elke uitlening <code>XP_PER_LOAN</code> en kan de eigenaar handmatig XP toevoegen/afnemen; beide gaan via de <code>xp_log.&lt;library&gt;</code>-tabel (zie <code>add_xp_log()</code>). Een deel heeft een <em>badge</em> die naast het profiel, in de ledenlijst en op <code>/achievements/</code> getoond wordt. Toekenning faalt nooit de hoofdaactie: `ON CONFLICT DO NOTHING` + try/except, en de RLS-bibliotheek wordt actief gezet in <code>_library_context</code>. Bij intrekken vervalt ook de XP van die prestatie.</p>
     <p>Eigenaar en super-eigenaar kunnen op de ledenpagina (<code>/members/&lt;uuid&gt;/</code>) handmatig prestaties toekennen of intrekken per lid via <code>POST /api/members/&lt;uuid&gt;/achievements/&lt;key&gt;</code> respectievelijk <code>DELETE</code> (alleen geldige catalogus-sleutels; herverdeelt ook <code>star_collector</code> o.b.v. badge-aantal bij toekennen).</p>
@@ -477,7 +496,7 @@ ConnectionPool(
     <p>De vernieuw-knop roept <code>handleRefresh()</code> aan. Bestaat er een globaal <code>refreshPageData(callback)</code> (nu op de boekenpagina), dan worden alleen de data versgehaald inclusief localStorage-cache (<code>aperioBooks_&lt;library&gt;</code>, 5 min TTL); anders volgt een <code>location.reload()</code>.</p>
     <h3>Zijbalk: groepen, inklappen en zoeken</h3>
     <ul class="clean">
-        <li>De zijbalk (<code>templates/base.html</code>) bestaat uit een kop (logo + zoekveld), een losse <strong>Home</strong>-link, vier uitklapbare groepen (<em>Bibliotheek</em>, <em>Uitlenen</em>, <em>Beheer</em>, <em>Instellingen</em>) en een footerkaart met de profielfoto en naam van de ingelogde gebruiker (link naar <code>/profile/</code>). De groepen worden door de macro <code>nav_group()</code> in <code>templates/_nav.html</code> gerenderd; welke groepen/items zichtbaar zijn volgt de rol (<code>is_admin</code>, <code>can_lend</code>) en de add-ons (<code>subscription_allows()</code>).</li>
+        <li>De zijbalk (<code>templates/base.html</code>) bestaat uit een kop (logo + zoekveld), een losse <strong>Home</strong>-link, vijf uitklapbare groepen (<em>Bibliotheek</em>, <em>Uitlenen</em>, <em>Beheer</em>, <em>Superbeheer</em> — alleen super_owner — en <em>Instellingen</em>) en een footerkaart met de profielfoto en naam van de ingelogde gebruiker (link naar <code>/profile/</code>). De groepen worden door de macro <code>nav_group()</code> in <code>templates/_nav.html</code> gerenderd; welke groepen/items zichtbaar zijn volgt de rol (<code>is_admin</code>, <code>can_lend</code>) en de add-ons (<code>subscription_allows()</code>).</li>
         <li>De profielfoto in de footerkaart komt uit <code>current_avatar_url()</code> (utils.py): de publieke Storage-URL wordt &eacute;&eacute;n keer per sessie geladen en daarna in de sessie bewaard (<code>session['avatar_url']</code>); <code>api_me.py</code> houdt die sessie bij na het uploaden of verwijderen van een foto. Zonder foto toont de kaart de initialen.</li>
         <li>De rol van de ingelogde gebruiker wordt nergens in de app getoond (niet in de zijbalk, niet in de statusregel, niet op de profielpagina). In de ledenlijst en op het profiel van een <em>ander</em> lid blijft de rol wel staan, omdat dat beheerdata is.</li>
         <li><strong>Accordion</strong>: <code>static/js/sidebar.js</code> houdt maximaal &eacute;&eacute;n groep tegelijk open. De groep van de actieve pagina wordt server-side al open gerenderd; die wint van de opgeslagen voorkeur in <code>localStorage['aperioSidebarGroup']</code>. <code>aria-expanded</code> en de klasse <code>.open</code> houden toestand en toegankelijkheid synchroon.</li>
@@ -530,15 +549,24 @@ ConnectionPool(
     <h3>Boeken &amp; genres</h3>
     <table>
         <tr><th>Endpoint</th><th>Doel</th></tr>
-        <tr><td><span class="tag tag-get">GET</span><code>/api/books/all</code></td><td>Alle boeken + genres + reserveringsstatus (gedrosseerd)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/books/all</code></td><td>Alle boeken + genres + reserveringsstatus (gedrosseerd). Elk boek bevat <code>collection_status</code>; <code>?status=damaged</code> filtert server-side op collectiestatus</td></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/books/suggest-code</code></td><td>Voorgestelde boekcode o.b.v. <code>?name=</code> en <code>?genre=</code> (leerkracht+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/books</code></td><td>Boek toevoegen (multipart: name, genre, isbn, <code>code</code> (optioneel, anders voorgesteld), optioneel bestand <code>cover</code>; leerkracht+). Eigen code wordt gevalideerd op uniekheid binnen de bibliotheek (409 bij conflict)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek bewerken (admin+). <code>code</code> wordt gevalideerd op uniekheid, het boek zelf uitgezonderd</td></tr>
         <tr><td><span class="tag tag-del">DEL</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek verwijderen (admin+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;/reserve</code></td><td>Reserveren (POST) / annuleren (DELETE)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/books/export</code></td><td>CSV-export van de boekenlijst via de API (admin+), met vaste kolommen incl. <code>collection_status</code> en optionele <code>?status=</code>-filter</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;/collection-status</code></td><td>Collectiestatus wijzigen: <code>{status, note}</code> met status active/damaged/lost/withdrawn (admin+); schrijft een rij in <code>books.&lt;library&gt;_status_history</code> met <code>changed_by</code>. Uitgeleende boeken kunnen niet naar lost/withdrawn</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/genres</code></td><td>Genre aanmaken</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/genres/rename</code></td><td>Genre hernoemen (+ codes herberekenen)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/genres/delete</code></td><td>Genre verwijderen</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/sublibraries</code></td><td>Deelbibs met boek- en ledenaantal (alle ingelogde leden; de boekenlijst gebruikt dit voor filter en labels)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/sublibraries</code></td><td>Deelbib aanmaken (admin)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/sublibraries/&lt;id&gt;</code></td><td>Deelbib hernoemen/bijwerken (admin)</td></tr>
+        <tr><td><span class="tag tag-del">DEL</span><code>/api/sublibraries/&lt;id&gt;</code></td><td>Deelbib verwijderen (admin); boeken vallen terug op de hoofdbib</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/sublibraries/&lt;id&gt;/members</code></td><td>Leden met toegang tot de deelbib (admin)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/sublibraries/&lt;id&gt;/candidates?q=</code></td><td>Leden zonder toegang, voor de zoeklijst in het ledenpaneel (admin)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/sublibraries/&lt;id&gt;/members</code></td><td>Toegang toevoegen/verwijderen: <code>{user_uuids, action}</code> (admin)</td></tr>
     </table>
     </div></details>
 
