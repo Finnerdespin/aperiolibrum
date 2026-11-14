@@ -19,8 +19,8 @@
     --home-accent: #2f6a52;
     --home-accent-dark: #24523f;
     --home-surface: #fff;
-    --home-muted: #555;
-    --home-muted-2: #888;
+    --home-muted: #5e6e68;
+    --home-muted-2: #8fa59e;
 }
 
 [data-theme="dark"] {
@@ -29,8 +29,8 @@
     --home-accent: #3a7a65;
     --home-accent-dark: #4a8f76;
     --home-surface: #1a2a24;
-    --home-muted: #a8b8b0;
-    --home-muted-2: #7d8d85;
+    --home-muted: #8fa59e;
+    --home-muted-2: #5e6e68;
 }
 
 /* ── Basis ── */
