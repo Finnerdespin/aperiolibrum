@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AperioLibrum — De bib, maar dan simpel</title>
+    <meta name="description" content="AperioLibrum is bibliotheeksoftware voor de dagelijkse gang van een bibliotheek: catalogus, collectie, uitleningen, leden en deelbibliotheken op één plek.">
+    <meta name="theme-color" content="#fbfbfe">
+    <link rel="icon" href="/static/images/favicon.ico">
+    <link rel="apple-touch-icon" href="/static/images/icons/apple-touch-icon.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600&family=Rubik:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="landing.css">
+    <script>document.documentElement.classList.add('js');</script>
+</head>
+<body class="landing">
+
+<a class="skip-link" href="#main">Naar de inhoud</a>
+
+<header class="site-header" id="siteHeader">
+    <div class="wrap header-inner">
+        <a class="brand" href="/" aria-label="AperioLibrum, naar de startpagina">
+            <img class="brand-mark" src="../../static/images/logo.svg" alt="" width="38" height="38">
+            <span class="brand-name">AperioLibrum</span>
+        </a>
+
+        <nav class="nav-links" id="navLinks" aria-label="Hoofdnavigatie">
+            <a href="#mogelijkheden">Mogelijkheden</a>
+            <a href="#werking">Hoe het werkt</a>
+            <a href="#waarom">Waarom</a>
+            <div class="nav-mobile-actions">
+                <a class="link-ghost" href="/login/">Inloggen</a>
+                <a class="btn btn-primary" href="/register/">Aan de slag</a>
+            </div>
+        </nav>
+
+        <div class="header-actions">
+            <a class="link-ghost" href="/login/">Inloggen</a>
+            <a class="btn btn-primary btn-sm" href="/register/">Aan de slag</a>
+            <button class="nav-toggle" id="navToggle" type="button" aria-label="Menu openen" aria-expanded="false" aria-controls="navLinks">
+                <span></span><span></span>
+            </button>
+        </div>
+    </div>
+</header>
+
+<main id="main">
+
+    <!-- ── Hero ─────────────────────────────────────────────────────── -->
+    <section class="hero">
+        <div class="hero-glow hero-glow--purple" aria-hidden="true"></div>
+        <div class="hero-glow hero-glow--sky" aria-hidden="true"></div>
+
+        <div class="wrap hero-grid">
+            <div class="hero-copy">
+                <span class="pill"><span class="pill-dot" aria-hidden="true"></span>Bibliotheekbeheer zonder gedoe</span>
+
+                <h1>De bib, maar dan <span class="mark">simpel</span>.</h1>
+
+                <p class="hero-sub">Boeken beheren, leningen bijhouden en reserveringen regelen. Zonder gedoe, zonder ingewikkelde software. Gewoon lekker simpel.</p>
+
+                <div class="hero-actions">
+                    <a class="btn btn-primary btn-lg" href="/register/">Aan de slag</a>
+                    <a class="link-arrow" href="#mogelijkheden">Bekijk de mogelijkheden
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg>
+                    </a>
+                </div>
+
+                <ul class="hero-proof">
+                    <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg></span>Geen installatie</li>
+                    <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg></span>Werkt op elk scherm</li>
+                    <li><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg></span>Nederlandstalig</li>
+                </ul>
+            </div>
+
+            <div class="mock-wrap">
+                <div class="mock" aria-hidden="true">
+                    <div class="mock-bar">
+                        <span class="mock-dots"><i></i><i></i><i></i></span>
+                        <span class="mock-url">aperiolibrum · catalogus</span>
+                    </div>
+                    <div class="mock-body">
+                        <aside class="mock-side">
+                            <span class="mock-mini-logo">A</span>
+                            <span class="mock-side-item is-active"></span>
+                            <span class="mock-side-item"></span>
+                            <span class="mock-side-item"></span>
+                            <span class="mock-side-item"></span>
+                            <span class="mock-side-item"></span>
+                        </aside>
+                        <div class="mock-main">
+                            <div class="mock-head">
+                                <div>
+                                    <p class="mock-kicker">Catalogus</p>
+                                    <p class="mock-title">Alle boeken</p>
+                                </div>
+                                <span class="mock-count">128</span>
+                            </div>
+                            <div class="mock-search">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-3.6-3.6"/></svg>
+                                <span>Zoek op titel, auteur of ISBN</span>
+                            </div>
+                            <ul class="mock-list">
+                                <li>
+                                    <span class="mock-cover mock-cover--one"></span>
+                                    <span class="mock-info"><b>De kleine prins</b><em>Antoine de Saint-Exupéry</em></span>
+                                    <span class="badge badge--ok">Beschikbaar</span>
+                                </li>
+                                <li>
+                                    <span class="mock-cover mock-cover--two"></span>
+                                    <span class="mock-info"><b>Het achterhuis</b><em>Anne Frank</em></span>
+                                    <span class="badge badge--busy">Uitgeleend</span>
+                                </li>
+                                <li>
+                                    <span class="mock-cover mock-cover--three"></span>
+                                    <span class="mock-info"><b>Koning van Katoren</b><em>Jan Terlouw</em></span>
+                                    <span class="badge badge--wait">Gereserveerd</span>
+                                </li>
+                                <li>
+                                    <span class="mock-cover mock-cover--four"></span>
+                                    <span class="mock-info"><b>De brief voor de koning</b><em>Tonke Dragt</em></span>
+                                    <span class="badge badge--ok">Beschikbaar</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="float-card float-card--reminder" aria-hidden="true">
+                    <span class="float-icon float-icon--orange">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></svg>
+                    </span>
+                    <span class="float-text"><b>Herinnering</b><em>2 boeken zijn bijna te laat</em></span>
+                </div>
+
+                <div class="float-card float-card--stock" aria-hidden="true">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span class="float-text"><b>Voorraadcontrole</b><em>Alles actief</em></span>
+                </div>
+
+                <p class="mock-caption">Sfeerbeeld van het dashboard</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Kwaliteitenstrip ─────────────────────────────────────────── -->
+    <section class="strip" aria-label="Kernkwaliteiten">
+        <div class="wrap strip-inner">
+            <span class="strip-item"><span class="tick tick--solid" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg></span>Overzichtelijk</span>
+            <span class="strip-item"><span class="tick tick--solid" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg></span>Snel geregeld</span>
+            <span class="strip-item"><span class="tick tick--solid" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4 10-10"/></svg></span>Zonder gedoe</span>
+        </div>
+    </section>
+
+    <!-- ── Mogelijkheden ────────────────────────────────────────────── -->
+    <section class="section" id="mogelijkheden">
+        <div class="wrap">
+            <div class="section-head reveal">
+                <span class="eyebrow">Mogelijkheden</span>
+                <h2>Alles voor je bibliotheek.<br>Overzichtelijk bij elkaar.</h2>
+                <p>AperioLibrum bundelt het dagelijkse werk in één rustige omgeving. Van catalogus tot collectiestatus, zonder losse lijstjes of dubbele invoer.</p>
+            </div>
+
+            <div class="feature-grid">
+                <article class="feature-card reveal">
+                    <span class="feature-icon is-purple" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-3.6-3.6"/></svg>
+                    </span>
+                    <h3>Catalogus</h3>
+                    <p>Zoek op titel, auteur of ISBN en filter op genre. Zo vind je in seconden wat je zoekt.</p>
+                </article>
+
+                <article class="feature-card reveal">
+                    <span class="feature-icon is-indigo" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19"/></svg>
+                    </span>
+                    <h3>Collectie</h3>
+                    <p>Beheer je boeken op één plek: voeg titels toe, koppel genres en houd de details up-to-date.</p>
+                </article>
+
+                <article class="feature-card reveal">
+                    <span class="feature-icon is-orange" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5 20 6.5l-3 3"/><path d="M20 6.5H9a5 5 0 0 0-5 5"/><path d="M7 20.5 4 17.5l3-3"/><path d="M4 17.5h11a5 5 0 0 0 5-5"/></svg>
+                    </span>
+                    <h3>Uitlenen</h3>
+                    <p>Registreer een lening in twee klikken en zie meteen wie wat heeft en wanneer het terug moet.</p>
+                </article>
+
+                <article class="feature-card reveal">
+                    <span class="feature-icon is-sky" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5.6a3.2 3.2 0 0 1 0 6.4"/><path d="M18.5 20a6.4 6.4 0 0 0-2.2-4.7"/></svg>
+                    </span>
+                    <h3>Leden</h3>
+                    <p>Voeg leden toe, geef rollen en houd per lid de uitleengeschiedenis bij.</p>
+                </article>
+
+                <article class="feature-card reveal">
+                    <span class="feature-icon is-indigo" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V6.5L10.5 3v18"/><path d="M10.5 9H17a2 2 0 0 1 2 2v10"/><path d="M2 21h20"/><path d="M7 8v.01M7 12v.01M7 16v.01"/></svg>
+                    </span>
+                    <h3>Deelbibliotheken</h3>
+                    <p>Meerdere locaties of vestigingen? Beheer ze naast elkaar en houd één overzicht.</p>
+                </article>
+
+                <article class="feature-card reveal">
+                    <span class="feature-icon is-coral" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5h6v2.5H9z"/><path d="M9 5.5H7.5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7.5a2 2 0 0 0-2-2H15"/><path d="m9.5 13.5 2 2 4-4"/></svg>
+                    </span>
+                    <h3>Voorraadcontrole</h3>
+                    <p>Markeer een boek als beschadigd, verloren of afgeschreven en exporteer je collectiestatus.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Waarom ───────────────────────────────────────────────────── -->
+    <section class="section section--tight" id="waarom">
+        <div class="wrap">
+            <div class="why-band reveal">
+                <div class="why-copy">
+                    <span class="eyebrow">Waarom AperioLibrum</span>
+                    <h2>Gemaakt voor de dagelijkse gang van een bibliotheek.</h2>
+                    <p>Geen overvol dashboard, maar de dingen die je elke dag nodig hebt. Rustig opgebouwd, snel te leren en altijd binnen bereik.</p>
+                    <a class="btn btn-primary" href="/register/">Probeer het zelf</a>
+                </div>
+
+                <ol class="why-list">
+                    <li>
+                        <span class="why-num">01</span>
+                        <div><h3>Alles op één plek</h3><p>Catalogus, leningen, leden en reserveringen delen dezelfde gegevens. Eén keer invoeren is genoeg.</p></div>
+                    </li>
+                    <li>
+                        <span class="why-num">02</span>
+                        <div><h3>Werkt op elk scherm</h3><p>Van de balie tot je broekzak: dezelfde omgeving, zonder app te installeren.</p></div>
+                    </li>
+                    <li>
+                        <span class="why-num">03</span>
+                        <div><h3>In het Nederlands</h3><p>Elke knop, melding en export in je eigen taal. Uitleggen aan een collega kost geen woordenboek.</p></div>
+                    </li>
+                </ol>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Hoe het werkt ────────────────────────────────────────────── -->
+    <section class="section how" id="werking">
+        <div class="wrap">
+            <div class="section-head reveal">
+                <span class="eyebrow">Hoe het werkt</span>
+                <h2>In drie stappen aan de slag.</h2>
+                <p>Je hoeft niets te installeren. Inloggen, zoeken en uitlenen: meer is het niet.</p>
+            </div>
+
+            <div class="steps">
+                <article class="step reveal">
+                    <span class="step-num" aria-hidden="true">01</span>
+                    <h3>Log in</h3>
+                    <p>Open je bibliotheek in de browser. Snel, veilig en overal toegankelijk.</p>
+                </article>
+                <article class="step reveal">
+                    <span class="step-num" aria-hidden="true">02</span>
+                    <h3>Zoek je boek</h3>
+                    <p>Blader door het aanbod of zoek op titel, auteur of genre.</p>
+                </article>
+                <article class="step reveal">
+                    <span class="step-num" aria-hidden="true">03</span>
+                    <h3>Leen en lees</h3>
+                    <p>Reserveer direct of registreer de lening. De rest regelt AperioLibrum.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── CTA ──────────────────────────────────────────────────────── -->
+    <section class="section section--cta">
+        <div class="wrap">
+            <div class="cta-band reveal">
+                <div class="cta-orb cta-orb--one" aria-hidden="true"></div>
+                <div class="cta-orb cta-orb--two" aria-hidden="true"></div>
+                <h2>Klaar om te beginnen?</h2>
+                <p>Log in en ontdek hoe simpel een bibliotheek kan zijn.</p>
+                <div class="cta-actions">
+                    <a class="btn btn-light btn-lg" href="/login/">Inloggen</a>
+                    <a class="btn btn-outline-light btn-lg" href="/register/">Registreren</a>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="wrap footer-grid">
+        <div class="footer-brand">
+            <a class="brand" href="/">
+                <img class="brand-mark" src="../../static/images/logo.svg" alt="" width="34" height="34">
+                <span class="brand-name">AperioLibrum</span>
+            </a>
+            <p>Bibliotheeksoftware voor de dagelijkse gang van een bibliotheek.</p>
+        </div>
+
+        <nav class="footer-col" aria-label="Mogelijkheden">
+            <h3>Mogelijkheden</h3>
+            <a href="#mogelijkheden">Catalogus</a>
+            <a href="#mogelijkheden">Collectie</a>
+            <a href="#mogelijkheden">Uitlenen</a>
+            <a href="#mogelijkheden">Leden</a>
+        </nav>
+
+        <nav class="footer-col" aria-label="AperioLibrum">
+            <h3>AperioLibrum</h3>
+            <a href="#werking">Hoe het werkt</a>
+            <a href="#waarom">Waarom</a>
+            <a href="/login/">Inloggen</a>
+            <a href="/register/">Registreren</a>
+        </nav>
+
+        <nav class="footer-col" aria-label="Meer">
+            <h3>Meer</h3>
+            <a href="/static/documents/privacybeleid.pdf" target="_blank" rel="noopener">Privacybeleid</a>
+            <a href="/static/docs.html">Documentatie</a>
+        </nav>
+    </div>
+
+    <div class="wrap footer-bottom">
+        <p>&copy; 2026 AperioLibrum</p>
+        <p>Gemaakt door Finn Rijnhout &hearts;</p>
+    </div>
+</footer>
+
+<script>
+(function () {
+    var header = document.getElementById('siteHeader');
+    var toggle = document.getElementById('navToggle');
+
+    function onScroll() {
+        header.classList.toggle('is-scrolled', window.scrollY > 8);
+    }
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    toggle.addEventListener('click', function () {
+        var open = document.body.classList.toggle('nav-open');
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        toggle.setAttribute('aria-label', open ? 'Menu sluiten' : 'Menu openen');
+    });
+
+    document.querySelectorAll('#navLinks a').forEach(function (link) {
+        link.addEventListener('click', function () {
+            document.body.classList.remove('nav-open');
+            toggle.setAttribute('aria-expanded', 'false');
+        });
+    });
+
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce && 'IntersectionObserver' in window) {
+        var items = document.querySelectorAll('.reveal');
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    io.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+        items.forEach(function (el) { io.observe(el); });
+    } else {
+        document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('is-visible'); });
+    }
+})();
+</script>
+<script src="/static/js/theme.js"></script>
+</body>
+</html>
