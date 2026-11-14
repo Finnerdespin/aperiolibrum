@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Nieuwe bibliotheek{% endblock %}
+
+{% block content %}
+    <p style="color: var(--text-muted); font-size: 14px;">
+        Maakt een volledige bibliotheek aan: alle tien tabellen (boeken, leden, genres,
+        leningen, reserveringen, prestaties, XP, boost, boekaanvragen, stemmen), de
+        bijhorende sequences, RLS-policies en grants voor <code>app_role</code> en
+        <code>backup_readonly</code>. Dit gebeurt in één transactie.
+    </p>
+
+    <form id="newLibraryForm" class="member-edit-panel">
+        <label for="newLibName">Naam van de bibliotheek:</label>
+        <input type="text" id="newLibName" maxlength="63" placeholder="bv. Sint-Lucas" required>
+
+        <label for="newLibConfirm">Bevestig de naam:</label>
+        <input type="text" id="newLibConfirm" maxlength="63" placeholder="typ de naam opnieuw" required>
+
+        <div class="file-actions">
+            <button type="submit" class="primary" id="newLibBtn">Bibliotheek aanmaken</button>
+            <a href="/admin/libraries/" style="align-self:center;">Annuleren</a>
+        </div>
+        <p id="newLibStatus" class="status-message"></p>
+    </form>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/admin.js') }}"></script>
+    <script>initNewLibraryPage();</script>
+{% endblock %}

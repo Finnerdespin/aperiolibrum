@@ -35,8 +35,11 @@ from python.achievements import (
     award_loan_xp,
 )
 
+import threading
+_create_book_lock = threading.Lock()
 from ._shared import api_routes, csrf, limiter, logger
 from ._constants import *
+from .api_sublibraries import normalize_sub_library_id, user_sub_library_ids
 
 
 @api_routes.route("/api/books/all")
@@ -46,23 +49,63 @@ def api_books_all():
     if not library or not user_uuid:
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
+    status_filter = (request.args.get("status") or "").strip().lower() or None
+
     role = session.get("user_role")
     include_code = role in ("super_owner", "owner", "co-owner", "admin", "leerkracht")
 
     try:
-        rows = sql_command(
-            sql.SQL("SELECT uuid, name, state, genre, code, cover_url, isbn, collection_status FROM {} ORDER BY name").format(find_table("books", library))
-        )
-        books = [{
-            "uuid": str(r[0]),
-            "name": r[1],
-            "state": r[2],
-            "genre": r[3],
-            "cover_url": r[5] or None,
-            "isbn": r[6] or None,
-            "collection_status": r[7] or "active",
-            **({"code": r[4]} if include_code else {}),
-        } for r in rows]
+        # Welke deelbibs heeft deze gebruiker toegang tot?
+        accessible_subs = set()
+        if role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
+            accessible_subs = user_sub_library_ids(library, user_uuid)
+
+        try:
+            rows = sql_command(
+                sql.SQL(
+                    "SELECT b.uuid, b.name, b.state, b.genre, b.code, b.cover_url, b.isbn, b.collection_status, "
+                    "b.sub_library_id, s.name "
+                    "FROM {0} b LEFT JOIN {1} s ON s.id = b.sub_library_id ORDER BY b.name"
+                ).format(find_table("books", library), find_table("sub_libraries", library))
+            )
+            has_sub = True
+        except Exception:
+            # Bibliotheek zonder deelbib-migratie: gewone boekenlijst, alles hoofdbib.
+            rows = sql_command(
+                sql.SQL(
+                    "SELECT uuid, name, state, genre, code, cover_url, isbn, collection_status "
+                    "FROM {0} ORDER BY name"
+                ).format(find_table("books", library))
+            )
+            has_sub = False
+
+        books = []
+        for r in rows:
+            sub_id = r[8] if has_sub else None
+            sub_name = r[9] if has_sub else None
+            cs = r[7] or "active"
+            if status_filter and cs != status_filter:
+                continue
+            if sub_id is None:
+                can_access = True
+            elif role in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
+                can_access = True
+            else:
+                can_access = sub_id in accessible_subs
+            book = {
+                "uuid": str(r[0]),
+                "name": r[1],
+                "state": r[2],
+                "genre": r[3],
+                "cover_url": r[5] or None,
+                "isbn": r[6] or None,
+                "collection_status": cs,
+                "sub_library_id": sub_id,
+                "sub_library_name": sub_name,
+                "can_access": can_access,
+                **({"code": r[4]} if include_code else {}),
+            }
+            books.append(book)
     except Exception:
         logger.exception("Database error bij api_books_all (books fetch)")
         books = []
@@ -234,28 +277,33 @@ def create_book():
     genre = (data.get("genre") or "").strip() or None
     code_override = (data.get("code") or "").strip() or None
     isbn = (data.get("isbn") or "").strip() or None
+    sub_library_id = data.get("sub_library_id")
+    try:
+        sub_library_id = normalize_sub_library_id(library, sub_library_id)
+    except ValueError as e:
+        return jsonify({"status": "fail", "message": str(e)}), 400
     cover_file = request.files.get("cover")
     if not name:
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
 
-    code = None
-    if code_override:
-        code = normalize_code(code_override)
-        if not code:
-            return jsonify({"status": "fail", "message": "Ongeldige code"}), 400
-        if _book_code_exists(library, code):
-            return jsonify({"status": "fail", "message": f"Code '{code}' is al in gebruik in deze bibliotheek"}), 409
-    else:
-        code = _suggested_book_code(library, name, genre)
-
     book_uuid = str(uuid4())
     try:
-        sql_transaction(
-            [
-                (sql.SQL("INSERT INTO {0} (uuid, name, genre, state, code, isbn) VALUES (%s, %s, %s, 'available', %s, %s)").format(find_table("books", library)), (book_uuid, name, genre, code, isbn)),
-                (sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(find_table("genres", library)), (genre,)),
-            ]
-        )
+        with _create_book_lock:
+            code = None
+            if code_override:
+                code = normalize_code(code_override)
+                if not code:
+                    return jsonify({"status": "fail", "message": "Ongeldige code"}), 400
+                if _book_code_exists(library, code):
+                    return jsonify({"status": "fail", "message": f"Code '{code}' is al in gebruik in deze bibliotheek"}), 409
+            else:
+                code = _suggested_book_code(library, name, genre)
+            sql_transaction(
+                [
+                    (sql.SQL("INSERT INTO {0} (uuid, name, genre, state, code, isbn, sub_library_id) VALUES (%s, %s, %s, 'available', %s, %s, %s)").format(find_table("books", library)), (book_uuid, name, genre, code, isbn, sub_library_id)),
+                    (sql.SQL("UPDATE {0} SET number_of_books = number_of_books + 1 WHERE name = %s").format(find_table("genres", library)), (genre,)),
+                ]
+            )
     except Exception:
         logger.exception("Database error bij create_book")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
@@ -288,6 +336,13 @@ def edit_book(book_uuid):
     new_genre = (data.get("genre") or "").strip() or None
     new_isbn = (data.get("isbn") or "").strip() or None
     code_override = (data.get("code") or "").strip() or None
+    _has_sub = "sub_library_id" in data
+    sub_library_id = None
+    if _has_sub:
+        try:
+            sub_library_id = normalize_sub_library_id(library, data.get("sub_library_id"))
+        except ValueError as e:
+            return jsonify({"status": "fail", "message": str(e)}), 400
     if not new_name:
         return jsonify({"status": "fail", "message": "Titel is verplicht"}), 400
 
@@ -333,6 +388,11 @@ def edit_book(book_uuid):
             )
 
         sql_transaction(queries)
+        if _has_sub:
+            sql_execute(
+                sql.SQL("UPDATE {0} SET sub_library_id = %s WHERE uuid = %s").format(find_table("books", library)),
+                (sub_library_id, book_uuid),
+            )
     except Exception:
         logger.exception("Database error bij edit_book")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
@@ -432,3 +492,37 @@ def update_collection_status(book_uuid):
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
     return jsonify({"status": "success", "message": "Status bijgewerkt naar %s" % new_status}), 200
+
+
+@api_routes.route("/api/books/export", methods=["GET"])
+def export_books():
+    library = session.get("library")
+    user_uuid = session.get("user")
+    role = session.get("user_role")
+    if not library or not user_uuid or role not in ("super_owner", "owner", "co-owner", "admin"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    status_filter = (request.args.get("status") or "").strip().lower() or None
+
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT uuid, name, state, genre, code, isbn, collection_status FROM {0} ORDER BY name").format(
+                find_table("books", library)
+            )
+        )
+    except Exception:
+        logger.exception("Database error bij export_books")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    lines = ["uuid,name,state,genre,code,isbn,collection_status"]
+    for r in (rows or []):
+        cs = r[6] or "active"
+        if status_filter and cs != status_filter:
+            continue
+        vals = [str(r[0]), r[1] or "", r[2] or "", r[3] or "", r[4] or "", r[5] or "", cs]
+        # CSV-escape: quote velden met komma's
+        escaped = ['"%s"' % v.replace('"', '""') if ("," in v or '"' in v) else v for v in vals]
+        lines.append(",".join(escaped))
+
+    from flask import Response
+    return Response("\n".join(lines), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=books_export.csv"})

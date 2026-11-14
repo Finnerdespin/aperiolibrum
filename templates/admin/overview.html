@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Superbeheer{% endblock %}
+
+{% block content %}
+    <p style="color: var(--text-muted); font-size: 14px;">
+        Welkom, {{ user_name }}. Hier beheer je alle DB-instelbare onderdelen van
+        AperioLibrum. Wijzigingen worden meteen doorgevoerd en vastgelegd in het
+        audit-log.
+    </p>
+
+    <div class="widget-grid">
+        <div class="widget-card">
+            <h3>Bibliotheken</h3>
+            <p style="color: var(--text-muted); font-size: 14px;">Instellingen per bibliotheek en nieuwe bibliotheken aanmaken.</p>
+            <a href="/admin/libraries/">Openen</a>
+        </div>
+        <div class="widget-card">
+            <h3>Abonnement &amp; prijzen</h3>
+            <p style="color: var(--text-muted); font-size: 14px;">Gratis features, betaalde add-ons en de basispakket-prijs.</p>
+            <a href="/admin/subscriptions/">Openen</a>
+        </div>
+        <div class="widget-card">
+            <h3>Gebruikers &amp; flags</h3>
+            <p style="color: var(--text-muted); font-size: 14px;">Beta-tester, bug-melder, rol en account ontgrendelen.</p>
+            <a href="/admin/users/">Openen</a>
+        </div>
+        <div class="widget-card">
+            <h3>Demo-boeken</h3>
+            <p style="color: var(--text-muted); font-size: 14px;">De boeken op de landingspagina.</p>
+            <a href="/admin/demo-books/">Openen</a>
+        </div>
+        <div class="widget-card">
+            <h3>Verificatie-links</h3>
+            <p style="color: var(--text-muted); font-size: 14px;">Eenmalige inloglinks voor leden genereren en beheren.</p>
+            <a href="/admin/verify-links/">Openen</a>
+        </div>
+        <div class="widget-card">
+            <h3>Bug-melder labels</h3>
+            <p style="color: var(--text-muted); font-size: 14px;">De labels in het bug-meldformulier.</p>
+            <a href="/admin/bug-labels/">Openen</a>
+        </div>
+        <div class="widget-card">
+            <h3>Moderatie</h3>
+            <p style="color: var(--text-muted); font-size: 14px;">Door de AI gemarkeerde of door leden gemelde inhoud.</p>
+            <a href="/admin/moderation/">Openen</a>
+        </div>
+        <div class="widget-card">
+            <h3>Audit-log</h3>
+            <p style="color: var(--text-muted); font-size: 14px;">Wie wijzigde wat in het beheerportaal.</p>
+            <a href="/admin/audit/">Openen</a>
+        </div>
+    </div>
+{% endblock %}

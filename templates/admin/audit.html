@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Audit-log{% endblock %}
+
+{% block content %}
+    <p style="color: var(--text-muted); font-size: 14px;">
+        De laatste beheersacties uit <code>public.admin_audit</code>: wie wijzigde
+        wat, in welke bibliotheek. Elke actie uit het beheerportaal komt hier terecht.
+    </p>
+
+    <div class="filter-bar">
+        <label for="auditLibrary" style="font-weight:600; font-size:14px;">Bibliotheek:</label>
+        <select id="auditLibrary" style="max-width:320px;">
+            <option value="">Alle bibliotheken</option>
+        </select>
+        <button id="auditRefresh">Vernieuwen</button>
+    </div>
+
+    <div class="table-wrap">
+        <table id="auditTable">
+            <thead>
+                <tr>
+                    <th>Datum</th>
+                    <th>Actie</th>
+                    <th>Bibliotheek</th>
+                    <th>Gebruiker</th>
+                    <th>Doelbibliotheek</th>
+                    <th>Detail</th>
+                </tr>
+            </thead>
+            <tbody><tr><td colspan="6">Laden...</td></tr></tbody>
+        </table>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/admin.js') }}"></script>
+    <script>initAuditPage();</script>
+{% endblock %}

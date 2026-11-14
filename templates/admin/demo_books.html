@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Demo-boeken{% endblock %}
+
+{% block content %}
+    <div class="file-actions">
+        <button class="primary" id="addDemoBtn">Nieuw demoboek</button>
+    </div>
+
+    <p style="color: var(--text-muted); font-size: 14px;">
+        De boeken in <code>public.demo_books</code>, gebruikt door de zoekdemo op de
+        landingspagina.
+    </p>
+
+    <div class="table-wrap">
+        <table id="demoTable">
+            <thead>
+                <tr><th>Titel</th><th>Genre</th><th>Status</th><th>Acties</th></tr>
+            </thead>
+            <tbody><tr><td colspan="4">Laden...</td></tr></tbody>
+        </table>
+    </div>
+
+    <div id="newDemoModal" class="modal-overlay hidden">
+        <div class="member-edit-panel">
+            <h3>Nieuw demoboek</h3>
+            <label for="newDemoName">Titel:</label>
+            <input type="text" id="newDemoName">
+            <label for="newDemoGenre">Genre (optioneel):</label>
+            <input type="text" id="newDemoGenre">
+            <label for="newDemoState">Status:</label>
+            <select id="newDemoState">
+                <option value="available">available</option>
+                <option value="loaned">loaned</option>
+                <option value="reserved">reserved</option>
+                <option value="lost">lost</option>
+            </select>
+            <div class="file-actions">
+                <button class="primary" id="newDemoSave">Toevoegen</button>
+                <button id="newDemoCancel">Annuleren</button>
+            </div>
+            <p id="newDemoStatus" class="status-message"></p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/admin.js') }}"></script>
+    <script>initDemoBooksPage();</script>
+{% endblock %}

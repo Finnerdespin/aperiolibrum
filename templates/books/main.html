@@ -22,6 +22,7 @@
                     <label><input type="checkbox" value="name" checked> Naam</label>
                     <label><input type="checkbox" value="genre" checked> Genre</label>
                     <label><input type="checkbox" value="state" checked> Status</label>
+                    <label><input type="checkbox" value="collection_status" checked> Collectiestatus</label>
                 </div>
                 <label>Filter op genre:</label>
                 <select id="exportGenre">
@@ -33,6 +34,14 @@
                     <option value="available">Beschikbaar</option>
                     <option value="reserved">Gereserveerd</option>
                     <option value="loaned">Uitgeleend</option>
+                </select>
+                <label>Filter op collectiestatus:</label>
+                <select id="exportCollection">
+                    <option value="">Alles</option>
+                    <option value="active">Actief</option>
+                    <option value="damaged">Beschadigd</option>
+                    <option value="lost">Verloren</option>
+                    <option value="withdrawn">Afgeschreven</option>
                 </select>
                 <div class="file-actions" style="margin-top: 12px;">
                     <button id="exportCsvBtn" class="primary">CSV</button>
@@ -54,6 +63,29 @@
         <div id="bookResults" class="book-results"></div>
     </div>
 
+    <div id="subLibFilterRow" class="sublib-filter-row hidden">
+        <label for="subLibFilter">Deelbib:</label>
+        <select id="subLibFilter">
+            <option value="">Alle boeken</option>
+            <option value="hoofdbib">Alleen hoofdbib</option>
+        </select>
+        <span id="subLibFilterBadge" class="sublib-access-note hidden">Je ziet alleen boeken waarvoor je toegang hebt.</span>
+    </div>
+
+    {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}
+        <div id="collectionFilterRow" class="sublib-filter-row">
+            <label for="collectionFilter">Collectiestatus:</label>
+            <select id="collectionFilter">
+                <option value="">Alle statussen</option>
+                <option value="active">Actief</option>
+                <option value="damaged">Beschadigd</option>
+                <option value="lost">Verloren</option>
+                <option value="withdrawn">Afgeschreven</option>
+            </select>
+            <span id="collectionFilterCount" class="sublib-access-note hidden"></span>
+        </div>
+    {% endif %}
+
     <p id="reserveWarning" class="status-message error hidden"></p>
 
     <div id="bookCount" class="book-count hidden"></div>
@@ -65,7 +97,9 @@
                     {% if role not in ('user',) %}<th>Code</th>{% endif %}
                     <th>Titel</th>
                     <th>Genre</th>
+                    <th id="subLibHeader" class="hidden">Deelbib</th>
                     <th>Status</th>
+                    {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}<th id="collectionHeader" class="hidden">Collectiestatus</th>{% endif %}
                     {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}<th>Acties</th>{% endif %}
                 </tr>
             </thead>
@@ -89,6 +123,10 @@
                 <label for="newBookGenre">Genre:</label>
                 <select id="newBookGenre">
                     <option value="">Geen genre</option>
+                </select>
+                <label for="newBookSubLib">Deelbib:</label>
+                <select id="newBookSubLib">
+                    <option value="">Hoofdbib (geen deelbib)</option>
                 </select>
                 <div id="newBookCodeWrap">
                     <label for="newBookCode">Code (voorgesteld, bewerkbaar):</label>
@@ -124,6 +162,10 @@
                 <label for="editBookGenre">Genre:</label>
                 <select id="editBookGenre">
                     <option value="">Geen genre</option>
+                </select>
+                <label for="editBookSubLib">Deelbib:</label>
+                <select id="editBookSubLib">
+                    <option value="">Hoofdbib (geen deelbib)</option>
                 </select>
                 <label for="editBookCode">Code:</label>
                 <input type="text" id="editBookCode" placeholder="bijv. FVR1">

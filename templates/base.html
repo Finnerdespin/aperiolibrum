@@ -38,6 +38,11 @@
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
             'secret_links': 'superbeheer',
+            'admin_overview': 'superbeheer', 'admin_libraries': 'superbeheer',
+            'admin_subscriptions': 'superbeheer', 'admin_users': 'superbeheer',
+            'admin_demo_books': 'superbeheer', 'admin_verify_links': 'superbeheer',
+            'admin_bug_labels': 'superbeheer', 'admin_moderation': 'superbeheer',
+            'admin_audit': 'superbeheer',
             'xp_leaderboard': 'bibliotheek',
             'vacations': 'beheer',
             'wishlist': 'bibliotheek',
@@ -140,6 +145,15 @@
                 {%- endif %}
                 {%- if session.get('user_role') == 'super_owner' %}
                     {%- set items_superbeheer = [
+                        {'href': '/admin/', 'icon': 'shield', 'label': 'Overzicht', 'active': active == 'admin_overview'},
+                        {'href': '/admin/libraries/', 'icon': 'database', 'label': 'Bibliotheken', 'active': active == 'admin_libraries'},
+                        {'href': '/admin/subscriptions/', 'icon': 'credit-card', 'label': 'Abonnement & prijzen', 'active': active == 'admin_subscriptions'},
+                        {'href': '/admin/users/', 'icon': 'users', 'label': 'Gebruikers & flags', 'active': active == 'admin_users'},
+                        {'href': '/admin/demo-books/', 'icon': 'book', 'label': 'Demo-boeken', 'active': active == 'admin_demo_books'},
+                        {'href': '/admin/verify-links/', 'icon': 'link', 'label': 'Verificatie-links', 'active': active == 'admin_verify_links'},
+                        {'href': '/admin/bug-labels/', 'icon': 'tag', 'label': 'Bug-labels', 'active': active == 'admin_bug_labels'},
+                        {'href': '/admin/moderation/', 'icon': 'clipboard', 'label': 'Moderatie', 'active': active == 'admin_moderation'},
+                        {'href': '/admin/audit/', 'icon': 'list', 'label': 'Audit-log', 'active': active == 'admin_audit'},
                         {'href': '/secret-links/', 'icon': 'lock', 'label': 'Geheime links', 'active': active == 'secret_links'},
                     ] %}
                     {{ nav.nav_group('superbeheer', 'Superbeheer', items_superbeheer, active_group == 'superbeheer') }}

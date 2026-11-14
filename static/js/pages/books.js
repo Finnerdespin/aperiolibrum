@@ -6,9 +6,12 @@ const CAN_SEE_CODE = ROLE !== 'user';
 const TRASH_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
 let allBooks = [];
 let allGenres = [];
+let allSubLibraries = [];
+let subLibsLoaded = false;
 let reserveAllowed = PAGE.dataset.reserveAllowed === 'true';
 
 const STATE_LABELS = { available: 'Beschikbaar', reserved: 'Gereserveerd', loaned: 'Uitgeleend' };
+const COLLECTION_LABELS = { active: 'Actief', damaged: 'Beschadigd', lost: 'Verloren', withdrawn: 'Afgeschreven' };
 
 function esc(str) {
     return String(str === undefined || str === null ? '' : str).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -52,10 +55,45 @@ function groupStatusHtml(g) {
     return parts.join(' ');
 }
 
+function groupSubLibHtml(g) {
+    const names = [...new Set(g.members.map(m => m.sub_library_name || null))];
+    return names.map(name => name
+        ? `<span class="sublib-badge">${esc(name)}</span>`
+        : '<span class="sublib-muted">Hoofdbib</span>'
+    ).join(' ');
+}
+
+function groupHasAccess(g) {
+    return g.members.some(m => m.can_access !== false);
+}
+
+function bookCollectionStatus(book) {
+    return (book.collection_status || 'active').toLowerCase();
+}
+
+function groupCollectionHtml(g) {
+    const statuses = [...new Set(g.members.map(bookCollectionStatus))];
+    return statuses.map(cs => cs === 'active'
+        ? '<span class="collection-muted">Actief</span>'
+        : `<span class="badge badge-collection-${esc(cs)}">${esc(COLLECTION_LABELS[cs] || cs)}</span>`
+    ).join(' ');
+}
+
+function currentCollectionFilter() {
+    const select = document.getElementById('collectionFilter');
+    return select ? select.value : '';
+}
+
+function matchesCollectionFilter(book) {
+    const filter = currentCollectionFilter();
+    return !filter || bookCollectionStatus(book) === filter;
+}
+
 function renderTable(groups) {
     const tbody = document.getElementById('booksBody');
     const countEl = document.getElementById('bookCount');
     const empty = document.getElementById('noBooks');
+    const collectionHeader = document.getElementById('collectionHeader');
 
     if (groups.length === 0) {
         tbody.innerHTML = '';
@@ -66,19 +104,34 @@ function renderTable(groups) {
 
     empty.classList.add('hidden');
     countEl.classList.remove('hidden');
+    const subLibHeader = document.getElementById('subLibHeader');
+    if (subLibHeader) subLibHeader.classList.toggle('hidden', allSubLibraries.length === 0);
+    const showCollection = !!collectionHeader && (!!currentCollectionFilter() || allBooks.some(b => bookCollectionStatus(b) !== 'active'));
+    if (collectionHeader) collectionHeader.classList.toggle('hidden', !showCollection);
+    const collectionCount = document.getElementById('collectionFilterCount');
+    if (collectionCount) {
+        const notActive = allBooks.filter(b => bookCollectionStatus(b) !== 'active').length;
+        collectionCount.textContent = notActive ? `${notActive} boek${notActive === 1 ? '' : 'en'} niet actief` : '';
+        collectionCount.classList.toggle('hidden', notActive === 0);
+    }
     const totalCopies = groups.reduce((n, g) => n + g.total, 0);
     countEl.textContent = `${groups.length} titel${groups.length !== 1 ? 's' : ''} · ${totalCopies} boek${totalCopies !== 1 ? 'en' : ''}`;
 
     tbody.innerHTML = groups.map(g => {
         const p = g.primary;
+        const subLibClass = allSubLibraries.length ? '' : ' hidden';
         let html = `<tr data-primary="${esc(p.uuid)}" style="cursor:pointer">`;
         if (CAN_SEE_CODE) {
             const codes = [...new Set(g.members.map(m => m.code || null))].filter(Boolean);
             html += `<td>${codes.length ? esc(codes.join(', ')) : '-'}</td>`;
         }
-        html += `<td>${esc(g.name)}${g.total > 1 ? ` <span class="badge">${g.total} kopieën</span>` : ''}</td>`;
+        html += `<td>${esc(g.name)}${g.total > 1 ? ` <span class="badge">${g.total} kopieën</span>` : ''}${groupHasAccess(g) ? '' : ' <span class="sublib-locked" title="Je hebt geen toegang tot deze deelbib">Geen toegang</span>'}</td>`;
         html += `<td>${esc(g.genre) || '-'}</td>`;
+        html += `<td class="sub-lib-cell${subLibClass}">${groupSubLibHtml(g)}</td>`;
         html += `<td>${groupStatusHtml(g)}</td>`;
+        if (collectionHeader) {
+            html += `<td class="collection-cell${showCollection ? '' : ' hidden'}">${groupCollectionHtml(g)}</td>`;
+        }
         if (ROLE in {'super_owner':1,'owner':1,'co-owner':1,'admin':1,'leerkracht':1}) {
             html += '<td class="cell-actions">';
             html += `<button class="edit-book-btn primary" data-uuid="${esc(p.uuid)}">Bewerken</button> `;
@@ -131,8 +184,9 @@ function renderSearchDropdown(groups) {
     resultsDiv.innerHTML = groups.map(g => {
         const p = g.primary;
         const stateLabel = g.total > 1 ? `${g.total} kopieën · ${STATE_LABELS[p.state] || p.state}` : (STATE_LABELS[p.state] || p.state);
+        const subLibNames = [...new Set(g.members.map(m => m.sub_library_name).filter(Boolean))];
         return `<div class="book-result" data-primary="${esc(p.uuid)}">
-            <div class="book-info"><span class="book-title">${esc(g.name)}${g.total > 1 ? ` <span class="badge">×${g.total}</span>` : ''}</span><span class="book-genre">${esc(g.genre) || ''} ${CAN_SEE_CODE && p.code ? '(' + esc(p.code) + ')' : ''}</span></div>
+            <div class="book-info"><span class="book-title">${esc(g.name)}${g.total > 1 ? ` <span class="badge">×${g.total}</span>` : ''}</span><span class="book-genre">${esc(g.genre) || ''} ${CAN_SEE_CODE && p.code ? '(' + esc(p.code) + ')' : ''}${subLibNames.length ? ' <span class="sublib-badge">' + esc(subLibNames.join(', ')) + '</span>' : ''}</span></div>
             <span class="badge ${stateClass(p.state)}">${esc(stateLabel)}</span>
         </div>`;
     }).join("");
@@ -174,11 +228,85 @@ function populateEditBookGenre(genres) {
     });
 }
 
+/* Leden zien alleen deelbibs waarin ze daadwerkelijk boeken kunnen lenen;
+   anders lekt het filter namen van afgeschermde collecties en kies je een
+   filter dat altijd een lege lijst geeft. */
+function filterSubLibsForRole(list) {
+    if (ROLE !== 'user') return list;
+    return list.filter(item => allBooks.some(book =>
+        String(book.sub_library_id || '') === String(item.id) && book.can_access !== false
+    ));
+}
+
+function setSubLibFieldVisible(selectId, visible) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    select.classList.toggle('hidden', !visible);
+    const label = document.querySelector('label[for="' + selectId + '"]');
+    if (label) label.classList.toggle('hidden', !visible);
+}
+
+/* Alleen meesturen als de lijst echt geladen is: anders zou opslaan de
+   deelbib van een boek wissen terwijl de gebruiker alleen de titel wijzigde. */
+function appendSubLibId(formData, selectId) {
+    if (!subLibsLoaded) return;
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    formData.append('sub_library_id', select.value);
+}
+
+function populateSubLibSelects(list) {
+    const filter = document.getElementById('subLibFilter');
+    if (filter) {
+        const current = filter.value;
+        filter.innerHTML = '<option value="">Alle boeken</option><option value="hoofdbib">Alleen hoofdbib</option>';
+        filterSubLibsForRole(list).forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = 'id:' + item.id;
+            opt.textContent = item.name;
+            filter.appendChild(opt);
+        });
+        filter.value = current;
+    }
+
+    ['newBookSubLib', 'editBookSubLib'].forEach(id => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const current = select.value;
+        select.innerHTML = '<option value="">Hoofdbib (geen deelbib)</option>';
+        list.forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = String(item.id);
+            opt.textContent = item.name;
+            select.appendChild(opt);
+        });
+        select.value = current;
+        setSubLibFieldVisible(id, list.length > 0);
+    });
+
+    const row = document.getElementById('subLibFilterRow');
+    if (row) row.classList.toggle('hidden', list.length === 0);
+}
+
+function currentSubLibFilter() {
+    const select = document.getElementById('subLibFilter');
+    return select ? select.value : '';
+}
+
+function matchesSubLibFilter(book) {
+    const filter = currentSubLibFilter();
+    if (!filter) return true;
+    if (filter === 'hoofdbib') return !book.sub_library_id;
+    return String(book.sub_library_id || '') === filter.slice(3);
+}
+
 function filterBooks() {
     const q = document.getElementById('searchInput').value.toLowerCase();
 
     let filtered = allBooks.filter(b => {
-        if (q && !(b.name || '').toLowerCase().includes(q) && !(b.code || '').toLowerCase().includes(q) && !(b.genre || '').toLowerCase().includes(q)) return false;
+        if (!matchesSubLibFilter(b)) return false;
+        if (!matchesCollectionFilter(b)) return false;
+        if (q && !(b.name || '').toLowerCase().includes(q) && !(b.code || '').toLowerCase().includes(q) && !(b.genre || '').toLowerCase().includes(q) && !(b.sub_library_name || '').toLowerCase().includes(q)) return false;
         return true;
     });
 
@@ -240,8 +368,21 @@ async function fetchBooks() {
     }
 }
 
+async function fetchSubLibraries() {
+    try {
+        const response = await fetch('/api/sublibraries');
+        if (!response.ok) throw new Error();
+        return await response.json();
+    } catch (e) {
+        return null;
+    }
+}
+
 function applyData(data) {
-    allBooks = data.books;
+    // Leden zien geen niet-actieve boeken: die kunnen ze toch niet lenen of reserveren.
+    allBooks = ROLE === 'user'
+        ? (data.books || []).filter(b => bookCollectionStatus(b) === 'active')
+        : data.books;
     allGenres = data.genres;
     reserveAllowed = data.reserve_allowed;
     populateNewBookGenre(data.genres);
@@ -251,6 +392,12 @@ function applyData(data) {
 }
 
 document.getElementById('searchInput').addEventListener('input', filterBooks);
+
+const subLibFilter = document.getElementById('subLibFilter');
+if (subLibFilter) subLibFilter.addEventListener('change', filterBooks);
+
+const collectionFilter = document.getElementById('collectionFilter');
+if (collectionFilter) collectionFilter.addEventListener('change', filterBooks);
 
 document.addEventListener('click', (e) => {
     const search = document.getElementById('searchInput');
@@ -273,6 +420,19 @@ async function init() {
     if (fresh) {
         applyData(fresh);
         saveCache(fresh);
+    }
+
+    const subLibData = await fetchSubLibraries();
+    if (subLibData) {
+        subLibsLoaded = true;
+        allSubLibraries = subLibData.sub_libraries || [];
+        populateSubLibSelects(allSubLibraries);
+        filterBooks();
+    } else {
+        // Zonder lijst geen deelbib-veld tonen: het veld zou "Hoofdbib" suggereren
+        // en bij opslaan de bestaande deelbib van een boek wissen.
+        setSubLibFieldVisible('newBookSubLib', false);
+        setSubLibFieldVisible('editBookSubLib', false);
     }
 
     if (!cached && !fresh) {
@@ -306,6 +466,7 @@ if (document.getElementById('newBookBtn')) {
     function resetNewBookForm(message) {
         document.getElementById('newBookName').value = '';
         document.getElementById('newBookGenre').value = '';
+        document.getElementById('newBookSubLib').value = '';
         document.getElementById('newBookIsbn').value = '';
         document.getElementById('newBookCover').value = '';
         const codeInput = document.getElementById('newBookCode');
@@ -351,6 +512,7 @@ if (document.getElementById('newBookBtn')) {
         const formData = new FormData();
         formData.append('name', name);
         formData.append('genre', document.getElementById('newBookGenre').value);
+        appendSubLibId(formData, 'newBookSubLib');
         formData.append('code', document.getElementById('newBookCode').value);
         formData.append('isbn', document.getElementById('newBookIsbn').value);
         const coverInput = document.getElementById('newBookCover');
@@ -398,6 +560,7 @@ if (document.getElementById('newBookBtn')) {
         document.getElementById('editBookIsbn').value = book.isbn || '';
         document.getElementById('editBookCover').value = '';
         document.getElementById('editBookGenre').value = book.genre || '';
+        document.getElementById('editBookSubLib').value = book.sub_library_id ? String(book.sub_library_id) : '';
         document.getElementById('editBookCode').value = book.code || '';
         document.getElementById('editBookStatus').className = 'status-message';
         document.getElementById('editBookStatus').textContent = '';
@@ -415,6 +578,7 @@ if (document.getElementById('newBookBtn')) {
         const formData = new FormData();
         formData.append('name', document.getElementById('editBookName').value);
         formData.append('genre', document.getElementById('editBookGenre').value);
+        appendSubLibId(formData, 'editBookSubLib');
         formData.append('code', document.getElementById('editBookCode').value);
         formData.append('isbn', document.getElementById('editBookIsbn').value);
         const coverInput = document.getElementById('editBookCover');
@@ -452,6 +616,8 @@ if (document.getElementById('newBookBtn')) {
                     select.appendChild(opt);
                 });
             }
+            const exportCollection = document.getElementById('exportCollection');
+            if (exportCollection) exportCollection.value = currentCollectionFilter();
             exportModal.classList.remove('hidden');
         });
         document.getElementById('exportCancel').addEventListener('click', () => exportModal.classList.add('hidden'));
@@ -462,8 +628,11 @@ if (document.getElementById('newBookBtn')) {
             document.querySelectorAll('.export-columns input:checked').forEach(cb => params.append('columns', cb.value));
             const genre = document.getElementById('exportGenre').value;
             const state = document.getElementById('exportState').value;
+            const collectionSelect = document.getElementById('exportCollection');
+            const collection = collectionSelect ? collectionSelect.value : '';
             if (genre) params.set('genre', genre);
             if (state) params.set('state', state);
+            if (collection) params.set('collection_status', collection);
             return `/export/books.${fmt}?${params.toString()}`;
         }
         document.getElementById('exportCsvBtn').addEventListener('click', () => { window.location.href = buildExportUrl('csv'); exportModal.classList.add('hidden'); });

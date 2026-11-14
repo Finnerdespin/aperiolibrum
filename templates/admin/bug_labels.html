@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Bug-melder labels{% endblock %}
+
+{% block content %}
+    <div class="file-actions">
+        <button class="primary" id="addLabelBtn">Nieuw label</button>
+    </div>
+
+    <p style="color: var(--text-muted); font-size: 14px;">
+        De labels in het bug-meldformulier (<code>public.bug_report_labels</code>). De
+        hoofdbapp leest deze tabel. <code>git_name</code> is de naam die op GitHub
+        wordt gezet.
+    </p>
+
+    <div class="table-wrap">
+        <table id="labelsTable">
+            <thead>
+                <tr><th>Naam</th><th>Kleur</th><th>GitHub-naam</th><th>Volgorde</th><th>Acties</th></tr>
+            </thead>
+            <tbody><tr><td colspan="5">Laden...</td></tr></tbody>
+        </table>
+    </div>
+
+    <div id="newLabelModal" class="modal-overlay hidden">
+        <div class="member-edit-panel">
+            <h3>Nieuw label</h3>
+            <label for="newLabelName">Naam:</label>
+            <input type="text" id="newLabelName">
+            <label for="newLabelColor">Kleur (hex, zonder #):</label>
+            <input type="text" id="newLabelColor" value="ededed" maxlength="6">
+            <label for="newLabelGit">GitHub-naam (optioneel):</label>
+            <input type="text" id="newLabelGit">
+            <div class="file-actions">
+                <button class="primary" id="newLabelSave">Toevoegen</button>
+                <button id="newLabelCancel">Annuleren</button>
+            </div>
+            <p id="newLabelStatus" class="status-message"></p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/admin.js') }}"></script>
+    <script>initBugLabelsPage();</script>
+{% endblock %}

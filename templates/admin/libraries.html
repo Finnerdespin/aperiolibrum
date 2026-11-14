@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Bibliotheken{% endblock %}
+
+{% block content %}
+    <div class="quick-links">
+        <a href="/admin/libraries/new/">Nieuwe bibliotheek</a>
+    </div>
+
+    <p style="color: var(--text-muted); font-size: 14px;">
+        Dit zijn alle rijen in <code>public.all_dbs</code>. Wijzig een veld en klik op
+        Opslaan. Bij <strong>Add-ons</strong> vink je de betaalde uitbreidingen aan die
+        deze bibliotheek mag gebruiken; verwijderen wist alle tabellen van die
+        bibliotheek &mdash; dit kan niet ongedaan gemaakt worden.
+    </p>
+
+    <div class="table-wrap">
+        <table id="librariesTable">
+            <thead>
+                <tr>
+                    <th>Bibliotheek</th>
+                    <th>Verborgen</th>
+                    <th>Beta altijd aan</th>
+                    <th>Codesysteem</th>
+                    <th>Code-prefix</th>
+                    <th>E-mailsuffix</th>
+                    <th>Discord-webhook</th>
+                    <th>Add-ons</th>
+                    <th>Acties</th>
+                </tr>
+            </thead>
+            <tbody><tr><td colspan="9">Laden...</td></tr></tbody>
+        </table>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/admin.js') }}"></script>
+    <script>initLibrariesPage();</script>
+{% endblock %}

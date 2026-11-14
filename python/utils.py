@@ -1,6 +1,7 @@
 from flask.wrappers import Response
 from datetime import datetime, timezone, timedelta
-from flask import session, request, g
+from flask import session, request, g, redirect, url_for, jsonify
+from functools import wraps
 from psycopg import sql
 import secrets as _secrets
 from python.mail import send_email
@@ -28,6 +29,7 @@ EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # ROLE VARS
 roles = {"super_owner": 5, "owner": 4, "co-owner": 3, "admin": 2, "leerkracht": 1, "user": 0}
 ROLE_LABELS = {"super_owner": "Super-eigenaar", "owner": "Eigenaar", "co-owner": "Co-eigenaar", "admin": "Beheerder", "leerkracht": "Leerkracht", "user": "Lener"}
+ASSIGNABLE_ROLES = ["super_owner", "owner", "co-owner", "admin", "leerkracht", "user"]
 
 def csv_response(filename, header, rows):
     """Geeft rijen terug als downloadbare CSV."""
@@ -442,3 +444,17 @@ def base_url():
     if forwarded_proto == "https" and root_url.startswith("http://"):
         root_url = "https://" + root_url[len("http://"):]
     return root_url
+
+def admin_logged_in():
+    return bool(session.get("user") and session.get("user_role") == "super_owner")
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if not admin_logged_in():
+            if request.path.startswith("/api/"):
+                return jsonify({"status": "fail", "message": "Geen toegang"}), 401
+            return redirect(url_for("non_api_routes.login_route"))
+        return view(*args, **kwargs)
+    return wrapper
