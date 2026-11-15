@@ -14,7 +14,6 @@ def _reviews_table(library):
     return sql.Identifier("books", library + "_reviews")
 
 
-@csrf.exempt
 @api_routes.route("/api/books/<book_uuid>/reviews", methods=["GET"])
 @limiter.limit("60 per minute")
 def list_reviews(book_uuid):

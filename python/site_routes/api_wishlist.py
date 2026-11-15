@@ -17,7 +17,6 @@ def _sg(library):
     return sql.Identifier("books", library + "_book_suggestions")
 
 
-@csrf.exempt
 @api_routes.route("/api/wishlist", methods=["GET"])
 @limiter.limit("60 per minute")
 def list_wishlist():
@@ -77,7 +76,6 @@ def remove_from_wishlist(book_uuid):
     return jsonify({"status": "success", "message": "Verwijderd uit verlanglijst"}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/book-suggestions", methods=["GET"])
 @limiter.limit("30 per minute")
 def list_suggestions():
