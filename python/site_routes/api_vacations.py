@@ -97,7 +97,6 @@ def _extend_due_date(library, due_date):
     return _adjust_due_date(library, due_date)
 
 
-@csrf.exempt
 @api_routes.route("/api/vacations", methods=["GET"])
 @limiter.limit("30 per minute")
 def list_vacations():
