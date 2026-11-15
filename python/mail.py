@@ -1,5 +1,6 @@
 import os
 import logging
+import secrets
 from pathlib import Path
 
 import jinja2
@@ -86,14 +87,49 @@ def _send(sender_name, sender_email, recipient_email, subject, html, reply_to=No
     return _get_client().transactional_emails.send_transac_email(**payload)
 
 
-def send_email(template_id, sender_name, sender_email, recipient_email, reply_to=None, **variables):
+def _tracking_token(library, recipient_email, subject):
+    token = secrets.token_urlsafe(24)
+    try:
+        from python.db import db_execute
+        db_execute(
+            "INSERT INTO public.email_tracking (token, library, recipient_email, subject) VALUES (%s, %s, %s, %s)",
+            (token, library, recipient_email, subject),
+        )
+    except Exception:
+        logger.exception("Kon mail-tracking niet registreren")
+    return token
+
+
+def _base_url():
+    return (os.environ.get("BASE_URL") or "aperiolibrum.com").rstrip("/")
+
+
+def _inject_pixel(html, token):
+    base = _base_url()
+    if not base.startswith("http"):
+        base = "https://" + base
+    pixel = f'<img src="{base}/api/email-track/{token}.png" width="1" height="1" style="display:none" alt="" />'
+    if "</body>" in html:
+        return html.replace("</body>", pixel + "</body>", 1)
+    return html + pixel
+
+
+def send_email(template_id, sender_name, sender_email, recipient_email, reply_to=None,
+               track=False, library=None, **variables):
     """Stuurt een Brevo-e-mail op basis van een template in templates/emails/."""
     template = _get_env().get_template(f"{template_id}.html")
     html = template.render(**variables)
     subject = _render_subject(template_id, variables)
+    if track:
+        token = _tracking_token(library, recipient_email, subject)
+        html = _inject_pixel(html, token)
     return _send(sender_name, sender_email, recipient_email, subject, html, reply_to=reply_to)
 
 
-def send_plain_email(subject, html_body, recipient_email):
+def send_plain_email(subject, html_body, recipient_email, track=False, library=None):
     """Stuurt een gewone (niet-template) Brevo-e-mail."""
-    return _send(ALERT_SENDER_NAME, ALERT_SENDER_EMAIL, recipient_email, subject, html_body)
+    html = html_body
+    if track:
+        token = _tracking_token(library, recipient_email, subject)
+        html = _inject_pixel(html, token)
+    return _send(ALERT_SENDER_NAME, ALERT_SENDER_EMAIL, recipient_email, subject, html)

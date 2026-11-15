@@ -2,7 +2,7 @@
  * Strategie: network-first voor navigaties (pagina's + API), cache-first voor statische assets.
  * De app is multi-tenant + dynamisch, dus data blijft altijd netwerk-vers; alleen shell/static wordt gecached.
  */
-const CACHE = "aperio-v19";
+const CACHE = "aperio-v20";
 const PRECACHE = [
     "/static/css/01-base.css",
     "/static/css/02-thema-pwa.css",

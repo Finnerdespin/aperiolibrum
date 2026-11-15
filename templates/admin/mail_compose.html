@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Tracking pixel genereren{% endblock %}
+
+{% block content %}
+    <h1>Tracking pixel genereren</h1>
+    <p style="color: var(--text-muted); font-size: 14px;">
+        Genereer een tracking-pixel die je in een Gmail-mail plakt. Zodra de ontvanger de mail opent
+        en de afbeelding laadt, wordt dat geregistreerd. De leesstatus is terug te vinden in
+        <a href="/admin/email-tracking/">E-mail tracking</a>.
+    </p>
+
+    <form id="pixelForm" style="max-width: 640px;">
+        <div style="margin-bottom: 12px;">
+            <label for="pxRecipient" style="font-weight:600; font-size:14px;">Ontvanger (e-mail)</label>
+            <input id="pxRecipient" type="email" required style="width:100%; box-sizing:border-box;">
+        </div>
+        <div style="margin-bottom: 12px;">
+            <label for="pxSubject" style="font-weight:600; font-size:14px;">Onderwerp</label>
+            <input id="pxSubject" type="text" required style="width:100%; box-sizing:border-box;">
+        </div>
+        <button type="submit" id="pxGenerate">Pixel genereren</button>
+        <span id="pxStatus" style="margin-left: 12px;"></span>
+    </form>
+
+    <div id="pxResult" style="display:none; margin-top: 24px; max-width: 640px;">
+        <h3>HTML-snippet (plak in je Gmail-mail)</h3>
+        <textarea id="pxSnippet" readonly rows="4" style="width:100%; box-sizing:border-box; font-family: monospace;"></textarea>
+        <p style="margin-top: 8px;">
+            <button type="button" id="pxCopy">Kopiëren</button>
+            <span id="pxCopyStatus" style="margin-left: 8px;"></span>
+        </p>
+        <p style="font-size: 12px; color: var(--text-muted);">
+            Token: <code id="pxToken"></code><br>
+            Pixel-URL: <code id="pxUrl"></code>
+        </p>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script>
+    (function () {
+        const form = document.getElementById('pixelForm');
+        const status = document.getElementById('pxStatus');
+        const btn = document.getElementById('pxGenerate');
+        const result = document.getElementById('pxResult');
+        const snippetEl = document.getElementById('pxSnippet');
+        const tokenEl = document.getElementById('pxToken');
+        const urlEl = document.getElementById('pxUrl');
+        const copyBtn = document.getElementById('pxCopy');
+        const copyStatus = document.getElementById('pxCopyStatus');
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            btn.disabled = true;
+            status.textContent = 'Genereren...';
+            const payload = {
+                recipient: document.getElementById('pxRecipient').value.trim(),
+                subject: document.getElementById('pxSubject').value.trim(),
+            };
+            fetch('/api/mail/pixel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            }).then(r => r.json()).then(data => {
+                if (data.status === 'success') {
+                    tokenEl.textContent = data.token || '';
+                    urlEl.textContent = data.pixel_url || '';
+                    snippetEl.value = data.html_snippet || '';
+                    result.style.display = 'block';
+                    status.textContent = 'Pixel gegenereerd.';
+                } else {
+                    status.textContent = data.message || 'Genereren mislukt.';
+                    result.style.display = 'none';
+                }
+            }).catch(err => {
+                status.textContent = 'Genereren mislukt: ' + err.message;
+                result.style.display = 'none';
+            }).finally(() => { btn.disabled = false; });
+        });
+
+        copyBtn.addEventListener('click', function () {
+            snippetEl.select();
+            document.execCommand('copy');
+            copyStatus.textContent = 'Gekopieerd.';
+            setTimeout(() => { copyStatus.textContent = ''; }, 2000);
+        });
+    })();
+    </script>
+{% endblock %}

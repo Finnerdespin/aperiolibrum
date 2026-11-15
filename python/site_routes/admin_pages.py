@@ -67,3 +67,15 @@ def moderation_page():
 @admin_required
 def audit_page():
     return render_template("admin/audit.html", active="admin_audit")
+
+
+@non_api_routes.route("/admin/email-tracking/")
+@admin_required
+def email_tracking_page():
+    return render_template("admin/email_tracking.html", active="admin_email_tracking")
+
+
+@non_api_routes.route("/admin/mail/")
+@admin_required
+def mail_compose_page():
+    return render_template("admin/mail_compose.html", active="admin_mail")
