@@ -85,9 +85,9 @@ def get_pool():
             if _pool is None:
                 _pool = ConnectionPool(
                     conninfo=str(DATABASE_URL),
-                    min_size=2,
-                    max_size=10,
-                    timeout=10.0,
+                    min_size=4,
+                    max_size=25,
+                    timeout=30.0,
                     # Verbindingen recyclen vóór de Supabase-pooler/loadbalancer ze
                     # zelf sluit, zodat een doodgetrokken verbinding niet bij de
                     # volgende query klapt ("SSL error: decryption failed").

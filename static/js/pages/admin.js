@@ -791,3 +791,90 @@ function auditRow(entry) {
         <td style="max-width:420px;">${adminEsc(entry.detail || '')}</td>`;
     return tr;
 }
+
+/* ── E-mail tracking ── */
+const EMAIL_TRACKING_TEMPLATES = [
+    'welcome-email', 'password-forgotten', 'first-login-code', 'super-owner-mail',
+    'last-loan-day', 'missed-loan', 'reservation-available-book', 'reservation-loaned-book',
+];
+
+function initEmailTrackingPage() {
+    const tbody = document.querySelector('#etTable tbody');
+    if (!tbody) return;
+    const librarySelect = document.getElementById('etLibrary');
+    const statusSelect = document.getElementById('etStatus');
+    const searchInput = document.getElementById('etSearch');
+    const totalEl = document.getElementById('etTotal');
+    const openedEl = document.getElementById('etOpened');
+    const rateEl = document.getElementById('etRate');
+
+    adminLibraryNames().then(names => {
+        if (!librarySelect) return;
+        names.forEach(name => {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            librarySelect.appendChild(option);
+        });
+    }).catch(() => {});
+
+    function buildQuery() {
+        const params = new URLSearchParams();
+        if (librarySelect && librarySelect.value) params.set('library', librarySelect.value);
+        if (statusSelect && statusSelect.value) params.set('status', statusSelect.value);
+        if (searchInput && searchInput.value && searchInput.value.trim()) params.set('recipient', searchInput.value.trim());
+        params.set('limit', '200');
+        return '?' + params.toString();
+    }
+
+    function load() {
+        tbody.innerHTML = '<tr><td colspan="6">Laden...</td></tr>';
+        adminApi('/api/admin/email-tracking' + buildQuery()).then(data => {
+            const items = data.items || [];
+            if (totalEl) totalEl.textContent = items.length;
+            if (openedEl) openedEl.textContent = items.filter(e => e.read).length;
+            if (rateEl) {
+                rateEl.textContent = items.length
+                    ? (items.filter(e => e.read).length / items.length * 100).toFixed(0) + '%'
+                    : '-';
+            }
+
+            tbody.innerHTML = '';
+            items.forEach(entry => tbody.appendChild(emailTrackingRow(entry)));
+            if (!items.length) {
+                tbody.innerHTML = '<tr><td colspan="6">Nog geen e-mails getrackt.</td></tr>';
+            }
+        }).catch(error => {
+            tbody.innerHTML = `<tr><td colspan="6">${adminEsc(error.message)}</td></tr>`;
+        });
+    }
+
+    if (librarySelect) librarySelect.addEventListener('change', load);
+    if (statusSelect) statusSelect.addEventListener('change', load);
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            clearTimeout(searchInput._t);
+            searchInput._t = setTimeout(load, 300);
+        });
+    }
+    const refreshBtn = document.getElementById('etRefresh');
+    if (refreshBtn) refreshBtn.addEventListener('click', load);
+    load();
+}
+
+function emailTrackingRow(entry) {
+    const sent = entry.sent_at ? new Date(entry.sent_at).toLocaleString('nl-BE') : '';
+    const opened = entry.opened_at ? new Date(entry.opened_at).toLocaleString('nl-BE') : '';
+    const statusBadge = entry.read
+        ? '<span class="badge badge-available">Gelezen</span>'
+        : '<span class="badge badge-loaned">Ongelezen</span>';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td style="white-space:nowrap; color:var(--text-muted);">${adminEsc(sent)}</td>
+        <td>${adminEsc(entry.subject || '-')}</td>
+        <td>${adminEsc(entry.recipient_email || '-')}</td>
+        <td>${statusBadge}</td>
+        <td style="white-space:nowrap; color:var(--text-muted);">${adminEsc(opened || '-')}</td>
+        <td style="text-align:center;">${adminEsc(entry.open_count != null ? entry.open_count : (entry.read ? 1 : 0))}</td>`;
+    return tr;
+}

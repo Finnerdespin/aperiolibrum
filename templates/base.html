@@ -45,7 +45,7 @@
             'admin_subscriptions': 'superbeheer', 'admin_users': 'superbeheer',
             'admin_demo_books': 'superbeheer', 'admin_verify_links': 'superbeheer',
             'admin_bug_labels': 'superbeheer', 'admin_moderation': 'superbeheer',
-            'admin_audit': 'superbeheer',
+            'admin_audit': 'superbeheer', 'admin_email_tracking': 'superbeheer', 'admin_mail': 'superbeheer',
             'xp_leaderboard': 'bibliotheek',
             'vacations': 'beheer',
             'wishlist': 'bibliotheek',
@@ -157,6 +157,8 @@
                         {'href': '/admin/bug-labels/', 'icon': 'tag', 'label': 'Bug-labels', 'active': active == 'admin_bug_labels'},
                         {'href': '/admin/moderation/', 'icon': 'clipboard', 'label': 'Moderatie', 'active': active == 'admin_moderation'},
                         {'href': '/admin/audit/', 'icon': 'list', 'label': 'Audit-log', 'active': active == 'admin_audit'},
+                        {'href': '/admin/email-tracking/', 'icon': 'mail', 'label': 'E-mail tracking', 'active': active == 'admin_email_tracking'},
+                        {'href': '/admin/mail/', 'icon': 'mail', 'label': 'Tracking pixel', 'active': active == 'admin_mail'},
                         {'href': '/secret-links/', 'icon': 'lock', 'label': 'Geheime links', 'active': active == 'secret_links'},
                     ] %}
                     {{ nav.nav_group('superbeheer', 'Superbeheer', items_superbeheer, active_group == 'superbeheer') }}

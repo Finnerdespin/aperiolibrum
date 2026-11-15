@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}E-mail tracking{% endblock %}
+
+{% block content %}
+    <p style="color: var(--text-muted); font-size: 14px;">
+        Overzicht van verstuurde e-mails en of ze zijn geopend (tracking-pixel).
+        Een open-event wordt geregistreerd zodra de ontvanger de mail opent en de
+        afbeelding laadt. Mailclients die afbeeldingen blokkeren of in de
+        voorvertoning openen, worden mogelijk niet geteld.
+    </p>
+
+    <div class="widget-grid" style="margin-bottom:16px;">
+        <div class="widget-card">
+            <h3>Verstuurd</h3>
+            <p id="etTotal" style="font-size:26px;font-weight:700;margin:0;">-</p>
+        </div>
+        <div class="widget-card">
+            <h3>Geopend</h3>
+            <p id="etOpened" style="font-size:26px;font-weight:700;margin:0;">-</p>
+        </div>
+        <div class="widget-card">
+            <h3>Open-rate</h3>
+            <p id="etRate" style="font-size:26px;font-weight:700;margin:0;">-</p>
+        </div>
+    </div>
+
+    <div class="filter-bar">
+        <label for="etLibrary" style="font-weight:600; font-size:14px;">Bibliotheek:</label>
+        <select id="etLibrary" style="max-width:220px;">
+            <option value="">Alle bibliotheken</option>
+        </select>
+        <label for="etStatus" style="font-weight:600; font-size:14px;">Status:</label>
+        <select id="etStatus" style="max-width:160px;">
+            <option value="">Alle</option>
+            <option value="read">Gelezen</option>
+            <option value="unread">Ongelezen</option>
+        </select>
+        <input id="etSearch" type="text" placeholder="Zoek op ontvanger..." style="max-width:220px;">
+        <button id="etRefresh">Vernieuwen</button>
+    </div>
+
+    <div class="table-wrap">
+        <table id="etTable">
+            <thead>
+                <tr>
+                    <th>Verstuurd</th>
+                    <th>Onderwerp</th>
+                    <th>Ontvanger</th>
+                    <th>Status</th>
+                    <th>Geopend op</th>
+                    <th>Aantal</th>
+                </tr>
+            </thead>
+            <tbody><tr><td colspan="6">Laden...</td></tr></tbody>
+        </table>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/admin.js') }}"></script>
+    <script>initEmailTrackingPage();</script>
+{% endblock %}

@@ -47,6 +47,7 @@ from . import api_webhooks
 from . import api_reports
 from . import api_kiosk
 from . import api_sublibraries
+from . import api_email_tracking
 from . import admin_libraries
 from . import admin_subscriptions
 from . import admin_users
