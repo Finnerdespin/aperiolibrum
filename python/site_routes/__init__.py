@@ -43,6 +43,7 @@ from . import api_friends
 from . import api_webhooks
 from . import api_reports
 from . import api_kiosk
+from . import api_email_tracking
 
 # HTML-pagina's
 from . import pages_home
