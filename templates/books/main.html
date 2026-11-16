@@ -4,6 +4,7 @@
 
 {% block content %}
     <div class="file-actions">
+        <a href="/books/search/" class="primary" style="text-decoration:none;display:inline-block;padding:8px 16px;border-radius:8px;">Geavanceerd zoeken</a>
         {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}
             <button id="newBookBtn" class="primary">Nieuw boek</button>
         {% endif %}

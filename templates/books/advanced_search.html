@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Geavanceerd zoeken{% endblock %}
+
+{% block content %}
+    <p><a href="{{ url_for('non_api_routes.books_menu') }}" class="back-link">&larr; Terug naar boeken</a></p>
+    <h2>Geavanceerd zoeken (Koha)</h2>
+
+    <div class="filter-bar" style="flex-wrap:wrap;gap:8px;">
+        <input id="asQuery" type="text" placeholder="Titel of ISBN..." style="max-width:220px;">
+        <select id="asGenre" style="max-width:180px;"><option value="">Alle genres</option></select>
+        <select id="asState" style="max-width:160px;">
+            <option value="">Alle statussen</option>
+            <option value="available">Beschikbaar</option>
+            <option value="reserved">Gereserveerd</option>
+            <option value="loaned">Uitgeleend</option>
+        </select>
+        <select id="asCollection" style="max-width:180px;">
+            <option value="">Alle collectiestatussen</option>
+            <option value="active">Actief</option>
+            <option value="damaged">Beschadigd</option>
+            <option value="lost">Verloren</option>
+            <option value="withdrawn">Afgeschreven</option>
+        </select>
+        <button id="asSearchBtn">Zoeken</button>
+    </div>
+
+    <div id="asCount" class="book-count hidden"></div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Titel</th>
+                    <th>Genre</th>
+                    <th>Status</th>
+                    <th>Collectiestatus</th>
+                    <th>ISBN</th>
+                </tr>
+            </thead>
+            <tbody id="asBody"><tr><td colspan="5">Voer een zoekopdracht in.</td></tr></tbody>
+        </table>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/advanced-search.js') }}"></script>
+{% endblock %}

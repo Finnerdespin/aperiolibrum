@@ -40,6 +40,13 @@ def books_menu():
         book_code_system=book_code_system,
     )
 
+@non_api_routes.route("/books/search/")
+def advanced_search_page():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    return render_template("books/advanced_search.html", active="books")
+
+
 @non_api_routes.route("/books/<book_uuid>/")
 def book_detail(book_uuid):
     if not logged_in():

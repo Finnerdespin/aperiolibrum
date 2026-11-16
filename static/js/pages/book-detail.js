@@ -101,3 +101,74 @@ if (document.getElementById('editBookModal')) {
         });
     });
 }
+
+// ── Tags (Koha-inspiratie) ────────────────────────────────────────────────────
+(function () {
+    const container = document.querySelector('[data-book-uuid]');
+    if (!container) return;
+    const bookUuid = container.dataset.bookUuid;
+    const tagsContainer = document.getElementById('tagsContainer');
+    const tagInput = document.getElementById('tagInput');
+    const tagAddBtn = document.getElementById('tagAddBtn');
+    const tagMsg = document.getElementById('tagMsg');
+
+    async function loadTags() {
+        if (!tagsContainer) return;
+        tagsContainer.innerHTML = '';
+        try {
+            const response = await fetch(`/api/books/${bookUuid}/tags`);
+            const data = await response.json();
+            (data.tags || []).forEach(tag => {
+                const badge = document.createElement('span');
+                badge.className = 'badge';
+                badge.style.marginRight = '4px';
+                badge.style.cursor = 'pointer';
+                badge.textContent = tag + ' ×';
+                badge.addEventListener('click', async () => {
+                    try {
+                        const r = await fetch(`/api/books/${bookUuid}/tags`, {
+                            method: 'DELETE',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ tag })
+                        });
+                        const d = await r.json();
+                        if (!r.ok) throw new Error(d.message || 'Verwijderen mislukt');
+                        loadTags();
+                    } catch (e) {
+                        if (tagMsg) { tagMsg.textContent = e.message; tagMsg.className = 'status-message error'; }
+                    }
+                });
+                tagsContainer.appendChild(badge);
+            });
+            if (!(data.tags || []).length) {
+                tagsContainer.textContent = 'Geen tags';
+                tagsContainer.style.color = 'var(--text-muted)';
+            }
+        } catch (e) {
+            if (tagsContainer) tagsContainer.textContent = 'Laden mislukt';
+        }
+    }
+
+    if (tagAddBtn) {
+        tagAddBtn.addEventListener('click', async () => {
+            const tag = (tagInput.value || '').trim().toLowerCase();
+            if (!tag) return;
+            try {
+                const response = await fetch(`/api/books/${bookUuid}/tags`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tag })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Toevoegen mislukt');
+                tagInput.value = '';
+                if (tagMsg) { tagMsg.textContent = ''; tagMsg.className = 'status-message'; }
+                loadTags();
+            } catch (error) {
+                if (tagMsg) { tagMsg.textContent = error.message; tagMsg.className = 'status-message error'; }
+            }
+        });
+    }
+
+    loadTags();
+})();
