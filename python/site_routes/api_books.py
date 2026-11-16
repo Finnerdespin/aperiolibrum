@@ -49,6 +49,18 @@ def api_books_all():
     role = session.get("user_role")
     include_code = role in ("super_owner", "owner", "co-owner", "admin", "leerkracht")
 
+    # Tags (Koha-inspiratie): per boek een lijst van tags
+    tags_by_book = {}
+    try:
+        trows = sql_command(
+            "SELECT book_uuid, tag FROM public.book_tags WHERE library = %s",
+            (library,),
+        )
+        for tuuid, tag in trows:
+            tags_by_book.setdefault(str(tuuid), []).append(tag)
+    except Exception:
+        logger.exception("Kon tags niet ophalen")
+
     try:
         rows = sql_command(
             sql.SQL("SELECT uuid, name, state, genre, code, cover_url, isbn, collection_status FROM {} ORDER BY name").format(find_table("books", library))
@@ -61,6 +73,7 @@ def api_books_all():
             "cover_url": r[5] or None,
             "isbn": r[6] or None,
             "collection_status": r[7] or "active",
+            "tags": tags_by_book.get(str(r[0]), []),
             **({"code": r[4]} if include_code else {}),
         } for r in rows]
     except Exception:
@@ -432,3 +445,65 @@ def update_collection_status(book_uuid):
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
     return jsonify({"status": "success", "message": "Status bijgewerkt naar %s" % new_status}), 200
+
+
+# ── Tags (Koha-inspiratie) ─────────────────────────────────────────────────────
+
+@api_routes.route("/api/books/<book_uuid>/tags", methods=["GET"])
+def get_book_tags(book_uuid):
+    library = session.get("library")
+    if not library:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    try:
+        rows = sql_command(
+            "SELECT tag FROM public.book_tags WHERE library = %s AND book_uuid = %s ORDER BY tag",
+            (library, book_uuid),
+        )
+        return jsonify({"status": "success", "tags": [r[0] for r in rows]}), 200
+    except Exception:
+        logger.exception("Database error bij get_book_tags")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+
+@csrf.exempt
+@api_routes.route("/api/books/<book_uuid>/tags", methods=["POST"])
+@limiter.limit("30 per minute")
+def add_book_tag(book_uuid):
+    library = session.get("library")
+    if not library:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    data = request.get_json(silent=True) or {}
+    tag = (data.get("tag") or "").strip().lower()
+    if not tag or len(tag) > 40:
+        return jsonify({"status": "fail", "message": "Ongeldige tag"}), 400
+    try:
+        sql_execute(
+            "INSERT INTO public.book_tags (library, book_uuid, tag) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+            (library, book_uuid, tag),
+        )
+    except Exception:
+        logger.exception("Database error bij add_book_tag")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+    return jsonify({"status": "success", "tag": tag}), 200
+
+
+@csrf.exempt
+@api_routes.route("/api/books/<book_uuid>/tags", methods=["DELETE"])
+@limiter.limit("30 per minute")
+def remove_book_tag(book_uuid):
+    library = session.get("library")
+    if not library:
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    data = request.get_json(silent=True) or {}
+    tag = (data.get("tag") or "").strip().lower()
+    if not tag:
+        return jsonify({"status": "fail", "message": "Ongeldige tag"}), 400
+    try:
+        sql_execute(
+            "DELETE FROM public.book_tags WHERE library = %s AND book_uuid = %s AND tag = %s",
+            (library, book_uuid, tag),
+        )
+    except Exception:
+        logger.exception("Database error bij remove_book_tag")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+    return jsonify({"status": "success"}), 200
