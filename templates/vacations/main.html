@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Vakantieperiodes{% endblock %}
+
+{% block content %}
+    <h2>Vakantieperiodes</h2>
+    <p class="status-message">Tijdens vakantieperiodes worden inleverdatums automatisch doorgeschoven.</p>
+
+    <div style="margin-bottom:16px; padding:12px; border:1px solid var(--line,#e0e0e0); border-radius:8px;">
+        <h4>Nieuwe vakantieperiode</h4>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="vacName" placeholder="Naam (bv. Zomervakantie)" style="flex:1; min-width:180px;">
+            <label>Type:
+                <select id="vacType">
+                    <option value="pause">Pauze (verlengt inleverdatums)</option>
+                    <option value="stop">Stop (stopt uitleen vóór vakantie)</option>
+                </select>
+            </label>
+            <label>Van: <input type="date" id="vacStart"></label>
+            <label>Tot: <input type="date" id="vacEnd"></label>
+            <button id="vacAddBtn" class="primary">Toevoegen</button>
+        </div>
+        <p id="vacMsg" class="status-message"></p>
+    </div>
+
+    <h3>Huidige vakantieperiodes</h3>
+    {% if vacations %}
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Naam</th><th>Type</th><th>Van</th><th>Tot</th><th>Actie</th></tr></thead>
+                <tbody>
+                    {% for v in vacations %}
+                        <tr>
+                            <td>{{ v.name }}</td>
+                            <td>{{ 'Pauze' if v.vacation_type == 'pause' else 'Stop' }}</td>
+                            <td>{{ v.start_date }}</td>
+                            <td>{{ v.end_date }}</td>
+                            <td><button class="vac-delete-btn danger" data-id="{{ v.id }}">Verwijderen</button></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message">Geen vakantieperiodes ingesteld.</p>
+    {% endif %}
+
+    <script>
+    document.getElementById('vacAddBtn').addEventListener('click', function() {
+        var name = document.getElementById('vacName').value.trim();
+        var type = document.getElementById('vacType').value;
+        var start = document.getElementById('vacStart').value;
+        var end = document.getElementById('vacEnd').value;
+        var msg = document.getElementById('vacMsg');
+        msg.textContent = 'Bezig...';
+        fetch('/api/vacations', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name: name, start_date: start, end_date: end, vacation_type: type})
+        }).then(function(r){ return r.json(); }).then(function(d){
+            msg.textContent = d.message || '';
+            msg.className = 'status-message ' + (d.status === 'success' ? 'ok' : 'error');
+            if (d.status === 'success') setTimeout(function(){ location.reload(); }, 800);
+        }).catch(function(){ msg.textContent = 'Netwerkfout'; msg.className='status-message error'; });
+    });
+
+    document.querySelectorAll('.vac-delete-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            if (!confirm('Vakantieperiode verwijderen?')) return;
+            var id = btn.getAttribute('data-id');
+            fetch('/api/vacations/' + id, {method:'DELETE', credentials:'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(d){
+                    if (d.status === 'success') location.reload();
+                    else alert(d.message);
+                }).catch(function(){ alert('Netwerkfout'); });
+        });
+    });
+    </script>
+{% endblock %}
+HTMLEOF
+echo done

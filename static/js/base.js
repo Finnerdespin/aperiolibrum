@@ -130,6 +130,8 @@ function handleRefresh() {
     function setCollapsed(collapsed) {
         document.body.classList.toggle(collapsedClass, collapsed);
         toggle.title = collapsed ? 'Zijbalk uitklappen' : 'Zijbalk inklappen';
+        toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        toggle.setAttribute('aria-label', collapsed ? 'Zijbalk uitklappen' : 'Zijbalk inklappen');
         updateTooltips(collapsed);
     }
 

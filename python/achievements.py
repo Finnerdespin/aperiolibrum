@@ -13,6 +13,7 @@ from python.sql_utils import (
     sql_command,
     sql_execute,
 )
+from python.utils import subscription_allows
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,17 @@ def _next_reservation_milestone(earned, count):
     return None
 
 
+def _feature_enabled(feature, library):
+    """True als de bibliotheek de betaalde add-on heeft (fail-closed)."""
+    if not library:
+        return False
+    try:
+        return bool(subscription_allows(feature, library))
+    except Exception:
+        logger.exception("Fout bij subscription_allows('%s')", feature)
+        return False
+
+
 @contextmanager
 def _library_context(library):
     """Zet de RLS-bibliotheek voor de duur van de actie, zonder de oude waarde te breken."""
@@ -115,6 +127,8 @@ def award(library, user_uuid, keys):
     """Kent achievements toe (idempotent). XP wordt meegegeven. Nieuwe prestaties leveren een boost-bonus
     én een x{ACHIEVEMENT_BOOST_MULTIPLIER}-boost op. Fouten mogen de hoofdaactie nooit breken."""
     if not keys or not user_uuid:
+        return
+    if not _feature_enabled("prestaties", library):
         return
     inserted_keys = []
     with _library_context(library):
@@ -218,6 +232,8 @@ def sync_badge_achievement(library, user_uuid):
 
 def get_achievements(library, user_uuid):
     """Geeft de catalogus terug met per achievement of/wanneer ie verdiend is."""
+    if not _feature_enabled("prestaties", library):
+        return []
     earned = _earned_map(library, user_uuid)
     result = []
     for a in ACHIEVEMENTS:
@@ -232,6 +248,8 @@ def get_achievements(library, user_uuid):
 
 def get_user_badges(library, user_uuid):
     """Geeft de verdiende badges terug (badge=True), nieuwste eerst."""
+    if not _feature_enabled("prestaties", library):
+        return []
     earned = _earned_map(library, user_uuid)
     badges = []
     for a in ACHIEVEMENTS:
@@ -244,6 +262,8 @@ def get_user_badges(library, user_uuid):
 def badges_for_users(library, user_uuids):
     """Geeft {user_uuid: [badge_key, ...]} terug voor een set gebruikers (ledenlijst)."""
     if not user_uuids:
+        return {}
+    if not _feature_enabled("prestaties", library):
         return {}
     result = {str(u): [] for u in user_uuids}
     try:
@@ -280,6 +300,8 @@ def total_xp(library, user_uuid):
     """Totaal verdiende XP van een gebruiker: achievements.xp + xp_log."""
     if not user_uuid or not library:
         return 0
+    if not _feature_enabled("xp", library):
+        return 0
     total = 0
     try:
         with _library_context(library):
@@ -303,24 +325,47 @@ def total_xp(library, user_uuid):
 
 
 def add_xp_log(library, user_uuid, amount, reason=""):
-    """Voegt een XP-regel toe (bv. per lening of handmatig). Faalt nooit."""
-    if not library or not user_uuid or not amount:
+    """Logt XP voor een gebruiker."""
+    if not user_uuid or not library or not amount:
+        return
+    if not _feature_enabled("xp", library):
         return
     try:
         with _library_context(library):
             sql_execute(
-                sql.SQL("INSERT INTO {0} (user_uuid, amount, reason) VALUES (%s, %s, %s)").format(
-                    find_table("xp_log", library)
-                ),
-                (user_uuid, int(amount), reason or None),
+                sql.SQL("INSERT INTO {0} (user_uuid, amount, reason) VALUES (%s, %s, %s)").format(find_table("xp_log", library)),
+                (user_uuid, amount, reason),
             )
     except Exception:
-        logger.exception("Fout bij XP-log voor user %s", user_uuid)
+        logger.exception("Fout bij loggen XP")
+
+def get_level_progress(xp):
+    """Level o.b.v. de formule LVL = (xp / 70)^(5/6), gecapt op MAX_LEVEL."""
+    if xp <= 0:
+        return {
+            "xp": 0, "raw": 0.0, "level": 0, "into_next": 0.0,
+            "next_level": 1, "xp_to_next": round(LEVEL_XP_DIVISOR), "maxed": False,
+        }
+    raw = (xp / LEVEL_XP_DIVISOR) ** LEVEL_EXPONENT
+    level = int(math.floor(min(raw, MAX_LEVEL)))
+    if level >= MAX_LEVEL:
+        return {
+            "xp": xp, "raw": float(MAX_LEVEL), "level": MAX_LEVEL,
+            "into_next": 0.0, "next_level": MAX_LEVEL, "xp_to_next": 0, "maxed": True,
+        }
+    into_next = raw - level
+    xp_to_next = round(LEVEL_XP_DIVISOR * ((level + 1) ** (1 / LEVEL_EXPONENT)) - xp)
+    return {
+        "xp": xp,
+        "raw": raw,
+        "level": level,
+        "into_next": into_next,
+        "next_level": level + 1,
+        "xp_to_next": max(xp_to_next, 0),
+        "maxed": False,
+    }
 
 
-# ==========================================
-# XP-BOOSTS
-# ==========================================
 def _boost_table(library):
     return find_table("xp_boosts", library)
 
@@ -328,6 +373,8 @@ def _boost_table(library):
 def get_xp_multiplier(library, user_uuid):
     """Geeft de huidige XP-vermenigvuldiger (1 als er geen actieve boost is)."""
     if not library or not user_uuid:
+        return 1
+    if not _feature_enabled("xp", library):
         return 1
     try:
         with _library_context(library):
@@ -348,6 +395,8 @@ def get_xp_multiplier(library, user_uuid):
 def get_active_boost(library, user_uuid):
     """Geeft de actieve boost terug als dict, of None."""
     if not library or not user_uuid:
+        return None
+    if not _feature_enabled("xp", library):
         return None
     try:
         with _library_context(library):
@@ -370,11 +419,11 @@ def get_active_boost(library, user_uuid):
     except Exception:
         logger.exception("Fout bij ophalen actieve xp-boost")
         return None
-
-
 def add_xp_boost(library, user_uuid, multiplier, source=""):
     """Kent een XP-boost toe (vermenigvuldigend, max BOOST_MAX, timer reset). Faalt nooit."""
     if not library or not user_uuid:
+        return 0
+    if not _feature_enabled("xp", library):
         return 0
     multiplier = int(multiplier)
     if multiplier < 2:
@@ -410,6 +459,8 @@ def roll_login_boost(library, user_uuid):
     """Worpt bij inloggen of de gebruiker een x2- of x3-boost krijgt. Geeft 0, 2 of 3 terug."""
     if not library or not user_uuid:
         return 0
+    if not _feature_enabled("xp", library):
+        return 0
     try:
         granted = _boost_roll(random.random())
         if granted:
@@ -433,32 +484,7 @@ def award_loan_xp(library, user_uuid):
     """XP per uitlening, inclusief eventuele boost-bonus."""
     if not library or not user_uuid:
         return
+    if not _feature_enabled("xp", library):
+        return
     add_xp_log(library, user_uuid, XP_PER_LOAN, "uitlening")
     _boost_bonus(library, user_uuid, XP_PER_LOAN)
-
-
-def get_level_progress(xp):
-    """Level o.b.v. de formule LVL = (xp / 70)^(5/6), gecapt op MAX_LEVEL."""
-    if xp <= 0:
-        return {
-            "xp": 0, "raw": 0.0, "level": 0, "into_next": 0.0,
-            "next_level": 1, "xp_to_next": round(LEVEL_XP_DIVISOR), "maxed": False,
-        }
-    raw = (xp / LEVEL_XP_DIVISOR) ** LEVEL_EXPONENT
-    level = int(math.floor(min(raw, MAX_LEVEL)))
-    if level >= MAX_LEVEL:
-        return {
-            "xp": xp, "raw": float(MAX_LEVEL), "level": MAX_LEVEL,
-            "into_next": 0.0, "next_level": MAX_LEVEL, "xp_to_next": 0, "maxed": True,
-        }
-    into_next = raw - level
-    xp_to_next = round(LEVEL_XP_DIVISOR * ((level + 1) ** (1 / LEVEL_EXPONENT)) - xp)
-    return {
-        "xp": xp,
-        "raw": raw,
-        "level": level,
-        "into_next": into_next,
-        "next_level": level + 1,
-        "xp_to_next": max(xp_to_next, 0),
-        "maxed": False,
-    }

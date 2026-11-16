@@ -253,6 +253,11 @@ def update_my_settings():
 
     data = request.get_json(silent=True) or {}
     if "email_notifications" in data:
+        if not subscription_allows("e-mail_meldingen"):
+            return jsonify({
+                "status": "fail",
+                "message": "E-mailmeldingen is een betaalde add-on die niet voor deze bibliotheek is geactiveerd.",
+            }), 403
         value = bool(data.get("email_notifications"))
         try:
             sql_execute(

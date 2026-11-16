@@ -15,6 +15,7 @@
             <p class="status-message">
                 Code: {{ member.code or '-' }}{% if member.email %} &middot; {{ member.email }}{% endif %}
             </p>
+            {% if subscription_allows('xp') %}
             <div class="level-card" style="margin-top: 10px;">
                 <div class="level-info">
                     <span class="level-badge">Level {{ member_progress.level }}{% if member_progress.maxed %} (max){% endif %}</span>
@@ -25,7 +26,8 @@
                 </div>
                 <small>{% if member_progress.maxed %}Maximaal level bereikt!{% else %}Nog {{ member_progress.xp_to_next }} XP tot level {{ member_progress.next_level }}{% endif %}</small>
             </div>
-            {% if member_badges %}
+            {% endif %}
+            {% if subscription_allows('prestaties') and member_badges %}
                 <div class="badge-row" style="margin-top: 10px;">
                     {% for badge in member_badges %}
                         <span class="achievement-badge" title="{{ badge.name }}">
@@ -35,7 +37,7 @@
                     {% endfor %}
                 </div>
             {% endif %}
-            {% if member_boost %}
+            {% if subscription_allows('xp') and member_boost %}
                 <div class="boost-card" data-expires-at="{{ member_boost.expires_at.isoformat() if member_boost.expires_at else '' }}">
                     <span class="boost-icon">{{ icons.icon('star', 24, 24) }}</span>
                     <div class="boost-info">
@@ -120,6 +122,7 @@
     <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
 
     <h3>Voorkeuren</h3>
+    {% if subscription_allows('e-mail_meldingen') %}
     <div class="profile-preferences">
         <label class="pref-toggle">
             <input type="checkbox" id="emailNotifications" {% if member.email_notifications %}checked{% endif %}>
@@ -133,6 +136,9 @@
         </div>
         <p class="status-message" id="prefsStatus" style="margin-top: 10px;"></p>
     </div>
+    {% else %}
+    <p class="status-message">E-mailmeldingen zijn een betaalde add-on en niet geactiveerd voor deze bibliotheek.</p>
+    {% endif %}
 
     <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
 

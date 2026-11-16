@@ -26,6 +26,7 @@
     {% block head %}{% endblock %}
 </head>
 <body data-beta="{% if session.get('is_beta') %}1{% endif %}"{% if session.get('pending_xp_boost') %} data-pending-boost="{{ session['pending_xp_boost'] }}"{% endif %}>
+    <a href="#main-content" class="skip-link">Naar hoofdinhoud springen</a>
     <div class="layout">
         {%- set is_admin = role in ('super_owner', 'owner', 'co-owner', 'admin') %}
         {%- set can_lend = is_admin or role == 'leerkracht' %}
@@ -36,6 +37,11 @@
             'loans_extend': 'uitlenen', 'kiosk': 'uitlenen',
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
+            'secret_links': 'superbeheer',
+            'xp_leaderboard': 'bibliotheek',
+            'vacations': 'beheer',
+            'wishlist': 'bibliotheek',
+
         } %}
         {%- set active_group = group_of.get(active, '') %}
         {%- set name_parts = (user_name or '').split() %}
@@ -44,8 +50,15 @@
         {%- set items_bibliotheek = [
             {'href': '/books/', 'icon': 'book', 'label': 'Boeken', 'active': active == 'books'},
             {'href': '/reservations/', 'icon': 'calendar', 'label': 'Jouw reservaties', 'active': active == 'reservations'},
-            {'href': '/achievements/', 'icon': 'trophy', 'label': 'Prestaties', 'active': active == 'achievements'},
+            {'href': '/xp-leaderboard/', 'icon': 'trophy', 'label': 'XP Leaderboard', 'active': active == 'xp_leaderboard'},
+            {'href': '/wishlist/', 'icon': 'heart', 'label': 'Verlanglijst', 'active': active == 'wishlist'},
+
         ] %}
+        {%- if subscription_allows('prestaties') %}
+            {%- set items_bibliotheek = items_bibliotheek + [
+                {'href': '/achievements/', 'icon': 'trophy', 'label': 'Prestaties', 'active': active == 'achievements'},
+            ] %}
+        {%- endif %}
         {%- if subscription_allows('boek_aanvragen') %}
             {%- set items_bibliotheek = items_bibliotheek + [
                 {'href': '/book-requests/', 'icon': 'plus-circle', 'label': 'Boek aanvragen', 'active': active == 'book_requests'},
@@ -83,6 +96,7 @@
                 {'href': '/users/', 'icon': 'users', 'label': 'Leden', 'active': active == 'users'},
                 {'href': '/genres/', 'icon': 'list', 'label': 'Genres', 'active': active == 'genres'},
                 {'href': '/history/', 'icon': 'history', 'label': 'Historie', 'active': active == 'history'},
+                {'href': '/vacations/', 'icon': 'calendar', 'label': 'Vakanties', 'active': active == 'vacations'},
             ] %}
         {%- endif %}
 
@@ -96,8 +110,8 @@
             {'href': '/logout/', 'icon': 'log-out', 'label': 'Uitloggen', 'active': False},
         ] %}
 
-        <aside class="sidebar">
-            <button type="button" class="sidebar-toggle" id="sidebarToggle" title="Zijbalk inklappen" aria-label="Zijbalk in- of uitklappen">
+        <aside class="sidebar" aria-label="Hoofdmenu">
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" title="Zijbalk inklappen" aria-label="Zijbalk in- of uitklappen" aria-expanded="true">
                 {{ icons.icon('chevrons-left') }}
             </button>
 
@@ -112,7 +126,7 @@
                 </div>
             </div>
 
-            <nav class="sidebar-nav" aria-label="Hoofdmenu">
+            <nav class="sidebar-nav" aria-label="Hoofdnavigatie">
                 <a href="/start/" class="nav-btn nav-btn-home {{ 'active' if active == 'home' }}"{% if active == 'home' %} aria-current="page"{% endif %}>
                     {{ icons.icon('home') }}
                     <span>Home</span>
@@ -124,11 +138,17 @@
                 {%- if is_admin %}
                     {{ nav.nav_group('beheer', 'Beheer', items_beheer, active_group == 'beheer') }}
                 {%- endif %}
+                {%- if session.get('user_role') == 'super_owner' %}
+                    {%- set items_superbeheer = [
+                        {'href': '/secret-links/', 'icon': 'lock', 'label': 'Geheime links', 'active': active == 'secret_links'},
+                    ] %}
+                    {{ nav.nav_group('superbeheer', 'Superbeheer', items_superbeheer, active_group == 'superbeheer') }}
+                {%- endif %}
                 {{ nav.nav_group('instellingen', 'Instellingen', items_instellingen, active_group == 'instellingen') }}
             </nav>
 
             <div class="sidebar-footer">
-                <a href="/profile/" class="sidebar-user {{ 'active' if active == 'profile' }}" title="Mijn profiel">
+                <a href="/profile/" class="sidebar-user {{ 'active' if active == 'profile' }}" title="Mijn profiel" aria-label="Mijn profiel">
                     <span class="sidebar-avatar" aria-hidden="true">
                         {%- if avatar_url -%}
                             <img src="{{ avatar_url }}" alt="" class="sidebar-avatar-img" referrerpolicy="no-referrer">
@@ -145,7 +165,7 @@
         <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
 
-        <main class="content">
+        <main id="main-content" class="content" tabindex="-1">
             <div class="content-header">
                 <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu openen" aria-expanded="false">
                     {{ icons.icon('menu', 22, 22) }}
@@ -162,7 +182,13 @@
             {% block content %}{% endblock %}
         </main>
     </div>
+    <div class="float-actions" id="floatActions">
+        <button type="button" class="float-trigger" id="floatTrigger" title="Snelle acties" aria-label="Snelle acties" aria-expanded="false">
+            {{ icons.icon('more-horizontal', 24, 24) }}
+        </button>
+    </div>
     <div class="toast-container" id="toastContainer"></div>
+    {% if subscription_allows('xp') %}
     <template id="boostToastTpl">
         <div class="boost-toast" role="alert" aria-live="polite">
             <span class="boost-toast-icon">{{ icons.icon('star', 26, 26) }}</span>
@@ -174,11 +200,13 @@
             <span class="boost-toast-bar"></span>
         </div>
     </template>
+    {% endif %}
     {% block scripts %}{% endblock %}
     <script src="{{ url_for('static', filename='js/common.js') }}"></script>
     <script src="{{ url_for('static', filename='js/base.js') }}"></script>
     <script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/float-menu.js') }}"></script>
     <script src="{{ url_for('static', filename='js/pwa.js') }}"></script>
     {% if not config.get('DEBUG') %}
         <script>

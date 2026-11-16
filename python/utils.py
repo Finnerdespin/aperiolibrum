@@ -275,8 +275,10 @@ def _subscription_feature_allowed(feature, library):
             (feature,),
         )
     except Exception:
+        # Fail-closed: zonder DB-antwoord kunnen we niet bewijzen dat de
+        # bibliotheek de add-on bezit, dus weigeren we de feature.
         logger.exception("Database error bij subscription_allows")
-        return True
+        return False
 
     if not rows:
         return True
@@ -284,7 +286,10 @@ def _subscription_feature_allowed(feature, library):
     free, purchasable, in_development = (bool(rows[0][0]), bool(rows[0][1]), bool(rows[0][2]))
     if free or in_development or not purchasable:
         return True
-    return feature in _library_add_ons(library)
+    # check add_ons
+    if feature in _library_add_ons(library):
+        return True
+    return False
 
 
 def _library_add_ons(library):
@@ -308,9 +313,6 @@ def _library_add_ons(library):
     if isinstance(value, (list, tuple, set)):
         return {str(item) for item in value}
     return set()
-
-
-# Alle abonnement-/add-on-config staat in de DB: `public.subscription_features`
 # bevat per feature free (altijd inbegrepen), purchasable (betaalde add-on),
 # monthly_pricing/yearly_pricing, badge, in_development (true = niet tonen) en
 # icon. Welke add-ons een bibliotheek daadwerkelijk gekocht heeft, staat in de

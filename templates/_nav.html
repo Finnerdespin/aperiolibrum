@@ -10,7 +10,7 @@
             <span class="nav-group-label">{{ label }}</span>
             <span class="nav-group-chevron">{{ icons.icon('chevron-down', 14, 14) }}</span>
         </button>
-        <div class="nav-group-items" id="nav-group-{{ group_id }}">
+        <div class="nav-group-items" id="nav-group-{{ group_id }}" role="group" aria-label="{{ label }}">
             <div class="nav-group-items-inner">
                 {% for item in items %}
                     <a href="{{ item.href }}" class="nav-btn {{ 'active' if item.active }}"{% if item.active %} aria-current="page"{% endif %}>
