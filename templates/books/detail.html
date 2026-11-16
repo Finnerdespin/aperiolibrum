@@ -21,6 +21,14 @@
         {% endif %}
     </div>
 
+    <div style="margin:12px 0;padding:10px;border:1px solid var(--line,#e0e0e0);border-radius:8px;" data-book-uuid="{{ book.uuid }}">
+        <strong>Tags (Koha):</strong>
+        <span id="tagsContainer" style="margin-left:8px;"></span>
+        <input type="text" id="tagInput" placeholder="Nieuwe tag..." style="margin-left:8px;width:140px;">
+        <button id="tagAddBtn" class="primary" style="margin-left:4px;">Toevoegen</button>
+        <span id="tagMsg" class="status-message" style="margin-left:8px;"></span>
+    </div>
+
     {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
         <div style="margin:12px 0;padding:10px;border:1px solid var(--line,#e0e0e0);border-radius:8px;">
             <strong>Collectiestatus wijzigen:</strong>

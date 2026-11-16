@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Boetes{% endblock %}
+
+{% block content %}
+    <p style="color: var(--text-muted); font-size: 14px;">
+        Overzicht van te-laat-boetes (Koha-inspiratie). Een boete wordt aangemaakt
+        bij een te late terugbrenging. Beheerders kunnen een boete als betaald markeren.
+    </p>
+
+    {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
+    <div class="filter-bar">
+        <label for="fineUser" style="font-weight:600; font-size:14px;">Lid (uuid):</label>
+        <input id="fineUser" type="text" placeholder="Laat leeg voor jezelf" style="max-width:360px;">
+        <button id="fineSearchBtn">Zoeken</button>
+    </div>
+    {% endif %}
+
+    <div class="table-wrap">
+        <table id="finesTable">
+            <thead>
+                <tr>
+                    <th>Datum</th>
+                    <th>Reden</th>
+                    <th>Bedrag</th>
+                    <th>Status</th>
+                    <th>Actie</th>
+                </tr>
+            </thead>
+            <tbody><tr><td colspan="5">Laden...</td></tr></tbody>
+        </table>
+    </div>
+    <p id="finesMsg" class="status-message"></p>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/pages/fines.js') }}"></script>
+{% endblock %}

@@ -231,6 +231,13 @@ def loans_return():
         active="loans_return",
     )
 
+@non_api_routes.route("/fines/")
+def fines_page():
+    if not logged_in():
+        return redirect(url_for("non_api_routes.home"))
+    return render_template("fines/main.html", active="fines")
+
+
 @non_api_routes.route("/loans/extend/")
 def loans_extend():
     if not logged_in():
