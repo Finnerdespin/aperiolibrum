@@ -98,6 +98,7 @@
         bugAction.href = '/report-bug';
         bugAction.className = 'float-action';
         bugAction.setAttribute('aria-label', 'Bug melden');
+        bugAction.title = 'Bug melden';
         bugAction.innerHTML =
             svg('0 0 24 24',
                 '<circle cx="12" cy="12" r="9"></circle>' +
@@ -108,7 +109,9 @@
 
         cluster.appendChild(themeAction);
         cluster.appendChild(bugAction);
-        cluster.appendChild(trigger);
+
+        cluster.appendChild(trigger);        cluster.appendChild(trigger);
+
 
         /* Uitklappen bij hover/focus + sluiten bij focusverlies */
         cluster.addEventListener('mouseleave', function () {
@@ -128,11 +131,24 @@
         });
 
         /* Sluiten zodra je ergens buiten het menu tikt (ook mobiel Safari) */
-        document.addEventListener('pointerdown', function closeOnOutside(e) {
-            if (!cluster.contains(e.target)) {
+        function closeOnOutside(e) {
+            var t = e.target;
+            if (t && (t.id === 'aperioLangBtn' || (t.closest && t.closest('#aperioLangBtn')))) {
+                cluster.classList.remove('open');
+                return;
+            }
+            if (!cluster.contains(t)) {
                 cluster.classList.remove('open');
             }
-        });
+        }
+        document.addEventListener('pointerdown', closeOnOutside, true);
+        document.addEventListener('mousedown', closeOnOutside, true);
+        document.addEventListener('click', function(e){
+            var t = e.target;
+            if (t && (t.id === 'aperioLangBtn' || (t.closest && t.closest('#aperioLangBtn')))) {
+                cluster.classList.remove('open');
+            }
+        }, true);
 
         document.body.appendChild(cluster);
         return cluster;

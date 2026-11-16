@@ -6,6 +6,7 @@
 {% block content %}
     <h2>Prestaties</h2>
 
+    {% if subscription_allows('xp') %}
     <div class="level-card">
         <div class="level-info">
             <span class="level-badge">Level {{ progress.level }}</span>
@@ -16,8 +17,9 @@
         </div>
         <small>{% if progress.maxed %}Maximaal level bereikt!{% else %}Nog {{ progress.xp_to_next }} XP tot level {{ progress.next_level }}{% endif %}{% if badges %} &middot; {{ badges|length }} badge{{ 's' if badges|length != 1 }}{% endif %}</small>
     </div>
+    {% endif %}
 
-    {% if active_boost %}
+    {% if subscription_allows('xp') and active_boost %}
         <div class="boost-card" data-expires-at="{{ active_boost.expires_at.isoformat() if active_boost.expires_at else '' }}">
             <span class="boost-icon">{{ icons.icon('star', 24, 24) }}</span>
             <div class="boost-info">
@@ -28,7 +30,7 @@
     {% endif %}
 
     <p class="status-message">
-        {{ earned_count }}/{{ total_count }} prestaties behaald
+        {{ earned_count }}/{{ total_count }} prestaties behaald{% if not subscription_allows('xp') and badges %} &middot; {{ badges|length }} badge{{ 's' if badges|length != 1 }}{% endif %}
     </p>
 
     {% if badges %}
@@ -52,7 +54,7 @@
                     <div class="achievement-info">
                         <strong>{{ a.name }}</strong>
                         <span>{{ a.description }}</span>
-                        <small>{{ a.earned_at.strftime('%d-%m-%Y') if a.earned_at else 'Behaald' }} &middot; +{{ a.xp_gained or a.xp }} XP{% if a.badge %} &middot; Badge{% endif %}</small>
+                        <small>{{ a.earned_at.strftime('%d-%m-%Y') if a.earned_at else 'Behaald' }}{% if subscription_allows('xp') %} &middot; +{{ a.xp_gained or a.xp }} XP{% endif %}{% if a.badge %} &middot; Badge{% endif %}</small>
                     </div>
                 </div>
             {% endfor %}
@@ -70,7 +72,9 @@
                     <div class="achievement-info">
                         <strong>{{ a.name }}</strong>
                         <span>{{ a.description }}</span>
-                        <small>+{{ a.xp }} XP&nbsp;{% if a.badge %} &middot; Badge{% endif %}</small>
+                        {% if subscription_allows('xp') or a.badge %}
+                        <small>{% if subscription_allows('xp') %}+{{ a.xp }} XP{% endif %}{% if a.badge %}{% if subscription_allows('xp') %} &middot; {% endif %}Badge{% endif %}</small>
+                        {% endif %}
                     </div>
                 </div>
             {% endfor %}

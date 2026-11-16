@@ -248,9 +248,10 @@ def login_form_handler_2():
     session["can_report"] = can_report
 
     award_welcome(library, user_uuid)
-    granted = roll_login_boost(library, user_uuid)
-    if granted:
-        session["pending_xp_boost"] = granted
+    if subscription_allows("xp"):
+        granted = roll_login_boost(library, user_uuid)
+        if granted:
+            session["pending_xp_boost"] = granted
 
     return jsonify({"status": "success", "user": full_name, "role": role}), 200
 
@@ -335,38 +336,43 @@ def reset_password():
     if len(new_password) < 8:
         return jsonify({"status": "fail", "message": "Wachtwoord moet minimaal 8 tekens bevatten"}), 400
 
-    try:
-        rows = sql_command(
-            "SELECT user_uuid, library, expires_at FROM password_reset_tokens WHERE token = %s",
-            (token,),
-        )
-    except Exception:
-        logger.exception("Database error bij reset_password")
-        return jsonify({"status": "fail", "message": "Serverfout"}), 500
-
-    if not rows:
-        return jsonify({"status": "fail", "message": "Ongeldige of verlopen herstelcode"}), 400
-
-    user_uuid, library, expires_at = rows[0]
-
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if datetime.now(timezone.utc) > expires_at:
-        return jsonify({"status": "fail", "message": "Herstelcode is verlopen"}), 400
-
-    set_current_library(library)
     hashed = bcrypt.hashpw(new_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
-    try:
-        sql_transaction([
-            (sql.SQL("UPDATE {0} SET hashed_password = %s, use_password = TRUE WHERE uuid = %s").format(
+    def _consume_and_reset(cur):
+        # Token atomair consumeren (GitHub #104): precies één geldig,
+        # niet-verlopen token op DELETE ... RETURNING, in dezelfde transactie als de
+        # wachtwoordwijziging. Twee gelijktijdige verzoeken kunnen nooit
+        # allebei slaan: de DELETE van het tweede ziet het token niet meer.
+        cur.execute(
+            "DELETE FROM password_reset_tokens WHERE token = %s AND expires_at > NOW() "
+            "RETURNING user_uuid, library",
+            (token,),
+        )
+        if cur.rowcount != 1:
+            return None
+        user_uuid, library = cur.fetchone()
+
+        # De bibliotheek volgt pas uit het token; zet de RLS-context alsnog
+        # vóór de UPDATE op de tenant-tabel db_users.
+        refresh_rls_context(cur, library)
+        cur.execute(
+            sql.SQL("UPDATE {0} SET hashed_password = %s, use_password = TRUE WHERE uuid = %s").format(
                 find_table("db_users", library)
-            ), (hashed, str(user_uuid))),
-            ("DELETE FROM password_reset_tokens WHERE token = %s", (token,)),
-        ])
+            ),
+            (hashed, str(user_uuid)),
+        )
+        if cur.rowcount != 1:
+            raise RuntimeError("Gebruiker bij reset-token niet gevonden (bibliotheek: %s)" % library)
+        return library
+
+    try:
+        library = sql_transaction_fn(_consume_and_reset)
     except Exception:
         logger.exception("Database error bij voltooien reset_password")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    if library is None:
+        return jsonify({"status": "fail", "message": "Ongeldige of verlopen herstelcode"}), 400
 
     return jsonify({"status": "success", "message": "Wachtwoord succesvol gewijzigd. Je kunt nu inloggen."}), 200
 

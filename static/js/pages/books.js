@@ -331,11 +331,20 @@ if (document.getElementById('newBookBtn')) {
     newBookModal.addEventListener('click', (e) => { if (e.target === newBookModal) closeNewBookModal(); });
 
     let isSavingBook = false;
+    const keepOpenToggle = document.getElementById('newBookKeepOpen');
+    const KEEP_OPEN_KEY = 'aperioNewBookKeepOpen';
+    try { keepOpenToggle.checked = localStorage.getItem(KEEP_OPEN_KEY) === '1'; } catch (e) {}
+    keepOpenToggle.addEventListener('change', () => {
+        try {
+            if (keepOpenToggle.checked) localStorage.setItem(KEEP_OPEN_KEY, '1');
+            else localStorage.removeItem(KEEP_OPEN_KEY);
+        } catch (e) {}
+    });
 
     async function submitNewBook(keepOpen) {
         if (isSavingBook) return;
         const statusEl = document.getElementById('newBookStatus');
-        const saveBtn = keepOpen ? document.getElementById('newBookSaveMore') : document.getElementById('newBookSave');
+        const saveBtn = document.getElementById('newBookSave');
         const name = document.getElementById('newBookName').value.trim();
         statusEl.className = 'status-message';
         statusEl.textContent = '';
@@ -349,6 +358,7 @@ if (document.getElementById('newBookBtn')) {
             formData.append('cover', coverInput.files[0]);
         }
         isSavingBook = true;
+        keepOpenToggle.disabled = true;
         if (window.setButtonLoading) window.setButtonLoading(saveBtn, true);
         try {
             const response = await fetch('/api/books', {
@@ -373,12 +383,12 @@ if (document.getElementById('newBookBtn')) {
             statusEl.textContent = error.message;
         } finally {
             isSavingBook = false;
+            keepOpenToggle.disabled = false;
             if (window.setButtonLoading) window.setButtonLoading(saveBtn, false);
         }
     }
 
-    document.getElementById('newBookSave').addEventListener('click', () => { submitNewBook(false); });
-    document.getElementById('newBookSaveMore').addEventListener('click', () => { submitNewBook(true); });
+    document.getElementById('newBookSave').addEventListener('click', () => { submitNewBook(keepOpenToggle.checked); });
 
     function openEditModal(uuid) {
         const book = allBooks.find(b => b.uuid === uuid);

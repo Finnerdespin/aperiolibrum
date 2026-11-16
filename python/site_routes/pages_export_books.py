@@ -20,6 +20,8 @@ from ._constants import *
 def export_books():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("exports"):
+        return redirect(url_for("non_api_routes.books_menu"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
@@ -63,6 +65,8 @@ def export_books():
 def export_books_json():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("exports"):
+        return redirect(url_for("non_api_routes.books_menu"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
@@ -107,6 +111,8 @@ def export_books_json():
 def export_books_pdf():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("exports"):
+        return redirect(url_for("non_api_routes.books_menu"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
@@ -166,6 +172,8 @@ def export_books_pdf():
 def export_genres():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("exports"):
+        return redirect(url_for("non_api_routes.books_menu"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 
@@ -185,6 +193,8 @@ def export_genres():
 def export_genres_json():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))
+    if not subscription_allows("exports"):
+        return redirect(url_for("non_api_routes.books_menu"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
 

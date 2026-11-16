@@ -49,54 +49,79 @@ def reserve_book(book_uuid):
     try:
         expire_reservations(library)
 
-        strike_rows = sql_command(
-            sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s").format(find_table("db_users", library)),
-            (user_uuid,),
-        )
-        missed = strike_rows[0][0] if strike_rows and strike_rows[0][0] else 0
-        if missed >= RESERVATION_MAX_MISSED:
-            return jsonify({"status": "fail", "message": f"Je kunt niet meer reserveren: je hebt {missed} van de maximaal {RESERVATION_MAX_MISSED} gemiste reserveringen bereikt. Vraag de beheerder om dit te resetten."}), 403
+        def _reserve(cur):
+            # Atomair claimen (issue #124): alles binnen één transactie met
+            # rijvergrendeling, zodat gelijktijdige requests geen dubbele
+            # actieve reserveringen kunnen maken.
+            cur.execute(
+                sql.SQL("SELECT missed_reservations FROM {0} WHERE uuid = %s FOR UPDATE").format(find_table("db_users", library)),
+                (user_uuid,),
+            )
+            row = cur.fetchone()
+            missed = row[0] if row and row[0] else 0
+            if missed >= RESERVATION_MAX_MISSED:
+                raise ValueError("missed_limit")
 
-        count_rows = sql_command(
-            sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active'").format(
-                find_table("reservations", library)
-            ),
-            (user_uuid,),
-        )
-        active_count = count_rows[0][0] if count_rows and count_rows[0][0] else 0
-        if active_count >= RESERVATION_MAX_ACTIVE:
-            return jsonify({"status": "fail", "message": f"Maximaal {RESERVATION_MAX_ACTIVE} actieve reserveringen"}), 400
+            cur.execute(
+                sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active' FOR UPDATE").format(
+                    find_table("reservations", library)
+                ),
+                (user_uuid,),
+            )
+            active_count = cur.fetchone()[0] or 0
+            if active_count >= RESERVATION_MAX_ACTIVE:
+                raise ValueError("active_limit")
 
-        rows = sql_command(
-            sql.SQL("SELECT state FROM {0} WHERE uuid = %s").format(find_table("books", library)),
-            (book_uuid,),
-        )
-        if not rows:
-            return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
-        state = rows[0][0]
+            cur.execute(
+                sql.SQL("SELECT state, collection_status FROM {0} WHERE uuid = %s FOR UPDATE").format(find_table("books", library)),
+                (book_uuid,),
+            )
+            brow = cur.fetchone()
+            if not brow:
+                raise ValueError("not_found")
+            state = brow[0]
+            collection_status = brow[1] or "active"
+            if collection_status != "active":
+                raise ValueError("collection_status")
 
-        existing = sql_command(
-            sql.SQL("""SELECT id FROM {0}
-                       WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format(
-                find_table("reservations", library)
-            ),
-            (book_uuid, user_uuid),
-        )
-        if existing:
-            return jsonify({"status": "fail", "message": "Je hebt dit boek al gereserveerd"}), 400
+            cur.execute(
+                sql.SQL("""SELECT id FROM {0}
+                           WHERE book_uuid = %s AND user_uuid = %s AND status = 'active' FOR UPDATE""").format(
+                    find_table("reservations", library)
+                ),
+                (book_uuid, user_uuid),
+            )
+            if cur.fetchone():
+                raise ValueError("duplicate")
 
-        if state == "available":
-            queries = [
-                (sql.SQL("UPDATE {0} SET state = 'reserved' WHERE uuid = %s").format(find_table("books", library)), (book_uuid,)),
-                (sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
-                            VALUES (%s, %s, 'active', now() + make_interval(days => %s))""").format(find_table("reservations", library)), (book_uuid, user_uuid, RESERVATION_HOLD_DAYS)),
-            ]
-        else:
-            queries = [
-                (sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
-                            VALUES (%s, %s, 'active', NULL)""").format(find_table("reservations", library)), (book_uuid, user_uuid)),
-            ]
-        sql_transaction(queries)
+            if state == "available":
+                cur.execute(
+                    sql.SQL("UPDATE {0} SET state = 'reserved' WHERE uuid = %s").format(find_table("books", library)),
+                    (book_uuid,),
+                )
+                cur.execute(
+                    sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
+                                VALUES (%s, %s, 'active', now() + make_interval(days => %s))""").format(find_table("reservations", library)),
+                    (book_uuid, user_uuid, RESERVATION_HOLD_DAYS),
+                )
+            else:
+                cur.execute(
+                    sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
+                                VALUES (%s, %s, 'active', NULL)""").format(find_table("reservations", library)),
+                    (book_uuid, user_uuid),
+                )
+            return state
+
+        state = sql_transaction_fn(_reserve)
+    except ValueError as ve:
+        msg = {
+            "missed_limit": f"Je kunt niet meer reserveren: je hebt de maximaal {RESERVATION_MAX_MISSED} gemiste reserveringen bereikt. Vraag de beheerder om dit te resetten.",
+            "active_limit": f"Maximaal {RESERVATION_MAX_ACTIVE} actieve reserveringen",
+            "not_found": "Boek niet gevonden",
+            "collection_status": "Dit boek is niet beschikbaar",
+            "duplicate": "Je hebt dit boek al gereserveerd",
+        }.get(str(ve), "Ongeldige aanvraag")
+        return jsonify({"status": "fail", "message": msg}), 400
     except Exception:
         logger.exception("Database error bij reserve_book")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500

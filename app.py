@@ -149,7 +149,5 @@ def maintenance_mode():
     if os.getenv("MAINTENANCE", "").strip().lower() == "true":
         message = os.getenv("MAINTENANCE_MESSAGE", "").strip() or "This site is temporary closed."
         return render_template("maintenance/main.html", message=message)
-
-
 if __name__ == "__main__":
     app.run(debug=os.environ.get("FLASK_DEBUG") == "1", host="0.0.0.0")
