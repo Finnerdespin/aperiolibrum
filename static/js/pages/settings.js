@@ -88,6 +88,31 @@ if (document.getElementById('saveWebhook')) {
         wrap.style.display = document.getElementById('bookCodeSystem').value === 'custom_prefix' ? 'flex' : 'none';
     });
 
+    if (document.getElementById('saveFines')) {
+        document.getElementById('saveFines').addEventListener('click', async () => {
+            const statusEl = document.getElementById('finesStatus');
+            statusEl.className = 'status-message';
+            statusEl.textContent = '';
+            const perDay = parseFloat(document.getElementById('finePerDay').value);
+            const esc = parseFloat(document.getElementById('fineEscalation').value);
+            const max = parseFloat(document.getElementById('fineMax').value);
+            try {
+                const response = await fetch('/api/settings/fines', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({fine_per_day: perDay, fine_escalation: esc, fine_max: max})
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+                statusEl.className = 'status-message ok';
+                statusEl.textContent = 'Opgeslagen!';
+            } catch (error) {
+                statusEl.className = 'status-message error';
+                statusEl.textContent = error.message;
+            }
+        });
+    }
+
     document.getElementById('saveEmailSuffix').addEventListener('click', async () => {
         const statusEl = document.getElementById('emailSuffixStatus');
         statusEl.className = 'status-message';

@@ -50,6 +50,22 @@
 
     <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
 
+    <h3>Te-laat boetes</h3>
+    <p style="font-size: 14px; color: var(--text-muted);">Boete per dag te laat. Het bedrag groeit met het aantal eerdere te-late inleveringen van het lid (escalatie). Maximum boete per lening is begrensd.</p>
+
+    <div class="filter-bar" style="margin-top: 8px; flex-wrap: wrap; gap: 8px;">
+        <label for="finePerDay" style="font-weight:600; font-size:14px;">Bedrag per dag (€):</label>
+        <input type="number" step="0.01" min="0" id="finePerDay" value="{{ fine_per_day }}" style="max-width: 120px;">
+        <label for="fineEscalation" style="font-weight:600; font-size:14px;">Escalatie per eerdere te-late inlevering (€):</label>
+        <input type="number" step="0.01" min="0" id="fineEscalation" value="{{ fine_escalation }}" style="max-width: 120px;">
+        <label for="fineMax" style="font-weight:600; font-size:14px;">Maximum per boete (€):</label>
+        <input type="number" step="0.01" min="0" id="fineMax" value="{{ fine_max }}" style="max-width: 120px;">
+        <button id="saveFines" class="primary">Opslaan</button>
+    </div>
+    <p id="finesStatus" class="status-message"></p>
+
+    <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
+
     {% if role in ('super_owner', 'owner') %}
     <h3>Kiosk-PIN</h3>
     <p style="font-size: 14px; color: var(--text-muted);">De PIN die op het kiosk-toestel ingevoerd moet worden om terug te keren naar de gewone app. Stel eerst een PIN in voor je <a href="/kiosk/" style="color: var(--primary); font-weight: 600;">kiosk</a> start. De PIN wordt gehasht opgeslagen en is daarna niet meer terug te lezen &mdash; wissen en opnieuw instellen kan altijd.</p>
