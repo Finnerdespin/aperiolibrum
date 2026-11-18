@@ -16,7 +16,7 @@ def _db_execute(sql, params):
         from python.sql_utils import sql_command, sql_execute
         sql_execute(sql, params)
     except Exception:
-        pass
+        logger.exception("Audit DB-write mislukt")
 
 
 def log_event(event_type, *, library=None, user_uuid=None, user_name=None,

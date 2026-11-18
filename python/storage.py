@@ -78,11 +78,11 @@ def ensure_bucket(bucket_id=AVATAR_BUCKET):
                     "allowed_mime_types": ["image/*"],
                 }).encode("utf-8"),
             )
-        # Het post-anmaken van buckets negeert de public-vlag soms; forceer public.
-        _request(
-            "PUT", f"/storage/v1/bucket/{bucket_id}",
-            body=json.dumps({"public": True, "allowed_mime_types": ["image/*"]}).encode("utf-8"),
-        )
+            # Het post-anmaken van buckets negeert de public-vlag soms; forceer public.
+            _request(
+                "PUT", f"/storage/v1/bucket/{bucket_id}",
+                body=json.dumps({"public": True, "allowed_mime_types": ["image/*"]}).encode("utf-8"),
+            )
         _ensured_buckets.add(bucket_id)
         logger.info("Supabase Storage bucket %s klaar (public)", bucket_id)
 

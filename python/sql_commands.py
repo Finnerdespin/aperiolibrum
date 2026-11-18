@@ -20,7 +20,9 @@ def update_reserved_books(library, conn=None):
     if conn is None:
         # Als er geen actieve verbinding is meegegeven, openen we er zelf één
         with get_pool().connection(timeout=10.00) as local_conn:
-            return _execute_update_reserved_books(local_conn, library)
+            result = _execute_update_reserved_books(local_conn, library)
+            local_conn.commit()
+            return result
     else:
         # Hergebruik de bestaande verbinding van de overkoepelende functie
         return _execute_update_reserved_books(conn, library)
@@ -76,7 +78,6 @@ def _execute_update_reserved_books(conn, library):
 
         promoted = cur.fetchall()
 
-    conn.commit()
     return promoted  # Geef de lijst met notificatiedata terug naar boven
 
 
@@ -89,8 +90,6 @@ def expire_reservations(library, throttle_seconds=None):
     """
     global _next_expire_check
     if throttle_seconds is not None:
-        if time.monotonic() < _next_expire_check:
-            return
         with _expire_lock:
             if time.monotonic() < _next_expire_check:
                 return
