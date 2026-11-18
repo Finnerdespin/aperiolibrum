@@ -1,4 +1,4 @@
-"""Te-laat boetes (Koha-inspired): overzicht en betaling."""
+"""Te-laat boetes: overzicht en betaling."""
 
 from flask import jsonify, request, session
 

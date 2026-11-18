@@ -102,7 +102,7 @@ if (document.getElementById('editBookModal')) {
     });
 }
 
-// ── Tags (Koha-inspiratie) ────────────────────────────────────────────────────
+// ── Tags ────────────────────────────────────────────────────
 (function () {
     const container = document.querySelector('[data-book-uuid]');
     if (!container) return;
