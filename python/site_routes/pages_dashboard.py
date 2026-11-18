@@ -261,6 +261,9 @@ def owner_settings_menu():
     book_code_custom_prefix = ""
     email_suffix = ""
     kiosk_pin_set = False
+    fine_per_day = 0.25
+    fine_escalation = 0.10
+    fine_max = 25.00
     try:
         rows = sql_command("SELECT discord_webhook FROM all_dbs WHERE name_db = %s", (library,))
         if rows and rows[0][0]:
@@ -285,7 +288,17 @@ def owner_settings_menu():
         logger.exception("Database error")
         pass
 
-    return render_template("settings/main.html", discord_webhook=discord_webhook, book_code_system=book_code_system, book_code_custom_prefix=book_code_custom_prefix, email_suffix=email_suffix, kiosk_pin_set=kiosk_pin_set, active="settings")
+    try:
+        rows = sql_command("SELECT fine_per_day, fine_escalation, fine_max FROM all_dbs WHERE name_db = %s", (library,))
+        if rows and rows[0][0] is not None:
+            fine_per_day = float(rows[0][0])
+            fine_escalation = float(rows[0][1]) if rows[0][1] is not None else 0.10
+            fine_max = float(rows[0][2]) if rows[0][2] is not None else 25.00
+    except psycopg.Error as e:
+        logger.exception("Database error")
+        pass
+
+    return render_template("settings/main.html", discord_webhook=discord_webhook, book_code_system=book_code_system, book_code_custom_prefix=book_code_custom_prefix, email_suffix=email_suffix, kiosk_pin_set=kiosk_pin_set, fine_per_day=fine_per_day, fine_escalation=fine_escalation, fine_max=fine_max, active="settings")
 
 @non_api_routes.route("/history/")
 def history_menu():
