@@ -28,7 +28,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     {% block head %}{% endblock %}
 </head>
-<body data-beta="{% if session.get('is_beta') %}1{% endif %}"{% if session.get('pending_xp_boost') %} data-pending-boost="{{ session['pending_xp_boost'] }}"{% endif %}>
+<body data-beta="{% if session.get('is_beta') %}1{% endif %}" data-role="{{ role or '' }}"{% if session.get('pending_xp_boost') %} data-pending-boost="{{ session['pending_xp_boost'] }}"{% endif %}>
     <a href="#main-content" class="skip-link">Naar hoofdinhoud springen</a>
     <div class="layout">
         {%- set is_admin = role in ('super_owner', 'owner', 'co-owner', 'admin') %}
@@ -105,6 +105,7 @@
                 {'href': '/genres/', 'icon': 'list', 'label': 'Genres', 'active': active == 'genres'},
                 {'href': '/history/', 'icon': 'history', 'label': 'Historie', 'active': active == 'history'},
                 {'href': '/vacations/', 'icon': 'calendar', 'label': 'Vakanties', 'active': active == 'vacations'},
+                {'href': '/fines/', 'icon': 'clock', 'label': 'Boetes', 'active': active == 'fines'},
             ] %}
         {%- endif %}
 
