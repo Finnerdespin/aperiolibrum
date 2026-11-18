@@ -107,6 +107,11 @@
                 {'href': '/vacations/', 'icon': 'calendar', 'label': 'Vakanties', 'active': active == 'vacations'},
                 {'href': '/fines/', 'icon': 'clock', 'label': 'Boetes', 'active': active == 'fines'},
             ] %}
+            {%- if role == 'super_owner' %}
+                {%- set items_beheer = items_beheer + [
+                    {'href': '/presentations/', 'icon': 'bar-chart', 'label': 'Presentaties', 'active': active == 'presentations'},
+                ] %}
+            {%- endif %}
         {%- endif %}
 
         {%- set items_instellingen = [] %}
