@@ -107,11 +107,6 @@
                 {'href': '/vacations/', 'icon': 'calendar', 'label': 'Vakanties', 'active': active == 'vacations'},
                 {'href': '/fines/', 'icon': 'clock', 'label': 'Boetes', 'active': active == 'fines'},
             ] %}
-            {%- if role == 'super_owner' %}
-                {%- set items_beheer = items_beheer + [
-                    {'href': '/presentations/', 'icon': 'bar-chart', 'label': 'Presentaties', 'active': active == 'presentations'},
-                ] %}
-            {%- endif %}
         {%- endif %}
 
         {%- set items_instellingen = [] %}
@@ -166,6 +161,7 @@
                         {'href': '/admin/email-tracking/', 'icon': 'mail', 'label': 'E-mail tracking', 'active': active == 'admin_email_tracking'},
                         {'href': '/admin/mail/', 'icon': 'mail', 'label': 'Tracking pixel', 'active': active == 'admin_mail'},
                         {'href': '/secret-links/', 'icon': 'lock', 'label': 'Geheime links', 'active': active == 'secret_links'},
+                        {'href': '/presentations/', 'icon': 'bar-chart', 'label': 'Presentaties', 'active': active == 'presentations'},
                     ] %}
                     {{ nav.nav_group('superbeheer', 'Superbeheer', items_superbeheer, active_group == 'superbeheer') }}
                 {%- endif %}

@@ -1,60 +1,97 @@
-{% extends "base.html" %}
-
-{% block title %}Presentaties{% endblock %}
-
-{% block content %}
-    <h2>Presentaties</h2>
-    <p class="status-message">Overzicht van presentaties en vergelijkingen over AperioLibrum. Alleen zichtbaar voor super-owners.</p>
-
-    <div class="presentation-grid">
-        <article class="presentation-card">
-            <h3>Waarom AperioLibrum?</h3>
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AperioLibrum — Presentaties</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/01-base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/02-thema-pwa.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <style>
+        body { margin: 0; background: #0f172a; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; overflow: hidden; }
+        .pres-shell { display: flex; flex-direction: column; height: 100vh; }
+        .pres-topbar { display: flex; align-items: center; justify-content: space-between; padding: .6rem 1.25rem; background: rgba(0,0,0,.35); }
+        .pres-topbar a { color: #fff; text-decoration: none; font-weight: 600; opacity: .85; }
+        .pres-topbar a:hover { opacity: 1; }
+        .pres-stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 2rem; position: relative; }
+        .slide { display: none; background: #fff; color: #1f2a25; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.4); padding: 3rem 3.5rem; max-width: 1000px; width: 100%; min-height: 560px; position: relative; }
+        .slide.active { display: block; animation: fadeIn .3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+        .slide h1 { font-size: 2.4rem; margin: 0 0 .5rem; color: #2f6b52; }
+        .slide h2 { font-size: 1.7rem; margin: 0 0 .75rem; color: #2f6b52; }
+        .slide h3 { font-size: 1.15rem; margin: 1rem 0 .4rem; }
+        .slide p, .slide li { font-size: 1.1rem; line-height: 1.6; }
+        .slide ul { padding-left: 1.5rem; }
+        .slide li { margin-bottom: .4rem; }
+        .slide .subtitle { font-size: 1.2rem; color: #6b7a72; margin-bottom: 1.5rem; }
+        .slide table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: .95rem; }
+        .slide th, .slide td { border: 1px solid #dbe3de; padding: .6rem .8rem; text-align: left; }
+        .slide th { background: #eef3f0; font-weight: 600; }
+        .slide .tag { display: inline-block; background: #2f6b52; color: #fff; padding: .15rem .5rem; border-radius: 4px; font-size: .8rem; margin-right: .3rem; }
+        .slide-num { position: absolute; bottom: 1rem; right: 1.5rem; font-size: .8rem; color: #6b7a72; }
+        .pres-nav { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 1rem; background: rgba(0,0,0,.35); }
+        .pres-nav button { padding: .5rem 1.5rem; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); color: #fff; border-radius: 8px; cursor: pointer; font-size: 1rem; }
+        .pres-nav button:hover { background: rgba(255,255,255,.2); }
+        .pres-nav button:disabled { opacity: .3; cursor: not-allowed; }
+        .pres-counter { font-size: .9rem; color: #fff; opacity: .8; min-width: 80px; text-align: center; }
+    </style>
+</head>
+<body>
+<div class="pres-shell">
+    <div class="pres-topbar">
+        <a href="/books/">&larr; Terug</a>
+        <strong>AperioLibrum — Presentaties</strong>
+        <span style="opacity:.7;font-size:.85rem;">super-owner only</span>
+    </div>
+    <div class="pres-stage">
+        <div class="slide active" data-slide="1">
+            <h1>Waarom AperioLibrum?</h1>
+            <p class="subtitle">Modern bibliotheeksysteem voor scholen en kleine/medium bibliotheken</p>
             <ul>
-                <li>Multi-tenant: één applicatie, meerdere bibliotheken, volledig geïsoleerde data per bibliotheek (per-schema in PostgreSQL).</li>
-                <li>Modern en responsief: werkt op desktop, tablet en mobiel; installeerbaar als PWA.</li>
-                <li>Gamification: XP, levels en badges motiveren leden om meer te lezen.</li>
-                <li>Abonnementen op functieniveau: betaal alleen voor wat je gebruikt (add-ons), geen starre tiers.</li>
-                <li>Open en uitbreidbaar: REST-API, CSV/JSON/PDF-export, import, webhooks.</li>
-                <li>Veilig: CSRF, rate limiting, RLS op databaseniveau, audit-log, moderatie-AI.</li>
+                <li><strong>Multi-tenant:</strong> één applicatie, meerdere bibliotheken, volledig geïsoleerde data per bibliotheek.</li>
+                <li><strong>Modern en responsief:</strong> werkt op desktop, tablet en mobiel; installeerbaar als PWA.</li>
+                <li><strong>Gamification:</strong> XP, levels en badges motiveren leden om meer te lezen.</li>
+                <li><strong>Abonnementen op functieniveau:</strong> betaal alleen voor wat je gebruikt (add-ons), geen starre tiers.</li>
+                <li><strong>Open en uitbreidbaar:</strong> REST-API, CSV/JSON/PDF-export, import, webhooks.</li>
+                <li><strong>Veilig:</strong> CSRF, rate limiting, RLS op databaseniveau, audit-log, moderatie-AI.</li>
             </ul>
-        </article>
-
-        <article class="presentation-card">
-            <h3>Vergelijking: AperioLibrum vs. Koha</h3>
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Aspect</th><th>AperioLibrum</th><th>Koha</th></tr></thead>
-                    <tbody>
-                        <tr><td>Doelgroep</td><td>Scholen, kleine/medium bibliotheken</td><td>Grote bibliotheken, consortia</td></tr>
-                        <tr><td>Installatie</td><td>Cloud (SaaS), geen serverbeheer</td><td>Zelf hosten of consortia-hosting</td></tr>
-                        <tr><td>UI</td><td>Modern, mobiel-vriendelijk, Nederlands</td><td>Functioneel, ouderwets</td></tr>
-                        <tr><td>Gamification</td><td>XP, levels, badges, boosts</td><td>Niet aanwezig</td></tr>
-                        <tr><td>Abonnementen</td><td>Per functie (add-ons)</td><td>N.v.t. (open source)</td></tr>
-                        <tr><td>Multi-tenant</td><td>Ingebouwd</td><td>Aparte instanties</td></tr>
-                        <tr><td>Uitbreidbaarheid</td><td>REST-API, webhooks, exports</td><td>Uitgebreide API, plugins</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </article>
-
-        <article class="presentation-card">
-            <h3>Vergelijking: AperioLibrum vs. commerciële systemen</h3>
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Aspect</th><th>AperioLibrum</th><th>Commercieel</th></tr></thead>
-                    <tbody>
-                        <tr><td>Kosten</td><td>Laag instap, per functie</td><td>Hoge licentie + implementatie</td></tr>
-                        <tr><td>Aanpassingen</td><td>Snel, direct beschikbaar</td><td>Custom development, lang traject</td></tr>
-                        <tr><td>Data-eigendom</td><td>Bibliotheek houdt controle</td><td>Vaak vendor lock-in</td></tr>
-                        <tr><td>Updates</td><td>Continue, automatisch</td><td>Periodiek, gepland</td></tr>
-                        <tr><td>Ondersteuning</td><td>Direct, persoonlijk</td><td>Ticket-systeem</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </article>
-
-        <article class="presentation-card">
-            <h3>Architectuur in het kort</h3>
+            <span class="slide-num">1 / 6</span>
+        </div>
+        <div class="slide" data-slide="2">
+            <h1>Vergelijking: AperioLibrum vs. Koha</h1>
+            <p class="subtitle">Koha is de referentie open-source bibliotheeksysteem. AperioLibrum richt zich op een modernere, lichtere ervaring.</p>
+            <table>
+                <thead><tr><th>Aspect</th><th>AperioLibrum</th><th>Koha</th></tr></thead>
+                <tbody>
+                    <tr><td>Doelgroep</td><td>Scholen, kleine/medium bibliotheken</td><td>Grote bibliotheken, consortia</td></tr>
+                    <tr><td>Installatie</td><td>Cloud (SaaS), geen serverbeheer</td><td>Zelf hosten of consortia-hosting</td></tr>
+                    <tr><td>UI</td><td>Modern, mobiel-vriendelijk, Nederlands</td><td>Functioneel, ouderwets</td></tr>
+                    <tr><td>Gamification</td><td>XP, levels, badges, boosts</td><td>Niet aanwezig</td></tr>
+                    <tr><td>Abonnementen</td><td>Per functie (add-ons)</td><td>N.v.t. (open source)</td></tr>
+                    <tr><td>Multi-tenant</td><td>Ingebouwd</td><td>Aparte instanties</td></tr>
+                    <tr><td>Uitbreidbaarheid</td><td>REST-API, webhooks, exports</td><td>Uitgebreide API, plugins</td></tr>
+                </tbody>
+            </table>
+            <span class="slide-num">2 / 6</span>
+        </div>
+        <div class="slide" data-slide="3">
+            <h1>Vergelijking: AperioLibrum vs. commerciële systemen</h1>
+            <p class="subtitle">Tegenover gesloten, dure commerciële systemen.</p>
+            <table>
+                <thead><tr><th>Aspect</th><th>AperioLibrum</th><th>Commercieel</th></tr></thead>
+                <tbody>
+                    <tr><td>Kosten</td><td>Laag instap, per functie</td><td>Hoge licentie + implementatie</td></tr>
+                    <tr><td>Aanpassingen</td><td>Snel, direct beschikbaar</td><td>Custom development, lang traject</td></tr>
+                    <tr><td>Data-eigendom</td><td>Bibliotheek houdt controle</td><td>Vaak vendor lock-in</td></tr>
+                    <tr><td>Updates</td><td>Continue, automatisch</td><td>Periodiek, gepland</td></tr>
+                    <tr><td>Ondersteuning</td><td>Direct, persoonlijk</td><td>Ticket-systeem</td></tr>
+                </tbody>
+            </table>
+            <span class="slide-num">3 / 6</span>
+        </div>
+        <div class="slide" data-slide="4">
+            <h1>Architectuur in het kort</h1>
+            <p class="subtitle">Technische opzet voor partners en technische gesprekken.</p>
             <ul>
                 <li><strong>Backend:</strong> Python + Flask 3, gunicorn (2 workers, 8 threads)</li>
                 <li><strong>Database:</strong> PostgreSQL via Supabase (per-bibliotheek schema's)</li>
@@ -64,10 +101,29 @@
                 <li><strong>Hosting:</strong> Render (auto-deploy vanaf development-branch)</li>
                 <li><strong>Monitoring:</strong> Discord webhooks voor fouten</li>
             </ul>
-        </article>
-
-        <article class="presentation-card">
-            <h3>Roadmap</h3>
+            <span class="slide-num">4 / 6</span>
+        </div>
+        <div class="slide" data-slide="5">
+            <h1>Features</h1>
+            <p class="subtitle">Wat AperioLibrum biedt.</p>
+            <ul>
+                <li>Boeken beheren en zoeken (geavanceerd zoeken, tags, covers)</li>
+                <li>Leden en rollen beheren</li>
+                <li>Uitlenen, terugbrengen, reserveren, verlengen</li>
+                <li>Genres en boekcodes</li>
+                <li>Meerdere loginmethodes (wachtwoord, e-mailcode, secret link)</li>
+                <li>Verificatie-, herstel- en leenmails</li>
+                <li>Automatische leenherinneringen</li>
+                <li>Exporteren (CSV, JSON, PDF)</li>
+                <li>Prestaties en XP/levels</li>
+                <li>Boetes bij te late inlevering (instelbaar)</li>
+                <li>Moderatie-AI voor gebruikersinhoud</li>
+            </ul>
+            <span class="slide-num">5 / 6</span>
+        </div>
+        <div class="slide" data-slide="6">
+            <h1>Roadmap</h1>
+            <p class="subtitle">Geplande uitbreidingen.</p>
             <ul>
                 <li>Kiosk-modus (in ontwikkeling)</li>
                 <li>AI-overzicht (in ontwikkeling)</li>
@@ -75,34 +131,38 @@
                 <li>Vrienden / sociale features</li>
                 <li>Uitgebreide statistieken en exports</li>
             </ul>
-        </article>
+            <p class="subtitle" style="margin-top: 2rem;">Bedankt voor uw aandacht.</p>
+            <span class="slide-num">6 / 6</span>
+        </div>
     </div>
-
-    <style>
-    .presentation-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-        gap: 20px;
-        margin-top: 16px;
+    <div class="pres-nav">
+        <button id="prevBtn" onclick="prevSlide()">&larr; Vorige</button>
+        <span class="pres-counter" id="counter">1 / 6</span>
+        <button id="nextBtn" onclick="nextSlide()">Volgende &rarr;</button>
+    </div>
+</div>
+<script>
+    let current = 1;
+    const total = 6;
+    function show(n) {
+        if (n < 1) n = 1;
+        if (n > total) n = total;
+        current = n;
+        document.querySelectorAll('.slide').forEach(s => s.classList.remove('active'));
+        document.querySelector('.slide[data-slide="' + current + '"]').classList.add('active');
+        document.getElementById('counter').textContent = current + ' / ' + total;
+        document.getElementById('prevBtn').disabled = current === 1;
+        document.getElementById('nextBtn').disabled = current === total;
     }
-    .presentation-card {
-        background: var(--card-bg, #fff);
-        border: 1px solid var(--line, #e0e0e0);
-        border-radius: 12px;
-        padding: 20px;
-        box-shadow: var(--shadow-sm, 0 2px 8px rgba(0,0,0,0.06));
-    }
-    .presentation-card h3 {
-        margin-top: 0;
-        font-size: 18px;
-        border-bottom: 2px solid var(--primary, #2d6a4f);
-        padding-bottom: 8px;
-        margin-bottom: 12px;
-    }
-    .presentation-card ul { margin: 8px 0; padding-left: 20px; }
-    .presentation-card li { margin-bottom: 6px; font-size: 14px; line-height: 1.5; }
-    .presentation-card table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-    .presentation-card th, .presentation-card td { border: 1px solid var(--line, #e0e0e0); padding: 8px; font-size: 13px; text-align: left; }
-    .presentation-card th { background: var(--hover-row, #f5f5f5); font-weight: 600; }
-    </style>
-{% endblock %}
+    function nextSlide() { show(current + 1); }
+    function prevSlide() { show(current - 1); }
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+        if (e.key === 'Home') { e.preventDefault(); show(1); }
+        if (e.key === 'End') { e.preventDefault(); show(total); }
+    });
+    show(1);
+</script>
+</body>
+</html>
