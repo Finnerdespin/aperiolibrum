@@ -94,7 +94,7 @@ def _redact_body(body):
     try:
         return json.dumps(_redact_object(parsed), ensure_ascii=False)
     except (TypeError, ValueError):
-        return body
+        return "[redacted]"
 
 
 def discord_error_payload(status_code, ip, target_url, full_request, full_response):

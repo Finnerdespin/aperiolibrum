@@ -38,14 +38,14 @@ def csv_response(filename, header, rows):
     writer.writerow(header)
     writer.writerows(rows)
     resp = Response(buf.getvalue(), mimetype="text/csv")
-    resp.headers["Content-Disposition"] = f"attachment; filename={filename}"
+    resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
     return resp
 
 
 def json_response(filename, data):
     """Geeft een lijst terug als downloadbare JSON."""
     resp = Response(_json.dumps(data, ensure_ascii=False, indent=2), mimetype="application/json")
-    resp.headers["Content-Disposition"] = f"attachment; filename={filename}"
+    resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
     return resp
 
 
@@ -74,7 +74,7 @@ def pdf_response(filename, title, header, rows):
     pdf.output(buf)
     buf.seek(0)
     resp = Response(buf.getvalue(), mimetype="application/pdf")
-    resp.headers["Content-Disposition"] = f"attachment; filename={filename}"
+    resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
     return resp
 
 
@@ -186,7 +186,7 @@ def current_avatar_url():
 
 def is_allowed_to(needed_permission):
     """Checkt of de rol hetzelfde of meer kan dan de gevraagde rol"""
-    return roles.get(str(session.get("user_role")), 0) >= roles[needed_permission]
+    return roles.get(str(session.get("user_role")), -1) >= roles[needed_permission]
 
 
 def _save_session_user(library, user_name, token):
@@ -309,7 +309,7 @@ def _library_add_ons(library):
     if isinstance(value, str):
         try:
             value = _json.loads(value)
-        except ValueError:
+        except (ValueError, TypeError):
             logger.warning("Ongeldige add_ons-waarde voor bibliotheek %s", library)
             return set()
     if isinstance(value, (list, tuple, set)):

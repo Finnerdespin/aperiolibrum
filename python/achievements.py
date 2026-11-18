@@ -44,9 +44,7 @@ _LOAN_MILESTONES = [
     (10, "ten_loans"),
     (25, "twenty_five_loans"),
 ]
-_RESERVATION_MILESTONES = [
-    (5, "five_reservations"),
-]
+_RESERVATION_MILESTONES = []
 
 
 def _next_loan_milestone(earned, count):
@@ -255,7 +253,7 @@ def get_user_badges(library, user_uuid):
     for a in ACHIEVEMENTS:
         if a["badge"] and a["key"] in earned:
             badges.append({"key": a["key"], "name": a["name"], "icon": a["icon"], "earned_at": earned[a["key"]]["earned_at"]})
-    badges.sort(key=lambda b: b["earned_at"])
+    badges.sort(key=lambda b: b["earned_at"], reverse=True)
     return badges
 
 
@@ -434,7 +432,7 @@ def add_xp_boost(library, user_uuid, multiplier, source=""):
         with _library_context(library):
             sql_execute(
                 sql.SQL(
-                    "INSERT INTO {0} (user_uuid, multiplier, source, expires_at) VALUES (%s, %s, %s, now() + interval '%s days') "
+                    "INSERT INTO {0} (user_uuid, multiplier, source, expires_at) VALUES (%s, %s, %s, now() + make_interval(days => %s)) "
                     "ON CONFLICT (user_uuid) DO UPDATE SET multiplier = EXCLUDED.multiplier, source = EXCLUDED.source, "
                     "expires_at = EXCLUDED.expires_at, updated_at = now()"
                 ).format(_boost_table(library)),
