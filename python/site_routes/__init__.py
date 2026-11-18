@@ -62,6 +62,7 @@ from . import admin_audit
 # HTML-pagina's
 from . import pages_home
 from . import pages_public
+from . import pages_presentations
 from . import pages_auth
 from . import pages_catalog
 from . import pages_sublibraries
