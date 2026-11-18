@@ -138,12 +138,14 @@ def return_loan(book_uuid):
 
     try:
         borrower_rows = sql_command(
-            sql.SQL("SELECT user_uuid FROM {0} WHERE book_uuid = %s AND returned_at IS NULL LIMIT 1").format(
+            sql.SQL("SELECT id, user_uuid, due_date FROM {0} WHERE book_uuid = %s AND returned_at IS NULL LIMIT 1").format(
                 find_table("loans", library)
             ),
             (book_uuid,),
         )
-        borrower_uuid = str(borrower_rows[0][0]) if borrower_rows and borrower_rows[0][0] else None
+        loan_id = borrower_rows[0][0] if borrower_rows else None
+        borrower_uuid = str(borrower_rows[0][1]) if borrower_rows and borrower_rows[0][1] else None
+        due_date = borrower_rows[0][2] if borrower_rows else None
 
         if role == "leerkracht" and borrower_uuid != str(session.get("user")):
             return jsonify({"status": "fail", "message": "Een leerkracht kan alleen eigen uitleningen terugbrengen"}), 403
@@ -155,6 +157,41 @@ def return_loan(book_uuid):
             ]
         )
         update_reserved_books(library)
+
+        # Te-laat boete aanmaken (indien van toepassing)
+        if borrower_uuid and due_date is not None:
+            try:
+                from datetime import datetime, timezone
+                now = datetime.now(timezone.utc)
+                dd = due_date if due_date.tzinfo else due_date.replace(tzinfo=timezone.utc)
+                days_late = (now - dd).days
+                if days_late > 0:
+                    # Config ophalen
+                    cfg = sql_command("SELECT fine_per_day, fine_escalation, fine_max FROM all_dbs WHERE name_db = %s", (library,))
+                    per_day = float(cfg[0][0]) if cfg and cfg[0][0] is not None else 0.25
+                    escalation = float(cfg[0][1]) if cfg and cfg[0][1] is not None else 0.10
+                    fine_max = float(cfg[0][2]) if cfg and cfg[0][2] is not None else 25.00
+                    # Aantal eerdere boetes voor deze gebruiker (escalatie)
+                    past = sql_command(
+                        sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s").format(
+                            sql.Identifier("books", library + "_fines")
+                        ),
+                        (borrower_uuid,),
+                    )
+                    past_count = past[0][0] if past else 0
+                    multiplier = 1.0 + (past_count * escalation)
+                    amount = per_day * days_late * multiplier
+                    if amount > fine_max:
+                        amount = fine_max
+                    if amount > 0:
+                        sql_execute(
+                            sql.SQL("INSERT INTO {0} (user_uuid, loan_uuid, amount, reason) VALUES (%s, %s, %s, %s)").format(
+                                sql.Identifier("books", library + "_fines")
+                            ),
+                            (borrower_uuid, loan_id, round(amount, 2), f"Te laat inleveren ({days_late} dag(en))"),
+                        )
+            except Exception:
+                logger.exception("Kon boete niet aanmaken bij inlevering")
     except Exception:
         logger.exception("Database error bij return_loan")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500

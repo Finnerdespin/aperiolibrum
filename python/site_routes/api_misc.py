@@ -138,6 +138,34 @@ def save_email_suffix():
         logger.exception("Database error bij save_email_suffix")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
+@api_routes.route("/api/settings/fines", methods=["POST"])
+@limiter.limit("10 per minute")
+def save_fines():
+    library = session.get("library")
+    if not library or not is_allowed_to("co-owner"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    try:
+        per_day = float(data.get("fine_per_day"))
+        escalation = float(data.get("fine_escalation"))
+        fine_max = float(data.get("fine_max"))
+    except (TypeError, ValueError):
+        return jsonify({"status": "fail", "message": "Ongeldige waarden"}), 400
+    if per_day < 0 or escalation < 0 or fine_max < 0:
+        return jsonify({"status": "fail", "message": "Waarden mogen niet negatief zijn"}), 400
+
+    try:
+        sql_execute(
+            "UPDATE all_dbs SET fine_per_day = %s, fine_escalation = %s, fine_max = %s WHERE name_db = %s",
+            (per_day, escalation, fine_max, library),
+        )
+        return jsonify({"status": "success", "message": "Boete-instellingen opgeslagen"}), 200
+    except Exception:
+        logger.exception("Database error bij save_fines")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+
 @api_routes.route("/api/settings/kiosk-pin", methods=["POST"])
 @limiter.limit("10 per minute")
 def save_kiosk_pin():
