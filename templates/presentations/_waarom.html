@@ -1,0 +1,182 @@
+<div class="slide active" data-slide="1">
+    <h1>Waarom AperioLibrum?</h1>
+    <p class="subtitle">Een modern bibliotheeksysteem voor scholen en kleine tot medium bibliotheken</p>
+    <p class="big">📚</p>
+    <p>AperioLibrum is ontworpen om het beheer van een school- of kleine bibliotheek eenvoudig, aantrekkelijk en betaalbaar te maken. Deze presentatie legt uit waarom.</p>
+    <span class="slide-num">1 / 18</span>
+</div>
+<div class="slide" data-slide="2">
+    <h2>Het probleem</h2>
+    <ul>
+        <li>Veel scholen gebruiken verouderde systemen of Excel-spreadsheets.</li>
+        <li>Commerciële systemen zijn duur, complex en vereisen training.</li>
+        <li>Open-source systemen zoals Koha zijn krachtig maar moeilijk te beheren voor niet-technici.</li>
+        <li>Leden (leerlingen) zijn niet gemotiveerd om te lezen.</li>
+        <li>Beheerders besteden te veel tijd aan administratie.</li>
+    </ul>
+    <span class="slide-num">2 / 18</span>
+</div>
+<div class="slide" data-slide="3">
+    <h2>De oplossing: AperioLibrum</h2>
+    <ul>
+        <li>Een cloud-gebaseerd systeem dat direct werkt, zonder installatie.</li>
+        <li>Intuïtieve interface in het Nederlands.</li>
+        <li>Gamification (XP, levels, badges) motiveert leden om te lezen.</li>
+        <li>Abonnementen per functie: betaal alleen voor wat je gebruikt.</li>
+        <li>Multi-tenant: één applicatie, meerdere bibliotheken.</li>
+    </ul>
+    <span class="slide-num">3 / 18</span>
+</div>
+<div class="slide" data-slide="4">
+    <h2>Multi-tenant architectuur</h2>
+    <p>Eén applicatie bedient meerdere bibliotheken volledig geïsoleerd:</p>
+    <ul>
+        <li>Per bibliotheek een eigen schema in PostgreSQL.</li>
+        <li>Geen data-lekkage tussen bibliotheken.</li>
+        <li>Schalen zonder extra infrastructuur.</li>
+        <li>Nieuwe bibliotheek = nieuwe rij in <code>all_dbs</code> + schema.</li>
+    </ul>
+    <span class="slide-num">4 / 18</span>
+</div>
+<div class="slide" data-slide="5">
+    <h2>Gamification: lezen wordt leuk</h2>
+    <ul>
+        <li><strong>XP per uitlening:</strong> +5 XP per boek dat je leent.</li>
+        <li><strong>Prestaties:</strong> mijlpalen zoals "Eerste boek uitgeleend", "10 boeken uitgeleend".</li>
+        <li><strong>Badges:</strong> visuele beloningen naast je profiel.</li>
+        <li><strong>Levels:</strong> op basis van totale XP (formule LVL = (xp/70)^(5/6), max level 50).</li>
+        <li><strong>XP-boosts:</strong> x2/x3 boosts bij inloggen of nieuwe prestatie.</li>
+        <li><strong>Leaderboard:</strong> zie wie de meeste XP heeft.</li>
+    </ul>
+    <span class="slide-num">5 / 18</span>
+</div>
+<div class="slide" data-slide="6">
+    <h2>Abonnementen op functieniveau</h2>
+    <p>Geen starre pakketten. Elke functie is apart aan/uit:</p>
+    <ul>
+        <li><span class="tag">Gratis</span> Boeken, leden, uitleningen, reserveringen, Discord, generieke functies.</li>
+        <li><span class="tag">Add-on</span> Prestaties, exports, statistieken, e-mailmeldingen, vrienden, boek-aanvragen, kiosk.</li>
+        <li>Betaal alleen voor wat je gebruikt.</li>
+        <li>Prijzen aanpasbaar zonder code-wijziging.</li>
+    </ul>
+    <span class="slide-num">6 / 18</span>
+</div>
+<div class="slide" data-slide="7">
+    <h2>Veiligheid en privacy</h2>
+    <ul>
+        <li>CSRF-bescherming op alle muterende routes.</li>
+        <li>Rate limiting per endpoint.</li>
+        <li>Row-Level Security (RLS) in PostgreSQL: data-isolatie per bibliotheek.</li>
+        <li>Audit-log voor gevoelige acties.</li>
+        <li>Moderatie-AI voor gebruikersinhoud (bio, boekaanvragen, bugmeldingen).</li>
+        <li>GDPR-compliant: data-export en -verwijdering per lid.</li>
+    </ul>
+    <span class="slide-num">7 / 18</span>
+</div>
+<div class="slide" data-slide="8">
+    <h2>Gebruiksvriendelijk</h2>
+    <ul>
+        <li>Nederlandstalige interface.</li>
+        <li>Responsief design: werkt op telefoon, tablet en desktop.</li>
+        <li>Installeerbaar als app (PWA).</li>
+        <li>Zijbalk met zoekfunctie en inklapbare groepen.</li>
+        <li>Donker thema beschikbaar.</li>
+        <li>Toegankelijkheid: skiplink, focus-states, toetsenbordnavigatie.</li>
+    </ul>
+    <span class="slide-num">8 / 18</span>
+</div>
+<div class="slide" data-slide="9">
+    <h2>Beheer en rapportage</h2>
+    <ul>
+        <li>Dashboard met statistieken (boeken, leden, uitleningen, te laat).</li>
+        <li>Export naar CSV, JSON en PDF.</li>
+        <li>Import van boeken, leden en genres via CSV/JSON.</li>
+        <li>Historie en audit-log.</li>
+        <li>Geavanceerd zoeken met filters.</li>
+        <li>Boetes bij te late inlevering (instelbaar).</li>
+    </ul>
+    <span class="slide-num">9 / 18</span>
+</div>
+<div class="slide" data-slide="10">
+    <h2>Communicatie</h2>
+    <ul>
+        <li>Automatische e-mailherinneringen (leentermijn, te laat).</li>
+        <li>Reserveringsnotificaties.</li>
+        <li>E-mail read-tracking (tracking pixel).</li>
+        <li>Discord-integratie voor foutmeldingen.</li>
+        <li>Verificatie- en herstelmails.</li>
+    </ul>
+    <span class="slide-num">10 / 18</span>
+</div>
+<div class="slide" data-slide="11">
+    <h2>Kiosk-modus</h2>
+    <p>Voor een fysieke bibliotheekbalie:</p>
+    <ul>
+        <li>Standalone scherm (geen sidebar) voor een ingesteld toestel.</li>
+        <li>Boeken scannen en uitlenen in één flow.</li>
+        <li>PIN-beveiligd (bcrypt-gehasht).</li>
+        <li>Automatisch herstel na 15 seconden.</li>
+    </ul>
+    <span class="slide-num">11 / 18</span>
+</div>
+<div class="slide" data-slide="12">
+    <h2>Boek-aanvragen en sociale features</h2>
+    <ul>
+        <li>Leden kunnen boeken aanvragen.</li>
+        <li>Stemmen op aanvragen.</li>
+        <li>Vrienden-systeem: boeken aanbevelen.</li>
+        <li>Wenslijst (verlanglijst).</li>
+        <li>Boekbeoordelingen en sterrenwaarderingen.</li>
+    </ul>
+    <span class="slide-num">12 / 18</span>
+</div>
+<div class="slide" data-slide="13">
+    <h2>Tags en organisatie</h2>
+    <ul>
+        <li>Tags per boek voor flexibele categorisering.</li>
+        <li>Genres met kleurcodes.</li>
+        <li>Collectie-status (actief, gearchiveerd, etc.).</li>
+        <li>Sub-bibliotheken (deelbibliotheken).</li>
+        <li>Vakanties en verlengingen.</li>
+    </ul>
+    <span class="slide-num">13 / 18</span>
+</div>
+<div class="slide" data-slide="14">
+    <h2>Voor scholen specifiek</h2>
+    <ul>
+        <li>Leerkrachten kunnen boeken uitlenen en terugbrengen.</li>
+        <li>Klassen en vakken bij uitleningen.</li>
+        <li>QR-codes voor boeken (etiketten printen).</li>
+        <li>Boetes bij te late inlevering (instelbaar per dag).</li>
+        <li>Boekcodes per genre of initialen.</li>
+    </ul>
+    <span class="slide-num">14 / 18</span>
+</div>
+<div class="slide" data-slide="15">
+    <h2>Ondersteuning</h2>
+    <ul>
+        <li>Living documentation (/docs/).</li>
+        <li>Bug-melder in de app (GitHub issues).</li>
+        <li>Direct contact met ontwikkelaar.</li>
+        <li>Continue updates en verbeteringen.</li>
+    </ul>
+    <span class="slide-num">15 / 18</span>
+</div>
+<div class="slide" data-slide="16">
+    <h2>Samenvatting</h2>
+    <p class="big">AperioLibrum</p>
+    <p>Een modern, betaalbaar, motiverend bibliotheeksysteem dat scholen en bibliotheken helpt om lezen te stimuleren en beheer te vereenvoudigen.</p>
+    <p><strong>Volgende stap:</strong> proefperiode of demo op locatie.</p>
+    <span class="slide-num">16 / 18</span>
+</div>
+<div class="slide" data-slide="17">
+    <h2>Bedankt</h2>
+    <p class="subtitle">Vragen?</p>
+    <p>Contact: finn.rijnhout@gmail.com</p>
+    <span class="slide-num">17 / 18</span>
+</div>
+<div class="slide" data-slide="18">
+    <h1>AperioLibrum</h1>
+    <p class="subtitle">Lezen. Beheren. Motiveren.</p>
+    <span class="slide-num">18 / 18</span>
+</div>
