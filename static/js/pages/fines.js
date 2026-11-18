@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     async function load(userUuid) {
         if (!tbody) return;
-        tbody.innerHTML = '<tr><td colspan="5">Laden...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6">Laden...</td></tr>';
         let url = '/api/fines';
         if (userUuid) url += '?user_uuid=' + encodeURIComponent(userUuid);
         try {
@@ -24,12 +24,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const items = data.fines || [];
             tbody.innerHTML = '';
             if (!items.length) {
-                tbody.innerHTML = '<tr><td colspan="5">Geen boetes.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6">Geen boetes.</td></tr>';
                 return;
             }
             items.forEach(fine => tbody.appendChild(fineRow(fine)));
         } catch (error) {
-            tbody.innerHTML = `<tr><td colspan="5">${escapeHtml(error.message)}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6">${escapeHtml(error.message)}</td></tr>`;
         }
     }
 
@@ -43,6 +43,7 @@ document.addEventListener('DOMContentLoaded', function () {
             ? `<button class="fine-pay-btn primary" data-id="${fine.id}">Betaald markeren</button>`
             : '';
         tr.innerHTML = `
+            <td>${escapeHtml(fine.user_name || fine.user_uuid)}</td>
             <td style="white-space:nowrap; color:var(--text-muted);">${escapeHtml(when)}</td>
             <td>${escapeHtml(fine.reason || '-')}</td>
             <td>€ ${escapeHtml(Number(fine.amount).toFixed(2))}</td>

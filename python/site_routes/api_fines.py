@@ -15,23 +15,46 @@ def list_fines():
     if not library or not user_uuid:
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
     role = session.get("user_role")
-    target = request.args.get("user_uuid") or user_uuid
-    if target != user_uuid and role not in ("super_owner", "owner", "co-owner", "admin", "leerkracht"):
+    is_staff = role in ("super_owner", "owner", "co-owner", "admin", "leerkracht")
+    target = request.args.get("user_uuid")
+    # Staf ziet standaard alle boetes; een specifieke gebruiker kan worden opgevraagd.
+    # Gewone leden zien alleen hun eigen boetes.
+    if not is_staff:
+        target = user_uuid
+    if target and target != user_uuid and not is_staff:
         return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
     try:
-        rows = sql_command(
-            sql.SQL("""SELECT id, user_uuid, loan_uuid, amount, reason, created_at, paid_at
-                       FROM {0} WHERE user_uuid = %s ORDER BY created_at DESC""").format(
-                sql.Identifier("books", library + "_fines")
-            ),
-            (target,),
-        )
+        if target:
+            rows = sql_command(
+                sql.SQL("""SELECT f.id, f.user_uuid, f.loan_uuid, f.amount, f.reason, f.created_at, f.paid_at, {0}
+                           FROM {1} f
+                           LEFT JOIN {2} u ON u.uuid = f.user_uuid
+                           WHERE f.user_uuid = %s ORDER BY f.created_at DESC""").format(
+                    full_name_sql(),
+                    sql.Identifier("books", library + "_fines"),
+                    find_table("db_users", library),
+                ),
+                (target,),
+            )
+        else:
+            rows = sql_command(
+                sql.SQL("""SELECT f.id, f.user_uuid, f.loan_uuid, f.amount, f.reason, f.created_at, f.paid_at, {0}
+                           FROM {1} f
+                           LEFT JOIN {2} u ON u.uuid = f.user_uuid
+                           ORDER BY f.created_at DESC""").format(
+                    full_name_sql(),
+                    sql.Identifier("books", library + "_fines"),
+                    find_table("db_users", library),
+                ),
+            )
         items = [
             {"id": r[0], "user_uuid": str(r[1]), "loan_uuid": str(r[2]) if r[2] else None,
              "amount": float(r[3]), "reason": r[4],
              "created_at": r[5].isoformat() if r[5] else None,
              "paid_at": r[6].isoformat() if r[6] else None,
-             "paid": bool(r[6])}
+             "paid": bool(r[6]),
+             "user_name": r[7] or str(r[1])}
             for r in (rows or [])
         ]
         return jsonify({"status": "success", "fines": items}), 200
