@@ -1,4 +1,4 @@
-"""Migratie: te-laat boetes (Koha-inspired) per bibliotheek."""
+"""Migratie: te-laat boetes per bibliotheek."""
 
 import os
 from dotenv import load_dotenv

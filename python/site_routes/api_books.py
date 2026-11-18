@@ -49,7 +49,7 @@ def api_books_all():
     role = session.get("user_role")
     include_code = role in ("super_owner", "owner", "co-owner", "admin", "leerkracht")
 
-    # Tags (Koha-inspiratie): per boek een lijst van tags
+    # Tags: per boek een lijst van tags
     tags_by_book = {}
     try:
         trows = sql_command(
@@ -447,7 +447,7 @@ def update_collection_status(book_uuid):
     return jsonify({"status": "success", "message": "Status bijgewerkt naar %s" % new_status}), 200
 
 
-# ── Tags (Koha-inspiratie) ─────────────────────────────────────────────────────
+# ── Tags ─────────────────────────────────────────────────────
 
 @api_routes.route("/api/books/<book_uuid>/tags", methods=["GET"])
 def get_book_tags(book_uuid):

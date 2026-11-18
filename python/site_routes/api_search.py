@@ -1,4 +1,4 @@
-"""Geavanceerd zoeken (Koha-inspired): multi-veld zoek met filters."""
+"""Geavanceerd zoeken: multi-veld zoek met filters."""
 
 from flask import jsonify, request, session
 
