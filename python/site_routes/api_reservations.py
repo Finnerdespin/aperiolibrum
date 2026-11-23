@@ -63,7 +63,7 @@ def reserve_book(book_uuid):
                 raise ValueError("missed_limit")
 
             cur.execute(
-                sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s").format(
+                sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE user_uuid = %s AND status = 'active'").format(
                     find_table("reservations", library)
                 ),
                 (user_uuid,),
