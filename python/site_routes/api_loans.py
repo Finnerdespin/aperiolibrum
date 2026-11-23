@@ -78,47 +78,65 @@ def create_loan():
     try:
         expire_reservations(library)
 
-        rows = sql_command(
-            sql.SQL("SELECT state, collection_status FROM {0} WHERE uuid = %s").format(find_table("books", library)),
-            (book_uuid,),
-        )
-        if not rows:
-            return jsonify({"status": "fail", "message": "Boek niet gevonden"}), 404
-        state = rows[0][0]
-        collection_status = rows[0][1] or "active"
-        if collection_status != "active":
-            return jsonify({"status": "fail", "message": "Dit boek is niet beschikbaar (status: %s)" % collection_status}), 400
-        if state == "loaned":
-            return jsonify({"status": "fail", "message": "Dit boek is al uitgeleend"}), 400
-
-        queries = [
-            (sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date, class_name, subject) VALUES (%s, %s, %s, %s, %s)").format(find_table("loans", library)), (book_uuid, user_uuid, due_date, class_name, subject)),
-            (sql.SQL("UPDATE {0} SET state = 'loaned' WHERE uuid = %s").format(find_table("books", library)), (book_uuid,)),
-        ]
-
-        if state == "reserved":
-            reserver = sql_command(
-                sql.SQL("""SELECT user_uuid FROM {0}
-                           WHERE book_uuid = %s AND status = 'active'
-                           ORDER BY reserved_at LIMIT 1""").format(find_table("reservations", library)),
+        def _create(cur):
+            cur.execute(
+                sql.SQL("SELECT state, collection_status FROM {0} WHERE uuid = %s FOR UPDATE").format(find_table("books", library)),
                 (book_uuid,),
             )
-            if not reserver:
-                return jsonify({"status": "fail", "message": "Serverfout"}), 500
-            if str(reserver[0][0]) != str(user_uuid):
-                return jsonify({"status": "fail", "message": "Dit boek is gereserveerd voor iemand anders"}), 403
-            queries.append(
-                (sql.SQL("""UPDATE {0} SET status = 'fulfilled' WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format(
-                    find_table("reservations", library)
-                ), (book_uuid, user_uuid))
+            row = cur.fetchone()
+            if not row:
+                raise ValueError("not_found")
+            state = row[0]
+            collection_status = row[1] or "active"
+            if collection_status != "active":
+                raise ValueError("collection_status")
+            if state == "loaned":
+                raise ValueError("loaned")
+
+            if state == "reserved":
+                cur.execute(
+                    sql.SQL("""SELECT user_uuid FROM {0}
+                               WHERE book_uuid = %s AND status = 'active'
+                               ORDER BY reserved_at LIMIT 1 FOR UPDATE""").format(find_table("reservations", library)),
+                    (book_uuid,),
+                )
+                rrow = cur.fetchone()
+                if not rrow:
+                    raise ValueError("server")
+                if str(rrow[0]) != str(user_uuid):
+                    raise ValueError("reserved_other")
+
+            cur.execute(
+                sql.SQL("INSERT INTO {0} (book_uuid, user_uuid, due_date, class_name, subject) VALUES (%s, %s, %s, %s, %s)").format(find_table("loans", library)),
+                (book_uuid, user_uuid, due_date, class_name, subject),
             )
-        else:
-            queries.append(
-                (sql.SQL("""DELETE FROM {0} WHERE book_uuid = %s AND user_uuid = %s""").format(
-                    find_table("reservations", library)
-                ), (book_uuid, user_uuid))
+            cur.execute(
+                sql.SQL("UPDATE {0} SET state = 'loaned' WHERE uuid = %s").format(find_table("books", library)),
+                (book_uuid,),
             )
-        sql_transaction(queries)
+            if state == "reserved":
+                cur.execute(
+                    sql.SQL("""UPDATE {0} SET status = 'fulfilled' WHERE book_uuid = %s AND user_uuid = %s AND status = 'active'""").format(
+                        find_table("reservations", library)
+                    ), (book_uuid, user_uuid))
+            else:
+                cur.execute(
+                    sql.SQL("""DELETE FROM {0} WHERE book_uuid = %s AND user_uuid = %s""").format(
+                        find_table("reservations", library)
+                    ), (book_uuid, user_uuid))
+            return state
+
+        try:
+            _create_ret = sql_transaction_fn(_create)
+        except ValueError as ve:
+            msg = {
+                "not_found": "Boek niet gevonden",
+                "collection_status": "Dit boek is niet beschikbaar",
+                "loaned": "Dit boek is al uitgeleend",
+                "reserved_other": "Dit boek is gereserveerd voor iemand anders",
+                "server": "Serverfout",
+            }.get(str(ve), "Serverfout")
+            return jsonify({"status": "fail", "message": msg}), 400
     except Exception:
         logger.exception("Database error bij create_loan")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
