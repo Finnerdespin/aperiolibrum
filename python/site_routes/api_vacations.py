@@ -16,53 +16,69 @@ def _vac(library):
     return sql.Identifier("books", library + "_vacations")
 
 
+def _load_vacation_intervals(library):
+    """Haal alle nog niet afgelopen vakantie-intervallen op (end_date >= vandaag)."""
+    try:
+        rows = sql_command(
+            sql.SQL("SELECT vacation_type, start_date, end_date FROM {0} WHERE end_date >= CURRENT_DATE ORDER BY start_date, end_date").format(_vac(library))
+        )
+        return [(r[0] or "pause", r[1], r[2]) for r in (rows or [])]
+    except Exception:
+        return []
+
+
+def _merge_intervals(intervals):
+    """Voeg overlappende of aansluitende intervallen samen tot disjuncte componenten."""
+    if not intervals:
+        return []
+    ordered = sorted(intervals, key=lambda iv: (iv[1], iv[2]))
+    components = []
+    cur_start, cur_end = ordered[0][1], ordered[0][2]
+    has_pause = ordered[0][0] == "pause"
+    for vtype, s, e in ordered[1:]:
+        if s <= cur_end + timedelta(days=1):
+            cur_end = max(cur_end, e)
+            if vtype == "pause":
+                has_pause = True
+        else:
+            components.append((cur_start, cur_end, has_pause))
+            cur_start, cur_end = s, e
+            has_pause = vtype == "pause"
+    components.append((cur_start, cur_end, has_pause))
+    return components
+
+
 def _adjust_due_date(library, due_date):
     """Past een inleverdatum aan op basis van vakantieperiodes.
 
-    - PAUZE: schuif de datum op tot na de vakantieperiode.
-    - STOP: schuif de datum terug tot vóór de vakantieperiode. Alleen relevante
-      (nog niet afgelopen) STOP-vakanties tellen mee, zodat een lening die pas
-      ná een vakantie is aangemaakt ongewijzigd blijft. Een lening vóór de
-      vakantie loopt maximaal tot de dag vóór de vakantie.
+    Haalt alle nog niet afgelopen intervallen in één query op, voegt
+    overlappende/aansluitende intervallen samen tot disjuncte componenten
+    (deterministisch) en schuift de datum tot hij buiten elk interval ligt.
+    Geeft None terug als binnen de limiet geen geldige datum gevonden wordt.
     """
     if not due_date:
         return due_date
     d = due_date
+    intervals = _load_vacation_intervals(library)
+    components = _merge_intervals(intervals)
+    visited = set()
     for _ in range(60):
-        # zoek een vakantieperiode die de huidige datum raakt
-        vac = None
-        try:
-            rows = sql_command(
-                sql.SQL("SELECT vacation_type, start_date, end_date FROM {0} WHERE %s BETWEEN start_date AND end_date LIMIT 1").format(_vac(library)),
-                (d,),
-            )
-            if rows:
-                vac = rows[0]
-        except Exception:
-            break
-        if not vac:
-            # STOP: een datum op of ná de start van een (nog niet afgelopen)
-            # STOP-vakantie schuift terug naar vóór die vakantie.
-            stop_vac = None
-            try:
-                rows = sql_command(
-                    sql.SQL("SELECT start_date FROM {0} WHERE vacation_type = 'stop' AND %s >= start_date AND end_date >= CURRENT_DATE ORDER BY start_date DESC LIMIT 1").format(_vac(library)),
-                    (d,),
-                )
-                if rows:
-                    stop_vac = rows[0]
-            except Exception:
+        comp = None
+        for cs, ce, has_pause in components:
+            if cs <= d <= ce:
+                comp = (cs, ce, has_pause)
                 break
-            if stop_vac:
-                d = stop_vac[0] - timedelta(days=1)
-                continue
-            break
-        vtype, start, end = vac
-        if vtype == "pause":
-            d = end + timedelta(days=1)
-        else:  # stop
-            d = start - timedelta(days=1)
-    return d
+        if comp is None:
+            return d
+        if d in visited:
+            return None
+        visited.add(d)
+        cs, ce, has_pause = comp
+        if has_pause:
+            d = ce + timedelta(days=1)
+        else:
+            d = cs - timedelta(days=1)
+    return None
 
 
 def _is_vacation(library, d):
