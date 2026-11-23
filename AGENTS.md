@@ -4,7 +4,7 @@
 Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py` → gunicorn `app:app --workers 2 --threads 8`. Deployed on Render from the **development** branch. No lint/typecheck/test config exists.
 
 ## Never do
-- **Never commit or push to `main`** — it's a broken stub. Work happens on `development`.
+- **Bug fixes gaan ALTIJD op `main`** (en worden daarna naar `development` gemerged). Nieuwe features en grotere wijzigingen gaan op `development` (of aparte feature-branches). `main` is de productie-branch.
 - Never build SQL table names by string interpolation. Multi-tenancy = per-library schemas (`db_users."Groenhout Kasteel"`, `books.…`, `genres.…`, `loans.…`). Always use `find_table("<schema>", library)` (psycopg `sql.SQL` composition).
 - Never commit `.env` (DATABASE_URL, SECRET_KEY, DISCORD_WEBHOOK_URL, BREVO_API_KEY, BASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).
 
