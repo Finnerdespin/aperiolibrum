@@ -14,7 +14,6 @@ def _reviews_table(library):
     return sql.Identifier("books", library + "_reviews")
 
 
-@csrf.exempt
 @api_routes.route("/api/books/<book_uuid>/reviews", methods=["GET"])
 @limiter.limit("60 per minute")
 def list_reviews(book_uuid):
@@ -63,7 +62,6 @@ def list_reviews(book_uuid):
     return jsonify({"status": "success", "reviews": reviews, "average": avg_rating, "count": count}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/books/<book_uuid>/reviews", methods=["POST"])
 @limiter.limit("20 per minute")
 def upsert_review(book_uuid):
@@ -108,7 +106,6 @@ def upsert_review(book_uuid):
     return jsonify({"status": "success", "message": "Beoordeling opgeslagen"}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/books/<book_uuid>/reviews/mine", methods=["DELETE"])
 @limiter.limit("20 per minute")
 def delete_my_review(book_uuid):
@@ -129,7 +126,6 @@ def delete_my_review(book_uuid):
     return jsonify({"status": "success", "message": "Beoordeling verwijderd"}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/reviews/<int:review_id>", methods=["DELETE"])
 @limiter.limit("30 per minute")
 def delete_review(review_id):
