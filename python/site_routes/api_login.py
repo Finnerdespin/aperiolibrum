@@ -508,7 +508,7 @@ def google_login_callback():
         suffix = load_email_suffix(library)
     except Exception:
         logger.exception("Fout bij laden email suffix")
-        suffix = None
+        return redirect("/login/?google_error=E-maildomein+kon+niet+worden+geverifieerd.")
     if not email_allowed(email, suffix):
         return redirect("/login/?google_error=" + (suffix_rejected_message(suffix) or "E-mailadres+niet+toegestaan.").replace(" ", "+"))
 
