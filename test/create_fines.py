@@ -19,7 +19,7 @@ def run():
         CREATE TABLE IF NOT EXISTS books."{LIBRARY}_fines" (
             id SERIAL PRIMARY KEY,
             user_uuid UUID NOT NULL,
-            loan_uuid UUID,
+            loan_uuid INTEGER,
             amount NUMERIC(10,2) NOT NULL DEFAULT 0,
             reason TEXT,
             created_at timestamptz DEFAULT now(),

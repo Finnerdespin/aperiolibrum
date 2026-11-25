@@ -138,13 +138,14 @@ def return_loan(book_uuid):
 
     try:
         borrower_rows = sql_command(
-            sql.SQL("SELECT user_uuid, due_date FROM {0} WHERE book_uuid = %s AND returned_at IS NULL LIMIT 1").format(
+            sql.SQL("SELECT id, user_uuid, due_date FROM {0} WHERE book_uuid = %s AND returned_at IS NULL LIMIT 1").format(
                 find_table("loans", library)
             ),
             (book_uuid,),
         )
-        borrower_uuid = str(borrower_rows[0][0]) if borrower_rows and borrower_rows[0][0] else None
-        due_date = borrower_rows[0][1] if borrower_rows else None
+        loan_id = borrower_rows[0][0] if borrower_rows else None
+        borrower_uuid = str(borrower_rows[0][1]) if borrower_rows and borrower_rows[0][1] else None
+        due_date = borrower_rows[0][2] if borrower_rows else None
 
         if role == "leerkracht" and borrower_uuid != str(session.get("user")):
             return jsonify({"status": "fail", "message": "Een leerkracht kan alleen eigen uitleningen terugbrengen"}), 403
@@ -187,7 +188,7 @@ def return_loan(book_uuid):
                             sql.SQL("INSERT INTO {0} (user_uuid, loan_uuid, amount, reason) VALUES (%s, %s, %s, %s)").format(
                                 sql.Identifier("books", library + "_fines")
                             ),
-                            (borrower_uuid, None, round(amount, 2), f"Te laat inleveren ({days_late} dag(en))"),
+                            (borrower_uuid, loan_id, round(amount, 2), f"Te laat inleveren ({days_late} dag(en))"),
                         )
             except Exception:
                 logger.exception("Kon boete niet aanmaken bij inlevering")
