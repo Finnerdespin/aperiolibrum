@@ -104,10 +104,14 @@
                 {'href': '/users/', 'icon': 'users', 'label': 'Leden', 'active': active == 'users'},
                 {'href': '/genres/', 'icon': 'list', 'label': 'Genres', 'active': active == 'genres'},
                 {'href': '/history/', 'icon': 'history', 'label': 'Historie', 'active': active == 'history'},
-                {'href': '/vacations/', 'icon': 'calendar', 'label': 'Vakanties', 'active': active == 'vacations'},
                 {'href': '/fines/', 'icon': 'clock', 'label': 'Boetes', 'active': active == 'fines'},
                 {'href': '/sublibraries/', 'icon': 'folder-open', 'label': 'Deelbibliotheken', 'active': active == 'sublibraries'},
             ] %}
+            {%- if subscription_allows('vakanties') %}
+                {%- set items_beheer = items_beheer + [
+                    {'href': '/vacations/', 'icon': 'calendar', 'label': 'Vakanties', 'active': active == 'vacations'},
+                ] %}
+            {%- endif %}
         {%- endif %}
 
         {%- set items_instellingen = [] %}
