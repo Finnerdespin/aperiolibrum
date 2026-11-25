@@ -416,6 +416,8 @@ def vacations_menu():
         return redirect(url_for("non_api_routes.home"))
     if not is_allowed_to("admin"):
         return redirect(url_for("non_api_routes.books_menu"))
+    if not subscription_allows("vakanties"):
+        return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
     vacations = []
