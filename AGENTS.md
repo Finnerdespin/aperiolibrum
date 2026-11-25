@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## What this is
-Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py` → gunicorn `app:app --workers 2 --threads 8`. Deployed on Render from the **development** branch. No lint/typecheck/test config exists.
+Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py` → gunicorn `app:app --workers 2 --threads 8`. Deployed on Render from the **main** branch (via deploy flow from development). No lint/typecheck/test config exists.
 
 ## Never do
 - Work happens on `development`; `main` is the production branch (deploy target via `test/deploy.py`, which merges `development` → `main`). Do not commit directly to `main` — use the deploy flow.
