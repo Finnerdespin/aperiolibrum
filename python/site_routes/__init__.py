@@ -37,6 +37,8 @@ from . import api_reservations
 from . import api_loans
 from . import api_genres
 from . import api_books
+from . import api_barcode
+from . import api_isbn
 from . import api_vacations
 from . import api_fines
 from . import api_search
@@ -74,5 +76,6 @@ from . import pages_export_books
 from . import pages_export_members
 from . import pages_export_loans
 from . import pages_kiosk
+from . import pages_bridge
 
 __all__ = ["api_routes", "non_api_routes", "csrf", "limiter"]

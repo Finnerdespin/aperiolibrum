@@ -38,7 +38,7 @@ from python.achievements import (
 
 from ._shared import api_routes, csrf, limiter, logger
 from ._constants import *
-
+from python.settings import library_setting
 
 @csrf.exempt
 @api_routes.route("/api/register/start", methods=["POST"])
@@ -87,16 +87,18 @@ def register_start():
         prefix = initials_code(first_name, last_name)
         code = f"{prefix}{next_code(user_table, prefix)}"
 
+        _email_default = bool(library_setting(library, "email_notifications_default", True))
+
         query = sql.SQL("""
-            INSERT INTO {table} (first_name, last_name, role, use_password, hashed_password, code, email)
-            VALUES (%s, %s, 'user', FALSE, 'NULL', %s, %s)
+            INSERT INTO {table} (first_name, last_name, role, use_password, hashed_password, code, email, email_notifications)
+            VALUES (%s, %s, 'user', FALSE, 'NULL', %s, %s, %s)
             RETURNING uuid, {name_sql};
         """).format(
             table=user_table,
             name_sql=full_name_sql()
         )
 
-        rows = sql_command(query, (first_name, last_name, code, email))
+        rows = sql_command(query, (first_name, last_name, code, email, _email_default))
         if not rows:
             return jsonify({"status": "fail", "message": "Kon het account niet aanmaken."}), 500
 

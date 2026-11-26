@@ -66,6 +66,53 @@
 
     <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
 
+    <h3>Uitlening &amp; reserveringen</h3>
+    <p style="font-size: 14px; color: var(--text-muted);">Standaard inlevertermijn, reserveringslimieten en bewaartermijnen.</p>
+    <div class="filter-bar" style="margin-top: 8px; flex-wrap: wrap; gap: 8px;">
+        <label for="defaultLoanDays" style="font-weight:600; font-size:14px;">Standaard leentermijn (dagen):</label>
+        <input type="number" min="1" id="defaultLoanDays" value="{{ default_loan_days }}" style="max-width: 120px;">
+        <label for="reservationHoldDays" style="font-weight:600; font-size:14px;">Reservering vasthouden (dagen):</label>
+        <input type="number" min="1" id="reservationHoldDays" value="{{ reservation_hold_days }}" style="max-width: 120px;">
+        <label for="reservationMaxActive" style="font-weight:600; font-size:14px;">Max. actieve reserveringen per lid:</label>
+        <input type="number" min="1" id="reservationMaxActive" value="{{ reservation_max_active }}" style="max-width: 120px;">
+        <label for="reservationMaxMissed" style="font-weight:600; font-size:14px;">Max. gemiste reserveringen:</label>
+        <input type="number" min="1" id="reservationMaxMissed" value="{{ reservation_max_missed }}" style="max-width: 120px;">
+    </div>
+    <div class="filter-bar" style="margin-top: 8px; flex-wrap: wrap; gap: 8px;">
+        <label for="retentionLoansDays" style="font-weight:600; font-size:14px;">Bewaartermijn leningen (dagen):</label>
+        <input type="number" min="1" id="retentionLoansDays" value="{{ retention_loans_days }}" style="max-width: 120px;">
+        <label for="retentionReservationsDays" style="font-weight:600; font-size:14px;">Bewaartermijn reserveringen (dagen):</label>
+        <input type="number" min="1" id="retentionReservationsDays" value="{{ retention_reservations_days }}" style="max-width: 120px;">
+        <label for="fineGraceDays" style="font-weight:600; font-size:14px;">Boete-vrijstelling (dagen te laat):</label>
+        <input type="number" min="0" id="fineGraceDays" value="{{ fine_grace_days }}" style="max-width: 120px;">
+    </div>
+    <div class="file-actions" style="margin-top: 1rem;">
+        <button id="saveLoanSettings" class="primary">Opslaan</button>
+    </div>
+    <p id="loanSettingsStatus" class="status-message"></p>
+
+    <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
+
+    <h3>Meldingen &amp; kiosk</h3>
+    <p style="font-size: 14px; color: var(--text-muted);">E-mailherinneringen, notificatie-uur en kiosk-rollen.</p>
+    <div class="filter-bar" style="margin-top: 8px; flex-wrap: wrap; gap: 8px;">
+        <label for="loanReminderDays" style="font-weight:600; font-size:14px;">Reminder-dagen (komma-gescheiden):</label>
+        <input type="text" id="loanReminderDays" value="{{ loan_reminder_days }}" style="max-width: 200px;">
+        <label for="notifyHour" style="font-weight:600; font-size:14px;">Notificatie-uur (0-23):</label>
+        <input type="number" min="0" max="23" id="notifyHour" value="{{ notify_hour }}" style="max-width: 100px;">
+        <label><input type="checkbox" id="emailNotificationsDefault" {{ 'checked' if email_notifications_default }}> Standaard e-mailmeldingen aan voor nieuwe leden</label>
+    </div>
+    <div class="filter-bar" style="margin-top: 8px; flex-wrap: wrap; gap: 8px;">
+        <label for="kioskRoles" style="font-weight:600; font-size:14px;">Kiosk-rollen (komma-gescheiden):</label>
+        <input type="text" id="kioskRoles" value="{{ kiosk_roles }}" style="max-width: 300px;">
+    </div>
+    <div class="file-actions" style="margin-top: 1rem;">
+        <button id="saveNotifySettings" class="primary">Opslaan</button>
+    </div>
+    <p id="notifySettingsStatus" class="status-message"></p>
+
+    <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
+
     {% if role in ('super_owner', 'owner') %}
     <h3>Kiosk-PIN</h3>
     <p style="font-size: 14px; color: var(--text-muted);">De PIN die op het kiosk-toestel ingevoerd moet worden om terug te keren naar de gewone app. Stel eerst een PIN in voor je <a href="/kiosk/" style="color: var(--primary); font-weight: 600;">kiosk</a> start. De PIN wordt gehasht opgeslagen en is daarna niet meer terug te lezen &mdash; wissen en opnieuw instellen kan altijd.</p>
@@ -79,6 +126,21 @@
     {% endif %}
 
     <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
+    {% endif %}
+
+    {% if barcode_bridge %}
+    <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
+
+    <h3>Barcode-bridge</h3>
+    <p style="font-size: 14px; color: var(--text-muted);">Scans van een gekoppelde telefoon verschijnen op <a href="/books/" style="color: var(--primary); font-weight: 600;">Boeken</a> en in de <a href="/kiosk/" style="color: var(--primary); font-weight: 600;">kiosk</a>. Koppel een toestel via <a href="/bridge/" style="color: var(--primary); font-weight: 600;">de bridge-pagina</a>.</p>
+    <label class="switch-field" for="barcodeEnter">
+        <input type="checkbox" id="barcodeEnter" {{ 'checked' if barcode_enter }}>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span class="switch-text">Enter na scan
+            <small>Stuur na een gescande barcode automatisch Enter naar het invoerveld (anders moet je zelf bevestigen)</small>
+        </span>
+    </label>
+    <p id="barcodeEnterStatus" class="status-message"></p>
     {% endif %}
 
     <h3>Gegevens importeren</h3>

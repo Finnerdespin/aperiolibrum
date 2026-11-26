@@ -8,6 +8,7 @@ from psycopg import sql
 from python.sql_utils import sql_command, sql_execute, find_table, set_current_library, clear_current_library
 from python.mail import send_email
 from python.utils import subscription_allows
+from python.settings import library_setting, library_setting_int_list
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +34,12 @@ def _book_label(name, code):
     return f"{name} ({code})" if code else name
 
 
-def _reminder_days_sql():
+def _reminder_days_sql(library=None):
     """Geeft de reminder dagen terug als een SQL"""
-    return sql.SQL(", ".join(str(d) for d in LOAN_REMINDER_DAYS)) # NOQA
+    days = library_setting_int_list(library, "loan_reminder_days", [7, 5, 3, 2, 1]) if library else list(LOAN_REMINDER_DAYS)
+    if not days:
+        days = list(LOAN_REMINDER_DAYS)
+    return sql.SQL(", ".join(str(d) for d in days)) # NOQA
 
 
 def _notifications_enabled(library):
@@ -62,11 +66,12 @@ def notify_due_loans(library):
                        WHERE l.returned_at IS NULL
                          AND u.email IS NOT NULL
                          AND COALESCE(u.email_notifications, TRUE)
+                         AND COALESCE(u.notify_reminders, TRUE)
                          AND (l.due_date::date - CURRENT_DATE) IN ({3})""").format(
                 find_table("loans", library),
                 find_table("db_users", library),
                 find_table("books", library),
-                _reminder_days_sql(),
+                _reminder_days_sql(library),
             )
         )
     except psycopg.Error:
@@ -108,7 +113,8 @@ def notify_overdue_loans(library):
                          AND l.due_date < CURRENT_DATE
                          AND l.overdue_notified_at IS NULL
                          AND u.email IS NOT NULL
-                         AND COALESCE(u.email_notifications, TRUE)""").format(
+                         AND COALESCE(u.email_notifications, TRUE)
+                         AND COALESCE(u.notify_overdue, TRUE)""").format(
                 find_table("loans", library),
                 find_table("db_users", library),
                 find_table("books", library),
@@ -226,9 +232,16 @@ def notify_loaned_reservation(library, book_uuid, user_uuid):
 
 
 def run_daily_notifications():
-    """Draait de dagelijkse lening-mails voor alle bibliotheken."""
+    """Draait de dagelijkse lening-mails voor bibliotheken waarvan het ingestelde
+    notificatie-uur overeenkomt met het huidige uur."""
+    now_hour = datetime.now().hour
     libraries = [row[0] for row in sql_command(sql.SQL("SELECT name_db FROM all_dbs ORDER BY name_db"))]
     for library in libraries:
+        try:
+            if int(library_setting(library, "notify_hour", 8)) != now_hour:
+                continue
+        except Exception:
+            pass
         logger.info("Dagelijkse lening-mails: %s", library)
         set_current_library(library)
         try:
@@ -244,9 +257,7 @@ def start_scheduler():
     def loop():
         while True:
             now = datetime.now()
-            target = now.replace(hour=NOTIFY_HOUR, minute=0, second=0, microsecond=0)
-            if target <= now:
-                target += timedelta(days=1)
+            target = (now + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
             time.sleep(max(0.0, (target - now).total_seconds()))
             try:
                 run_daily_notifications()

@@ -7,6 +7,29 @@ document.querySelectorAll('.loan-tab').forEach(tab => {
     });
 });
 
+// Barcode-bridge: 'Enter na scan' direct opslaan bij aanvinken.
+if (document.getElementById('barcodeEnter')) {
+    const barcodeEnterToggle = document.getElementById('barcodeEnter');
+    const barcodeEnterStatus = document.getElementById('barcodeEnterStatus');
+    barcodeEnterToggle.addEventListener('change', async () => {
+        try {
+            const response = await fetch('/api/settings/barcode-enter', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({barcode_enter: barcodeEnterToggle.checked})
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+            barcodeEnterStatus.className = 'status-message ok';
+            barcodeEnterStatus.textContent = data.barcode_enter ? 'Enter na scan ingeschakeld.' : 'Enter na scan uitgeschakeld.';
+        } catch (error) {
+            barcodeEnterToggle.checked = !barcodeEnterToggle.checked;
+            barcodeEnterStatus.className = 'status-message error';
+            barcodeEnterStatus.textContent = error.message;
+        }
+    });
+}
+
 if (document.getElementById('saveWebhook')) {
     document.getElementById('saveWebhook').addEventListener('click', async () => {
         const statusEl = document.getElementById('webhookStatus');
@@ -171,6 +194,66 @@ if (document.getElementById('saveWebhook')) {
 
         document.getElementById('clearKioskPin').addEventListener('click', () => sendKioskPin(''));
     }
+}
+
+// Nieuwe bibliotheekinstellingen (uitlening/reserveringen)
+if (document.getElementById('saveLoanSettings')) {
+    document.getElementById('saveLoanSettings').addEventListener('click', async () => {
+        const statusEl = document.getElementById('loanSettingsStatus');
+        statusEl.className = 'status-message';
+        statusEl.textContent = '';
+        const body = {
+            default_loan_days: parseInt(document.getElementById('defaultLoanDays').value, 10),
+            reservation_hold_days: parseInt(document.getElementById('reservationHoldDays').value, 10),
+            reservation_max_active: parseInt(document.getElementById('reservationMaxActive').value, 10),
+            reservation_max_missed: parseInt(document.getElementById('reservationMaxMissed').value, 10),
+            retention_loans_days: parseInt(document.getElementById('retentionLoansDays').value, 10),
+            retention_reservations_days: parseInt(document.getElementById('retentionReservationsDays').value, 10),
+            fine_grace_days: parseInt(document.getElementById('fineGraceDays').value, 10),
+        };
+        try {
+            const response = await fetch('/api/settings/library', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body)
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+            statusEl.className = 'status-message ok';
+            statusEl.textContent = 'Opgeslagen!';
+        } catch (error) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = error.message;
+        }
+    });
+}
+
+if (document.getElementById('saveNotifySettings')) {
+    document.getElementById('saveNotifySettings').addEventListener('click', async () => {
+        const statusEl = document.getElementById('notifySettingsStatus');
+        statusEl.className = 'status-message';
+        statusEl.textContent = '';
+        const body = {
+            loan_reminder_days: document.getElementById('loanReminderDays').value.trim(),
+            notify_hour: parseInt(document.getElementById('notifyHour').value, 10),
+            email_notifications_default: document.getElementById('emailNotificationsDefault').checked,
+            kiosk_roles: document.getElementById('kioskRoles').value.trim(),
+        };
+        try {
+            const response = await fetch('/api/settings/library', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body)
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+            statusEl.className = 'status-message ok';
+            statusEl.textContent = 'Opgeslagen!';
+        } catch (error) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = error.message;
+        }
+    });
 }
 
 const SAMPLES = {

@@ -121,6 +121,40 @@
 
     <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
 
+    <h3>Uiterlijk &amp; taal</h3>
+    <div class="profile-preferences">
+        <label for="themeSelect" style="font-weight:600; font-size:14px;">Thema:</label>
+        <select id="themeSelect" style="max-width: 200px;">
+            <option value="light" {{ 'selected' if member.theme == 'light' }}>Licht</option>
+            <option value="dark" {{ 'selected' if member.theme == 'dark' }}>Donker</option>
+        </select>
+        <label for="languageSelect" style="font-weight:600; font-size:14px; margin-left:12px;">Taal:</label>
+        <select id="languageSelect" style="max-width: 200px;">
+            <option value="nl" {{ 'selected' if member.language == 'nl' }}>Nederlands</option>
+            <option value="en" {{ 'selected' if member.language == 'en' }}>English</option>
+        </select>
+        <label for="timezoneInput" style="font-weight:600; font-size:14px; margin-left:12px;">Tijdzone:</label>
+        <input type="text" id="timezoneInput" value="{{ member.timezone or '' }}" placeholder="bv. Europe/Brussels" style="max-width: 200px;">
+        <label for="dashboardPeriodSelect" style="font-weight:600; font-size:14px; margin-left:12px;">Dashboard-periode:</label>
+        <select id="dashboardPeriodSelect" style="max-width: 200px;">
+            <option value="30d" {{ 'selected' if member.dashboard_period == '30d' }}>30 dagen</option>
+            <option value="90d" {{ 'selected' if member.dashboard_period == '90d' }}>90 dagen</option>
+            <option value="365d" {{ 'selected' if member.dashboard_period == '365d' }}>1 jaar</option>
+            <option value="all" {{ 'selected' if member.dashboard_period == 'all' }}>Alles</option>
+        </select>
+        <label for="profileVisibilitySelect" style="font-weight:600; font-size:14px; margin-left:12px;">Profielzichtbaarheid:</label>
+        <select id="profileVisibilitySelect" style="max-width: 200px;">
+            <option value="public" {{ 'selected' if member.profile_visibility == 'public' }}>Openbaar</option>
+            <option value="private" {{ 'selected' if member.profile_visibility == 'private' }}>Privé</option>
+        </select>
+        <div class="file-actions" style="margin-top: 12px;">
+            <button id="saveAppearanceBtn" class="primary">Opslaan</button>
+        </div>
+        <p class="status-message" id="appearanceStatus" style="margin-top: 10px;"></p>
+    </div>
+
+    <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--line);">
+
     <h3>Voorkeuren</h3>
     {% if subscription_allows('e-mail_meldingen') %}
     <div class="profile-preferences">
@@ -129,6 +163,20 @@
             <span>
                 <strong>E-mailmeldingen over uitleningen ontvangen</strong>
                 <small>Herinneringen voor inleverdata, te late terugboekingen en reservaties.</small>
+            </span>
+        </label>
+        <label class="pref-toggle">
+            <input type="checkbox" id="notifyReminders" {% if member.notify_reminders %}checked{% endif %}>
+            <span>
+                <strong>Herinneringen voor inleverdata</strong>
+                <small>E-mails wanneer een boek binnenkort verloopt.</small>
+            </span>
+        </label>
+        <label class="pref-toggle">
+            <input type="checkbox" id="notifyOverdue" {% if member.notify_overdue %}checked{% endif %}>
+            <span>
+                <strong>Meldingen bij te late inlevering</strong>
+                <small>E-mails wanneer een boek te laat is.</small>
             </span>
         </label>
         <div class="file-actions" style="margin-top: 12px;">

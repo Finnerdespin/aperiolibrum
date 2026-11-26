@@ -39,7 +39,7 @@ from python.achievements import (
 
 from ._shared import api_routes, csrf, limiter, logger
 from ._constants import *
-
+from python.settings import set_user_setting, USER_SETTINGS
 
 @api_routes.route("/api/me/export", methods=["GET"])
 def gdpr_export_my_data():
@@ -267,6 +267,19 @@ def update_my_settings():
         except Exception:
             logger.exception("Database error bij update_my_settings")
             return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    # Overige per-gebruiker instellingen
+    for key in ("theme", "language", "timezone", "dashboard_period",
+                "notify_reminders", "notify_overdue", "profile_visibility"):
+        if key in data:
+            col = USER_SETTINGS[key][0]
+            val = data.get(key)
+            if key in ("notify_reminders", "notify_overdue"):
+                val = bool(val)
+            try:
+                set_user_setting(library, user_uuid, key, val)
+            except Exception:
+                logger.exception("Database error bij update_my_settings (%s)", key)
 
     return jsonify({"status": "success", "message": "Instellingen opgeslagen."}), 200
 

@@ -38,7 +38,7 @@ from python.achievements import (
 
 from ._shared import api_routes, csrf, limiter, logger
 from ._constants import *
-
+from python.settings import library_setting
 
 @api_routes.route("/robots.txt")
 def robot_rules():
@@ -204,6 +204,103 @@ def save_kiosk_pin():
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
     return jsonify({"status": "success", "message": "Kiosk-PIN opgeslagen"}), 200
 
+
+@csrf.exempt
+@api_routes.route("/api/settings/barcode-enter", methods=["POST"])
+@limiter.limit("10 per minute")
+def save_barcode_enter():
+    """Zet of de bridge na een scan Enter mag 'indrukken' (alleen admin+)."""
+    library = session.get("library")
+    if not library or not is_allowed_to("admin"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    if not subscription_allows("barcode_bridge", library):
+        return jsonify({"status": "fail", "message": "Add-on niet actief"}), 403
+
+    data = request.get_json(silent=True) or {}
+    value = data.get("barcode_enter")
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in ("true", "1", "ja", "yes", "on"):
+            value = True
+        elif lowered in ("false", "0", "nee", "no", "off"):
+            value = False
+        else:
+            return jsonify({"status": "fail", "message": "Ongeldige waarde"}), 400
+    if not isinstance(value, bool):
+        return jsonify({"status": "fail", "message": "Ongeldige waarde"}), 400
+
+    try:
+        sql_execute("UPDATE public.all_dbs SET barcode_enter = %s WHERE name_db = %s", (value, library))
+    except Exception:
+        logger.exception("Database error bij save_barcode_enter")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+    return jsonify({"status": "success", "barcode_enter": value}), 200
+
+
+@api_routes.route("/api/settings/library", methods=["POST"])
+def save_library_settings():
+    """Slaat meerdere bibliotheekinstellingen in één keer op (owner/co-owner)."""
+    library = session.get("library")
+    if not library or not is_allowed_to("co-owner"):
+        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+
+    data = request.get_json(silent=True) or {}
+    allowed = {
+        "default_loan_days": int,
+        "reservation_hold_days": int,
+        "reservation_max_active": int,
+        "reservation_max_missed": int,
+        "retention_loans_days": int,
+        "retention_reservations_days": int,
+        "loan_reminder_days": str,
+        "notify_hour": int,
+        "email_notifications_default": bool,
+        "kiosk_roles": str,
+        "fine_grace_days": int,
+    }
+    updates = {}
+    for key, typ in allowed.items():
+        if key in data:
+            val = data.get(key)
+            try:
+                if typ is int:
+                    val = int(val)
+                    if val < 0:
+                        raise ValueError
+                elif typ is bool:
+                    val = bool(val)
+                elif typ is str:
+                    val = str(val).strip()
+            except (TypeError, ValueError):
+                return jsonify({"status": "fail", "message": f"Ongeldige waarde voor {key}"}), 400
+            updates[key] = val
+
+    if not updates:
+        return jsonify({"status": "fail", "message": "Geen instellingen opgegeven"}), 400
+
+    # kiosk_roles: comma string
+    if "kiosk_roles" in updates:
+        updates["kiosk_roles"] = ",".join(
+            x.strip() for x in str(updates["kiosk_roles"]).replace(" ", "").split(",") if x.strip()
+        )
+    # loan_reminder_days: comma string of ints
+    if "loan_reminder_days" in updates:
+        try:
+            days = [int(x.strip()) for x in str(updates["loan_reminder_days"]).split(",") if x.strip()]
+            updates["loan_reminder_days"] = ",".join(str(d) for d in days)
+        except ValueError:
+            return jsonify({"status": "fail", "message": "Ongeldige reminder-dagen"}), 400
+
+    try:
+        from python.settings import set_library_setting
+        for key, val in updates.items():
+            set_library_setting(library, key, val)
+    except Exception:
+        logger.exception("Database error bij save_library_settings")
+        return jsonify({"status": "fail", "message": "Serverfout"}), 500
+
+    return jsonify({"status": "success", "message": "Instellingen opgeslagen."}), 200
+
 @api_routes.route("/api/admin/retention", methods=["POST"])
 def run_retention_cleanup():
     """Verwijder verlopen leningen en reservaties ouder dan de bewaartermijn.
@@ -218,7 +315,7 @@ def run_retention_cleanup():
             sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE returned_at IS NOT NULL AND returned_at < now() - make_interval(days => %s)").format(
                 find_table("loans", library)
             ),
-            (RETENTION_LOANS_DAYS,),
+            (int(library_setting(library, "retention_loans_days", 730)),),
         )
         loan_count = old_loans[0][0] if old_loans and old_loans[0][0] else 0
         if loan_count > 0:
@@ -226,14 +323,14 @@ def run_retention_cleanup():
                 sql.SQL("DELETE FROM {0} WHERE returned_at IS NOT NULL AND returned_at < now() - make_interval(days => %s)").format(
                     find_table("loans", library)
                 ),
-                (RETENTION_LOANS_DAYS,),
+                (int(library_setting(library, "retention_loans_days", 730)),),
             )
 
         old_res = sql_command(
             sql.SQL("SELECT COUNT(*)::int FROM {0} WHERE status IN ('expired','cancelled','fulfilled') AND reserved_at < now() - make_interval(days => %s)").format(
                 find_table("reservations", library)
             ),
-            (RETENTION_RESERVATIONS_DAYS,),
+            (int(library_setting(library, "retention_reservations_days", 365)),),
         )
         res_count = old_res[0][0] if old_res and old_res[0][0] else 0
         if res_count > 0:
@@ -241,7 +338,7 @@ def run_retention_cleanup():
                 sql.SQL("DELETE FROM {0} WHERE status IN ('expired','cancelled','fulfilled') AND reserved_at < now() - make_interval(days => %s)").format(
                     find_table("reservations", library)
                 ),
-                (RETENTION_RESERVATIONS_DAYS,),
+                (int(library_setting(library, "retention_reservations_days", 365)),),
             )
     except Exception:
         logger.exception("Retentie-opruiming fout")

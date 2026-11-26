@@ -14,7 +14,7 @@ from python.bug_reports import load_allowed_labels
 
 from ._shared import non_api_routes, logger
 from ._constants import *
-
+from python.settings import library_setting
 
 @non_api_routes.route("/loans/")
 def loans_menu():
@@ -199,6 +199,7 @@ def loans_lend():
         "loans/lend.html",
         available_books=available_books,
         users=users,
+        default_loan_days=int(library_setting(library, "default_loan_days", 21)),
         active="loans_lend",
     )
 

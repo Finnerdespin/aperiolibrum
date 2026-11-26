@@ -39,6 +39,7 @@ import threading
 _create_book_lock = threading.Lock()
 from ._shared import api_routes, csrf, limiter, logger
 from ._constants import *
+from python.settings import library_setting
 from .api_sublibraries import normalize_sub_library_id, user_sub_library_ids
 
 
@@ -180,7 +181,7 @@ def api_books_all():
         book["reservers"] = reservations.get(book["uuid"], [])
         book["reserved_by_me"] = any(r["uuid"] == user_uuid for r in book["reservers"])
 
-    reserve_allowed = my_active < RESERVATION_MAX_ACTIVE and missed < RESERVATION_MAX_MISSED
+    reserve_allowed = my_active < int(library_setting(library, "reservation_max_active", 5)) and missed < int(library_setting(library, "reservation_max_missed", 5))
 
     return jsonify({
         "books": books,
@@ -290,6 +291,7 @@ def create_book():
     genre = (data.get("genre") or "").strip() or None
     code_override = (data.get("code") or "").strip() or None
     isbn = (data.get("isbn") or "").strip() or None
+    cover_token = str(data.get("cover_token") or "").strip()
     sub_library_id = data.get("sub_library_id")
     try:
         sub_library_id = normalize_sub_library_id(library, sub_library_id)
@@ -333,6 +335,21 @@ def create_book():
                 )
         except Exception:
             logger.exception("Cover verwerking mislukt voor %s", book_uuid)
+    elif cover_token:
+        # Barcode-bridge: de client stuurt alleen een ondertekende token terug;
+        # de URL wordt geverifieerd en de afbeelding server-side opgehaald.
+        try:
+            from python.google_books import verify_cover_token
+            from python.storage import upload_book_cover_from_url
+            cover_url = verify_cover_token(cover_token, library=library)
+            if cover_url:
+                public_url = upload_book_cover_from_url(book_uuid, cover_url)
+                sql_execute(
+                    sql.SQL("UPDATE {0} SET cover_url = %s WHERE uuid = %s").format(find_table("books", library)),
+                    (public_url, book_uuid),
+                )
+        except Exception:
+            logger.exception("Cover via ISBN mislukt voor %s", book_uuid)
 
     return jsonify({"status": "success", "message": "Boek toegevoegd"}), 200
 

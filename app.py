@@ -9,6 +9,7 @@ from flask import Flask, jsonify, request, render_template
 from werkzeug.exceptions import HTTPException
 from python.discord import *
 from python.utils import *
+from python.settings import user_setting
 from python.sql_utils import set_current_library, clear_current_library
 from python.site_routes import non_api_routes, csrf, api_routes, limiter
 from python.loan_notifications import start_scheduler
@@ -29,13 +30,16 @@ app.register_blueprint(api_routes)
 
 @app.context_processor
 def inject_session_context():
+    _lib = session.get("library")
+    _uu = session.get("user")
     return {
-        "library": session.get("library"),
+        "library": _lib,
         "role": session.get("user_role"),
         "user_name": session.get("user_name"),
-        "user_uuid": session.get("user"),
+        "user_uuid": _uu,
         "avatar_url": current_avatar_url(),
         "subscription_allows": subscription_allows,
+        "user_theme": user_setting(_lib, _uu, "theme", "light") if _lib and _uu else "light",
     }
 
 
