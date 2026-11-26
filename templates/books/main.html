@@ -119,20 +119,6 @@
                 <input type="text" id="newBookName">
                 <label for="newBookIsbn">ISBN:</label>
                 <input type="text" id="newBookIsbn" placeholder="bijv. 9789021614069">
-                <input type="hidden" id="newBookCoverToken" value="">
-                <div id="isbnConfirmCard" class="isbn-confirm hidden">
-                    <img id="isbnConfirmCover" class="isbn-confirm-cover hidden" alt="" src="">
-                    <div class="isbn-confirm-info">
-                        <strong id="isbnConfirmTitle"></strong>
-                        <span id="isbnConfirmAuthor"></span>
-                        <a id="isbnConfirmLink" class="isbn-confirm-link" href="#" target="_blank" rel="noopener noreferrer">Bekijk op Google Books</a>
-                    </div>
-                    <div class="isbn-confirm-actions">
-                        <button type="button" id="isbnConfirmUse" class="primary">Gebruik deze gegevens</button>
-                        <button type="button" id="isbnConfirmCancel">Annuleren</button>
-                    </div>
-                </div>
-                <p id="isbnLookupStatus" class="status-message"></p>
                 <label for="newBookCover">Cover (afbeelding):</label>
                 <input type="file" id="newBookCover" accept="image/*">
                 <label for="newBookGenre">Genre:</label>
@@ -195,8 +181,5 @@
 {% endblock %}
 
 {% block scripts %}
-    <script src="{{ url_for('static', filename='js/pages/books.js') }}" data-library="{{ library }}" data-role="{{ role }}" data-code-system="{{ book_code_system }}" data-reserve-allowed="{{ 'true' if reserve_allowed else 'false' }}" data-barcode-bridge="{{ 'true' if barcode_bridge else 'false' }}"></script>
-    {% if barcode_bridge %}
-        <script src="{{ url_for('static', filename='js/pages/barcode_receiver.js') }}" data-enabled="true" data-barcode-enter="{{ 'true' if barcode_enter else 'false' }}" data-target="#newBookIsbn" data-callback="onBarcodeScan"></script>
-    {% endif %}
+    <script src="{{ url_for('static', filename='js/pages/books.js') }}" data-library="{{ library }}" data-role="{{ role }}" data-code-system="{{ book_code_system }}" data-reserve-allowed="{{ 'true' if reserve_allowed else 'false' }}"></script>
 {% endblock %}

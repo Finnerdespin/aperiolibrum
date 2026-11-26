@@ -124,9 +124,6 @@
         {% if pin_set %}
         <script src="../../static/js/pages/kiosk.js"></script>
         <script src="../../static/js/pages/kiosk-search.js"></script>
-        {% if barcode_bridge %}
-        <script src="../../static/js/pages/barcode_receiver.js" data-enabled="true" data-barcode-enter="{{ 'true' if barcode_enter else 'false' }}" data-target="#kioskCode"></script>
-        {% endif %}
         {% endif %}
         <script src="../../static/js/theme.js"></script>
         <script src="../../static/js/pwa.js"></script>
