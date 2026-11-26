@@ -145,6 +145,7 @@
         var addBtn = document.getElementById('reviewAddBtn');
         var form = document.getElementById('reviewForm');
         var hasOwnReview = false;
+        function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
         function stars(n) { return '★'.repeat(n) + '☆'.repeat(5 - n); }
         function showForm(rating, text) {
             document.getElementById('reviewRating').value = rating || '5';
@@ -163,8 +164,8 @@
                     if (d.reviews && d.reviews.length) {
                         html += '<div class="table-wrap"><table><thead><tr><th>Gebruiker</th><th>Rating</th><th>Beoordeling</th><th>Datum</th><th></th></tr></thead><tbody>';
                         d.reviews.forEach(function(r) {
-                            html += '<tr><td>' + r.user + '</td><td>' + stars(r.rating) + '</td><td>' + (r.review || '-') + '</td><td>' + (r.created_at ? r.created_at.substring(0,10) : '-') + '</td><td>';
-                            if (r.own) { hasOwnReview = true; html += '<button class="review-edit-btn" data-rating="' + r.rating + '" data-review="' + (r.review || '').replace(/"/g, '&quot;') + '">Bewerken</button>'; }
+                            html += '<tr><td>' + esc(r.user) + '</td><td>' + stars(r.rating) + '</td><td>' + esc(r.review || '-') + '</td><td>' + (r.created_at ? r.created_at.substring(0,10) : '-') + '</td><td>';
+                            if (r.own) { hasOwnReview = true; html += '<button class="review-edit-btn" data-rating="' + r.rating + '" data-review="' + esc(r.review || '') + '">Bewerken</button>'; }
                             html += '</td></tr>';
                         });
                         html += '</tbody></table></div>';
