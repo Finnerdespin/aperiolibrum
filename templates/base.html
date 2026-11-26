@@ -37,7 +37,7 @@
             'books': 'bibliotheek', 'reservations': 'bibliotheek', 'book_requests': 'bibliotheek',
             'friends': 'bibliotheek', 'achievements': 'bibliotheek',
             'loans': 'uitlenen', 'loans_lend': 'uitlenen', 'loans_return': 'uitlenen',
-            'loans_extend': 'uitlenen', 'kiosk': 'uitlenen', 'bridge': 'uitlenen',
+            'loans_extend': 'uitlenen', 'kiosk': 'uitlenen',
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
             'secret_links': 'superbeheer',
@@ -95,11 +95,7 @@
                     {'href': '/kiosk/', 'icon': 'monitor', 'label': 'Kiosk', 'active': active == 'kiosk'},
                 ] %}
             {%- endif %}
-            {%- if subscription_allows('barcode_bridge') %}
-                {%- set items_uitlenen = items_uitlenen + [
-                    {'href': '/bridge/', 'icon': 'camera', 'label': 'Barcode-bridge', 'active': active == 'bridge'},
-                ] %}
-            {%- endif %}
+
         {%- endif %}
 
         {%- set items_beheer = [] %}

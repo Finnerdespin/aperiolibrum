@@ -57,10 +57,6 @@ KIOSK_ROLES = ("super_owner", "owner", "co-owner", "admin")
 KIOSK_PIN_MIN_DIGITS = 4
 KIOSK_PIN_MAX_DIGITS = 8
 
-# Rollen die boeken mogen toevoegen; ook gebruikt door de barcode-bridge en
-# de ISBN-lookup. `leerkracht` telt mee, `user` niet.
-BOOK_MANAGE_ROLES = ("super_owner", "owner", "co-owner", "admin", "leerkracht")
-
 # Onderdelen waar een melder kan aangeven waar het misging (bug-melder).
 BUG_COMPONENTS = [
     "Dashboard",
@@ -112,6 +108,5 @@ __all__ = [
     "KIOSK_ROLES",
     "KIOSK_PIN_MIN_DIGITS",
     "KIOSK_PIN_MAX_DIGITS",
-    "BOOK_MANAGE_ROLES",
     "BUG_COMPONENTS",
 ]
