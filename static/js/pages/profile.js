@@ -120,6 +120,8 @@ if (savePrefsBtn) {
     savePrefsBtn.addEventListener('click', async () => {
         const statusEl = document.getElementById('prefsStatus');
         const emailNotifications = document.getElementById('emailNotifications').checked;
+        const notifyReminders = document.getElementById('notifyReminders') ? document.getElementById('notifyReminders').checked : true;
+        const notifyOverdue = document.getElementById('notifyOverdue') ? document.getElementById('notifyOverdue').checked : true;
         savePrefsBtn.disabled = true;
         statusEl.className = 'status-message';
         statusEl.textContent = '';
@@ -127,7 +129,7 @@ if (savePrefsBtn) {
             const response = await fetch('/api/me/settings', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({email_notifications: emailNotifications})
+                body: JSON.stringify({email_notifications: emailNotifications, notify_reminders: notifyReminders, notify_overdue: notifyOverdue})
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
@@ -138,6 +140,39 @@ if (savePrefsBtn) {
             statusEl.textContent = error.message;
         } finally {
             savePrefsBtn.disabled = false;
+        }
+    });
+}
+
+/* ── Uiterlijk & taal ───────────────────────────────────────────── */
+const saveAppearanceBtn = document.getElementById('saveAppearanceBtn');
+if (saveAppearanceBtn) {
+    saveAppearanceBtn.addEventListener('click', async () => {
+        const statusEl = document.getElementById('appearanceStatus');
+        statusEl.className = 'status-message';
+        statusEl.textContent = '';
+        const theme = document.getElementById('themeSelect').value;
+        const language = document.getElementById('languageSelect').value;
+        const timezone = document.getElementById('timezoneInput').value.trim();
+        const dashboardPeriod = document.getElementById('dashboardPeriodSelect').value;
+        const profileVisibility = document.getElementById('profileVisibilitySelect').value;
+        saveAppearanceBtn.disabled = true;
+        try {
+            const response = await fetch('/api/me/settings', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({theme, language, timezone, dashboard_period: dashboardPeriod, profile_visibility: profileVisibility})
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+            statusEl.className = 'status-message success';
+            statusEl.textContent = data.message || 'Opgeslagen.';
+            if (theme) document.body.setAttribute('data-theme', theme);
+        } catch (error) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = error.message;
+        } finally {
+            saveAppearanceBtn.disabled = false;
         }
     });
 }

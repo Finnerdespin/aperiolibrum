@@ -1,5 +1,6 @@
 from python.sql_utils import *
 from python.sql_utils import _set_rls_context
+from python.settings import library_setting
 from python.loan_notifications import notify_available_reservations
 import threading
 import time
@@ -74,7 +75,7 @@ def _execute_update_reserved_books(conn, library):
                                    , r.user_uuid""").format(
             find_table("books", library),
             find_table("reservations", library),
-        ), (RESERVATION_HOLD_DAYS,))
+        ), (int(library_setting(library, "reservation_hold_days", 7)),))
 
         promoted = cur.fetchall()
 

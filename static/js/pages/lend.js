@@ -8,7 +8,7 @@ let selectedUser = null;
 
 const due = document.getElementById('loan-due');
 const d = new Date();
-d.setDate(d.getDate() + 21);
+d.setDate(d.getDate() + (window.DEFAULT_LOAN_DAYS || 21));
 due.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 if (SELF_DATA) {

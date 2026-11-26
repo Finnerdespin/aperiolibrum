@@ -37,7 +37,7 @@ from python.achievements import (
 
 from ._shared import api_routes, csrf, limiter, logger
 from ._constants import *
-
+from python.settings import library_setting, library_setting_int_list, library_setting_str_list, parse_int_list, parse_str_list
 
 @api_routes.route("/api/books/<book_uuid>/reserve", methods=["POST"])
 def reserve_book(book_uuid):
@@ -59,7 +59,8 @@ def reserve_book(book_uuid):
             )
             row = cur.fetchone()
             missed = row[0] if row and row[0] else 0
-            if missed >= RESERVATION_MAX_MISSED:
+            _max_missed = int(library_setting(library, "reservation_max_missed", 5))
+            if missed >= _max_missed:
                 raise ValueError("missed_limit")
 
             cur.execute(
@@ -69,7 +70,8 @@ def reserve_book(book_uuid):
                 (user_uuid,),
             )
             active_count = cur.fetchone()[0] or 0
-            if active_count >= RESERVATION_MAX_ACTIVE:
+            _max_active = int(library_setting(library, "reservation_max_active", 5))
+            if active_count >= _max_active:
                 raise ValueError("active_limit")
 
             cur.execute(
@@ -102,7 +104,7 @@ def reserve_book(book_uuid):
                 cur.execute(
                     sql.SQL("""INSERT INTO {0} (book_uuid, user_uuid, status, expires_at)
                                 VALUES (%s, %s, 'active', now() + make_interval(days => %s))""").format(find_table("reservations", library)),
-                    (book_uuid, user_uuid, RESERVATION_HOLD_DAYS),
+                    (book_uuid, user_uuid, int(library_setting(library, "reservation_hold_days", 7))),
                 )
             else:
                 cur.execute(
@@ -115,8 +117,8 @@ def reserve_book(book_uuid):
         state = sql_transaction_fn(_reserve)
     except ValueError as ve:
         msg = {
-            "missed_limit": f"Je kunt niet meer reserveren: je hebt de maximaal {RESERVATION_MAX_MISSED} gemiste reserveringen bereikt. Vraag de beheerder om dit te resetten.",
-            "active_limit": f"Maximaal {RESERVATION_MAX_ACTIVE} actieve reserveringen",
+            "missed_limit": f"Je kunt niet meer reserveren: je hebt de maximaal {int(library_setting(library, 'reservation_max_missed', 5))} gemiste reserveringen bereikt. Vraag de beheerder om dit te resetten.",
+            "active_limit": f"Maximaal {int(library_setting(library, 'reservation_max_active', 5))} actieve reserveringen",
             "not_found": "Boek niet gevonden",
             "collection_status": "Dit boek is niet beschikbaar",
             "duplicate": "Je hebt dit boek al gereserveerd",
@@ -192,12 +194,14 @@ def quick_add_user():
         prefix = initials_code(first_name, last_name)
         code = f"{prefix}{next_code(user_table, prefix)}"
 
+        from python.settings import library_setting as _ls
+        _email_default = bool(_ls(library, "email_notifications_default", True))
         rows = sql_command(
-            sql.SQL("""INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email)
-                       VALUES (%s, %s, %s, 'user', FALSE, 'NULL', %s, NULL) RETURNING uuid""").format(
+            sql.SQL("""INSERT INTO {0} (first_name, middle_name, last_name, role, use_password, hashed_password, code, email, email_notifications)
+                       VALUES (%s, %s, %s, 'user', FALSE, 'NULL', %s, NULL, %s) RETURNING uuid""").format(
                 user_table
             ),
-            (first_name, middle_name, last_name, code),
+            (first_name, middle_name, last_name, code, _email_default),
         )
         user_uuid = str(rows[0][0])
     except Exception:

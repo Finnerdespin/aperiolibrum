@@ -16,7 +16,7 @@ from python.bug_reports import load_allowed_labels
 
 from ._shared import non_api_routes, logger
 from ._constants import *
-
+from python.settings import library_setting
 
 @non_api_routes.route("/books/")
 def books_menu():
@@ -33,12 +33,13 @@ def books_menu():
         logger.exception("Database error")
         pass
 
-    return render_template(
-        "books/main.html",
-        active="books",
-        reserve_allowed=True,
-        book_code_system=book_code_system,
-    )
+    # Barcode-bridge: fail-closed als add-on of kolom ontbreken.
+    try:
+        barcode_bridge = subscription_allows("barcode_bridge", library)
+        barcode_enter = bool(barcode_bridge and sql_command("SELECT barcode_enter FROM all_dbs WHERE name_db = %s", (library,))[0][0])
+    except Exception:
+        barcode_bridge, barcode_enter = False, False
+    return render_template("books/main.html", active="books", reserve_allowed=True, book_code_system=book_code_system, barcode_bridge=barcode_bridge, barcode_enter=barcode_enter)
 
 @non_api_routes.route("/books/search/")
 def advanced_search_page():
@@ -180,7 +181,7 @@ def book_detail(book_uuid):
         logger.exception("Database error")
         pass
 
-    reserve_allowed = my_active < RESERVATION_MAX_ACTIVE and missed < RESERVATION_MAX_MISSED
+    reserve_allowed = my_active < int(library_setting(library, "reservation_max_active", 5)) and missed < int(library_setting(library, "reservation_max_missed", 5))
 
     return render_template(
         "books/detail.html",
@@ -362,7 +363,8 @@ def profile_menu():
     member = None
     try:
         mrows = sql_command(
-            sql.SQL("""SELECT uuid, {0}, role, code, email, avatar_url, email_notifications, created_at, bio, favorite_book
+            sql.SQL("""SELECT uuid, {0}, role, code, email, avatar_url, email_notifications, created_at, bio, favorite_book,
+                          theme, language, timezone, dashboard_period, notify_reminders, notify_overdue, profile_visibility
                        FROM {1} WHERE uuid = %s""").format(
                 full_name_sql(),
                 find_table("db_users", library),
@@ -382,6 +384,13 @@ def profile_menu():
                 "created_at": mrows[0][7],
                 "bio": (mrows[0][8] or "").strip(),
                 "favorite_book": parse_stored_favorite(mrows[0][9]),
+                "theme": mrows[0][10] or "light",
+                "language": mrows[0][11] or "nl",
+                "timezone": mrows[0][12] or "",
+                "dashboard_period": mrows[0][13] or "365d",
+                "notify_reminders": bool(mrows[0][14] if mrows[0][14] is not None else True),
+                "notify_overdue": bool(mrows[0][15] if mrows[0][15] is not None else True),
+                "profile_visibility": mrows[0][16] or "public",
             }
     except psycopg.Error as e:
         logger.exception("Database error bij profile_menu")

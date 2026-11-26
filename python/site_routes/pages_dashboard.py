@@ -15,7 +15,7 @@ from python.bug_reports import load_allowed_labels
 
 from ._shared import non_api_routes, logger
 from ._constants import *
-
+from python.settings import library_setting, user_setting
 
 @non_api_routes.route("/home/")
 def dashboard_menu():
@@ -29,7 +29,8 @@ def dashboard_menu():
     library = session["library"]
 
     # Periode-filter (bv. ?period=30d of ?period=90d). Standaard 365 dagen.
-    period_raw = request.args.get("period", "365d").strip()
+    _default_period = user_setting(library, session.get("user"), "dashboard_period", "365d") if logged_in() else "365d"
+    period_raw = request.args.get("period", _default_period).strip()
     period_days = 365
     if period_raw.endswith("d"):
         try:
@@ -196,8 +197,8 @@ def reservations_menu():
         "reservations/main.html",
         reservations=reservations,
         missed=missed,
-        max_missed=RESERVATION_MAX_MISSED,
-        max_active=RESERVATION_MAX_ACTIVE,
+        max_missed=int(library_setting(library, "reservation_max_missed", 5)),
+        max_active=int(library_setting(library, "reservation_max_active", 5)),
         active="reservations",
     )
 
@@ -264,6 +265,18 @@ def owner_settings_menu():
     fine_per_day = 0.25
     fine_escalation = 0.10
     fine_max = 25.00
+    from python.settings import library_setting
+    default_loan_days = int(library_setting(library, "default_loan_days", 21))
+    reservation_hold_days = int(library_setting(library, "reservation_hold_days", 7))
+    reservation_max_active = int(library_setting(library, "reservation_max_active", 5))
+    reservation_max_missed = int(library_setting(library, "reservation_max_missed", 5))
+    retention_loans_days = int(library_setting(library, "retention_loans_days", 730))
+    retention_reservations_days = int(library_setting(library, "retention_reservations_days", 365))
+    loan_reminder_days = library_setting(library, "loan_reminder_days", "7,5,3,2,1")
+    notify_hour = int(library_setting(library, "notify_hour", 8))
+    email_notifications_default = bool(library_setting(library, "email_notifications_default", True))
+    kiosk_roles = library_setting(library, "kiosk_roles", "super_owner,owner,co-owner,admin")
+    fine_grace_days = int(library_setting(library, "fine_grace_days", 0))
     try:
         rows = sql_command("SELECT discord_webhook FROM all_dbs WHERE name_db = %s", (library,))
         if rows and rows[0][0]:
@@ -298,7 +311,17 @@ def owner_settings_menu():
         logger.exception("Database error")
         pass
 
-    return render_template("settings/main.html", discord_webhook=discord_webhook, book_code_system=book_code_system, book_code_custom_prefix=book_code_custom_prefix, email_suffix=email_suffix, kiosk_pin_set=kiosk_pin_set, fine_per_day=fine_per_day, fine_escalation=fine_escalation, fine_max=fine_max, active="settings")
+    # Barcode-bridge: losse query zodat een ontbrekende kolom de rest niet raakt.
+    barcode_bridge = subscription_allows("barcode_bridge")
+    barcode_enter = False
+    if barcode_bridge:
+        try:
+            rows = sql_command("SELECT barcode_enter FROM all_dbs WHERE name_db = %s", (library,))
+            barcode_enter = bool(rows and rows[0][0])
+        except Exception:
+            logger.exception("Database error bij owner_settings_menu (barcode_enter)")
+
+    return render_template("settings/main.html", discord_webhook=discord_webhook, book_code_system=book_code_system, book_code_custom_prefix=book_code_custom_prefix, email_suffix=email_suffix, kiosk_pin_set=kiosk_pin_set, fine_per_day=fine_per_day, fine_escalation=fine_escalation, fine_max=fine_max, default_loan_days=default_loan_days, reservation_hold_days=reservation_hold_days, reservation_max_active=reservation_max_active, reservation_max_missed=reservation_max_missed, retention_loans_days=retention_loans_days, retention_reservations_days=retention_reservations_days, loan_reminder_days=loan_reminder_days, notify_hour=notify_hour, email_notifications_default=email_notifications_default, kiosk_roles=kiosk_roles, fine_grace_days=fine_grace_days, barcode_bridge=barcode_bridge, barcode_enter=barcode_enter, active="settings")
 
 @non_api_routes.route("/history/")
 def history_menu():

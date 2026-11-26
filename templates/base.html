@@ -28,7 +28,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     {% block head %}{% endblock %}
 </head>
-<body data-beta="{% if session.get('is_beta') %}1{% endif %}" data-role="{{ role or '' }}"{% if session.get('pending_xp_boost') %} data-pending-boost="{{ session['pending_xp_boost'] }}"{% endif %}>
+<body data-beta="{% if session.get('is_beta') %}1{% endif %}" data-role="{{ role or '' }}" data-theme="{{ user_theme or 'light' }}"{% if session.get('pending_xp_boost') %} data-pending-boost="{{ session['pending_xp_boost'] }}"{% endif %}>
     <a href="#main-content" class="skip-link">Naar hoofdinhoud springen</a>
     <div class="layout">
         {%- set is_admin = role in ('super_owner', 'owner', 'co-owner', 'admin') %}
@@ -37,7 +37,7 @@
             'books': 'bibliotheek', 'reservations': 'bibliotheek', 'book_requests': 'bibliotheek',
             'friends': 'bibliotheek', 'achievements': 'bibliotheek',
             'loans': 'uitlenen', 'loans_lend': 'uitlenen', 'loans_return': 'uitlenen',
-            'loans_extend': 'uitlenen', 'kiosk': 'uitlenen',
+            'loans_extend': 'uitlenen', 'kiosk': 'uitlenen', 'bridge': 'uitlenen',
             'dashboard': 'beheer', 'users': 'beheer', 'genres': 'beheer', 'history': 'beheer',
             'settings': 'instellingen', 'profile': 'instellingen',
             'secret_links': 'superbeheer',
@@ -93,6 +93,11 @@
             {%- if is_admin and subscription_allows('kiosk') %}
                 {%- set items_uitlenen = items_uitlenen + [
                     {'href': '/kiosk/', 'icon': 'monitor', 'label': 'Kiosk', 'active': active == 'kiosk'},
+                ] %}
+            {%- endif %}
+            {%- if subscription_allows('barcode_bridge') %}
+                {%- set items_uitlenen = items_uitlenen + [
+                    {'href': '/bridge/', 'icon': 'camera', 'label': 'Barcode-bridge', 'active': active == 'bridge'},
                 ] %}
             {%- endif %}
         {%- endif %}

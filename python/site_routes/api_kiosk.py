@@ -19,14 +19,14 @@ from python.utils import *
 
 from ._shared import api_routes, csrf, limiter, logger
 from ._constants import *
-
+from python.settings import library_setting_str_list
 
 def _require_kiosk():
     """Toegang tot de kiosk-endpoints: geeft (library, None) of (None, respons)."""
     if not logged_in():
         return None, (jsonify({"status": "fail", "message": "Geen toegang"}), 401)
     library = session.get("library")
-    if not library or session.get("user_role") not in KIOSK_ROLES:
+    if not library or session.get("user_role") not in library_setting_str_list(library, "kiosk_roles", ["super_owner","owner","co-owner","admin"]):
         return None, (jsonify({"status": "fail", "message": "Geen toegang"}), 403)
     if not subscription_allows("kiosk"):
         return None, (jsonify({"status": "fail", "message": "Kiosk is niet beschikbaar"}), 403)

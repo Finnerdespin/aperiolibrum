@@ -37,7 +37,7 @@ from python.achievements import (
 
 from ._shared import api_routes, csrf, limiter, logger
 from ._constants import *
-
+from python.settings import library_setting
 
 @api_routes.route("/api/loans", methods=["POST"])
 def create_loan():
@@ -183,7 +183,10 @@ def return_loan(book_uuid):
                 now = datetime.now(timezone.utc).date()
                 dd = due_date if isinstance(due_date, date) else due_date.date() if hasattr(due_date, "date") else due_date
                 days_late = (now - dd).days
-                if days_late > 0:
+                grace = int(library_setting(library, "fine_grace_days", 0))
+                billable_late = days_late - grace
+                if billable_late > 0:
+                    days_late = billable_late
                     # Config ophalen
                     cfg = sql_command("SELECT fine_per_day, fine_escalation, fine_max FROM all_dbs WHERE name_db = %s", (library,))
                     per_day = float(cfg[0][0]) if cfg and cfg[0][0] is not None else 0.25

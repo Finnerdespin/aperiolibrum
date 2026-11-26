@@ -149,7 +149,14 @@ def _create_library_statements(name):
         avatar_url text,
         email_notifications boolean NOT NULL DEFAULT true,
         bio text,
-        favorite_book text
+        favorite_book text,
+        theme text DEFAULT 'light',
+        language text DEFAULT 'nl',
+        timezone text,
+        dashboard_period text DEFAULT '365d',
+        notify_reminders boolean DEFAULT true,
+        notify_overdue boolean DEFAULT true,
+        profile_visibility text DEFAULT 'public'
     """)
     index("db_users", _safe_ident("idx_users_code", name), tables["db_users"], "code text_pattern_ops")
     index("db_users", _safe_ident("idx_users_email", name), tables["db_users"], "lower(trim(email))")

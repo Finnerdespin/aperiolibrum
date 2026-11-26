@@ -22,7 +22,8 @@
             <p id="loan-user-selected" class="status-message"></p>
         {% endif %}
         <label for="loan-due">Inleverdatum (standaard 3 weken):</label>
-        <input type="date" id="loan-due">
+        <input type="date" id="loan-due" data-default-days="{{ default_loan_days }}">
+    <script>window.DEFAULT_LOAN_DAYS = {{ default_loan_days }};</script>
         {% if role == 'leerkracht' %}
             <label for="loan-class">Klas:</label>
             <input type="text" id="loan-class" placeholder="bijv. 3H">
