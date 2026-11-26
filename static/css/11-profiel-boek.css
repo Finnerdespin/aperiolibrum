@@ -112,3 +112,70 @@
     margin: 0 0 12px;
 }
 
+/* ── ISBN-lookup: bevestigingskaart in het nieuwe-boek-paneel ── */
+.isbn-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 10px 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card-bg);
+}
+
+.isbn-confirm-cover {
+    width: 48px;
+    height: 68px;
+    border-radius: 4px;
+    object-fit: cover;
+    background: var(--line);
+}
+
+.isbn-confirm-info {
+    flex: 1 1 160px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 14px;
+    color: var(--text-main);
+}
+
+.isbn-confirm-info span {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.isbn-confirm-link {
+    color: var(--primary);
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.isbn-confirm-link:hover {
+    text-decoration: underline;
+}
+
+.isbn-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.isbn-confirm-actions button {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--card-bg);
+    color: var(--text-main);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.isbn-confirm-actions button.primary {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
+}
+

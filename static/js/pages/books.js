@@ -9,6 +9,10 @@ let allGenres = [];
 let allSubLibraries = [];
 let subLibsLoaded = false;
 let reserveAllowed = PAGE.dataset.reserveAllowed === 'true';
+const ISBN_LOOKUP_ENABLED = PAGE.dataset.barcodeBridge === 'true';
+let pendingIsbnBook = null;
+let isbnLookupTimer = null;
+let isbnLookupSeq = 0;
 
 const STATE_LABELS = { available: 'Beschikbaar', reserved: 'Gereserveerd', loaned: 'Uitgeleend' };
 const COLLECTION_LABELS = { active: 'Actief', damaged: 'Beschadigd', lost: 'Verloren', withdrawn: 'Afgeschreven' };
@@ -448,6 +452,123 @@ if (document.getElementById('newBookBtn')) {
     let editingBookUuid = null;
     let lastRecommendedCode = null;
 
+    /* ── ISBN-lookup via de barcode-bridge (alleen na bevestiging invullen) ── */
+    function isbnLookupStatus(message, kind) {
+        const el = document.getElementById('isbnLookupStatus');
+        if (!el) return;
+        el.className = 'status-message' + (kind ? ' ' + kind : '');
+        el.textContent = message || '';
+    }
+
+    function hideIsbnConfirm() {
+        const card = document.getElementById('isbnConfirmCard');
+        if (card) card.classList.add('hidden');
+    }
+
+    function clearIsbnLookup() {
+        pendingIsbnBook = null;
+        const token = document.getElementById('newBookCoverToken');
+        if (token) token.value = '';
+        hideIsbnConfirm();
+        isbnLookupStatus('');
+    }
+
+    function isValidIsbn(value) {
+        const bare = String(value || '').replace(/[^0-9Xx]/g, '');
+        return bare.length === 10 || bare.length === 13;
+    }
+
+    function showIsbnConfirm(book, fallbackIsbn) {
+        const card = document.getElementById('isbnConfirmCard');
+        if (!card) return;
+        const cover = document.getElementById('isbnConfirmCover');
+        if (cover) {
+            if (book.cover) {
+                cover.src = book.cover;
+                cover.classList.remove('hidden');
+            } else {
+                cover.removeAttribute('src');
+                cover.classList.add('hidden');
+            }
+        }
+        const title = document.getElementById('isbnConfirmTitle');
+        if (title) title.textContent = book.title || 'Onbekende titel';
+        const author = document.getElementById('isbnConfirmAuthor');
+        if (author) author.textContent = book.author || '';
+        const link = document.getElementById('isbnConfirmLink');
+        if (link) {
+            if (book.link) {
+                link.href = book.link;
+                link.classList.remove('hidden');
+            } else {
+                link.href = '#';
+                link.classList.add('hidden');
+            }
+        }
+        card.dataset.isbn = book.isbn || fallbackIsbn || '';
+        card.classList.remove('hidden');
+        isbnLookupStatus('Controleer de gevonden gegevens en bevestig.', 'ok');
+    }
+
+    function scheduleIsbnLookup(value) {
+        if (!ISBN_LOOKUP_ENABLED) return;
+        clearTimeout(isbnLookupTimer);
+        const isbn = String(value || '').trim();
+        if (!isValidIsbn(isbn)) {
+            clearIsbnLookup();
+            return;
+        }
+        isbnLookupTimer = setTimeout(() => lookupIsbn(isbn), 450);
+    }
+
+    async function lookupIsbn(rawIsbn) {
+        if (!ISBN_LOOKUP_ENABLED) return;
+        const isbn = String(rawIsbn || '').trim();
+        const seq = ++isbnLookupSeq;
+        isbnLookupStatus('Boekgegevens opzoeken...');
+        try {
+            const response = await fetch('/api/isbn/lookup?isbn=' + encodeURIComponent(isbn));
+            const data = await response.json().catch(() => ({}));
+            if (seq !== isbnLookupSeq) return;
+            if (!response.ok || !data.book) {
+                pendingIsbnBook = null;
+                hideIsbnConfirm();
+                const token = document.getElementById('newBookCoverToken');
+                if (token) token.value = '';
+                isbnLookupStatus(data.message || 'Geen boek gevonden voor dit ISBN.', 'error');
+                return;
+            }
+            pendingIsbnBook = data.book;
+            showIsbnConfirm(data.book, isbn);
+        } catch (error) {
+            if (seq === isbnLookupSeq) isbnLookupStatus('Kon de boekgegevens niet opzoeken.', 'error');
+        }
+    }
+
+    function useIsbnBook() {
+        if (!pendingIsbnBook) return;
+        const book = pendingIsbnBook;
+        const card = document.getElementById('isbnConfirmCard');
+        document.getElementById('newBookName').value = book.title || '';
+        document.getElementById('newBookIsbn').value = book.isbn || (card && card.dataset.isbn) || '';
+        const token = document.getElementById('newBookCoverToken');
+        if (token) token.value = book.cover_token || '';
+        hideIsbnConfirm();
+        isbnLookupStatus('Gegevens ingevuld. Controleer en voeg het boek toe.', 'ok');
+        refreshBookCodeSuggestion();
+    }
+
+    /* Aangeroepen door barcode_receiver.js via data-callback. */
+    window.onBarcodeScan = function (text) {
+        if (!ISBN_LOOKUP_ENABLED || !document.getElementById('newBookBtn')) return;
+        const modal = document.getElementById('newBookModal');
+        if (modal && modal.classList.contains('hidden')) document.getElementById('newBookBtn').click();
+        const isbnInput = document.getElementById('newBookIsbn');
+        if (!isbnInput) return;
+        isbnInput.value = String(text || '').trim();
+        scheduleIsbnLookup(isbnInput.value);
+    };
+
     async function refreshBookCodeSuggestion() {
         const codeInput = document.getElementById('newBookCode');
         if (!codeInput) return;
@@ -469,6 +590,9 @@ if (document.getElementById('newBookBtn')) {
         document.getElementById('newBookSubLib').value = '';
         document.getElementById('newBookIsbn').value = '';
         document.getElementById('newBookCover').value = '';
+        clearTimeout(isbnLookupTimer);
+        isbnLookupSeq += 1;
+        clearIsbnLookup();
         const codeInput = document.getElementById('newBookCode');
         codeInput.value = '';
         lastRecommendedCode = null;
@@ -486,6 +610,18 @@ if (document.getElementById('newBookBtn')) {
 
     document.getElementById('newBookName').addEventListener('input', () => { refreshBookCodeSuggestion(); });
     document.getElementById('newBookGenre').addEventListener('change', () => { refreshBookCodeSuggestion(); });
+    document.getElementById('newBookIsbn').addEventListener('input', (e) => { scheduleIsbnLookup(e.target.value); });
+
+    const isbnConfirmUse = document.getElementById('isbnConfirmUse');
+    if (isbnConfirmUse) isbnConfirmUse.addEventListener('click', useIsbnBook);
+    const isbnConfirmCancel = document.getElementById('isbnConfirmCancel');
+    if (isbnConfirmCancel) isbnConfirmCancel.addEventListener('click', () => {
+        pendingIsbnBook = null;
+        const token = document.getElementById('newBookCoverToken');
+        if (token) token.value = '';
+        hideIsbnConfirm();
+        isbnLookupStatus('');
+    });
 
     function closeNewBookModal() { newBookModal.classList.add('hidden'); }
     document.getElementById('newBookCancel').addEventListener('click', closeNewBookModal);
@@ -515,6 +651,8 @@ if (document.getElementById('newBookBtn')) {
         appendSubLibId(formData, 'newBookSubLib');
         formData.append('code', document.getElementById('newBookCode').value);
         formData.append('isbn', document.getElementById('newBookIsbn').value);
+        const coverToken = document.getElementById('newBookCoverToken');
+        formData.append('cover_token', coverToken ? coverToken.value.trim() : '');
         const coverInput = document.getElementById('newBookCover');
         if (coverInput && coverInput.files && coverInput.files[0]) {
             formData.append('cover', coverInput.files[0]);
