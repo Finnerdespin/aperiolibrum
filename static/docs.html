@@ -144,6 +144,7 @@ footer.end { color: var(--muted); font-size: .88rem; text-align: center; margin-
         <li><a href="#auth">Authenticatie &amp; sessies</a></li>
         <li><a href="#rollen">Rollen &amp; rechten</a></li>
         <li><a href="#kern">Kernfunctionaliteit</a></li>
+        <li><a href="#barcode-bridge">Barcode-bridge (add-on)</a></li>
         <li><a href="#notificaties">Notificaties</a></li>
         <li><a href="#frontend">Frontend</a></li>
         <li><a href="#api">API-referentie</a></li>
@@ -219,6 +220,8 @@ python/
     api_friends.py          Vrienden: vriendenlijst, verzoeken, aanbevelingen (add-on 'vrienden')
     api_reports.py          Melding van andermans inhoud door leden -> moderatiewachtrij
     api_kiosk.py            Kiosk: boek op code zoeken, lid op code/naam zoeken, leningen van een lid, PIN-ontgrendeling
+    api_barcode.py          Barcode-bridge: koppeling, scans verzenden/ophalen (add-on 'barcode_bridge')
+    api_isbn.py             ISBN-lookup via Google Books + ondertekend cover-token (add-on 'barcode_bridge')
     api_misc.py             robots.txt, demoboeken, bibliotheeklijst, instellingen (incl. kiosk-PIN), retentie
     api_webhooks.py         GitHub-webhook voor issues
     pages_public.py         Landingspagina, ping, docs
@@ -230,6 +233,7 @@ python/
     pages_social.py         Vriendenpagina (/friends/)
     pages_loans.py          Uitlenen/terugbrengen/verlengen (pagina's)
     pages_kiosk.py          Kiosk-scherm (/kiosk/)
+    pages_bridge.py         Barcode-bridge-pagina (/bridge/: desktop of telefoon)
     pages_export_*.py       CSV/JSON/PDF-exporten (boeken, leden, uitleneningen)
   utils.py                 Sessie-hulpjes, rollen, e-mailchecks, client-ip, logincode-verzending
   sql_utils.py             Verbindingspool + generieke query-hulpfuncties
@@ -450,6 +454,14 @@ ConnectionPool(
     <h3>Prestaties (achievements)</h3>
     <p>Acties in de <code>site_routes/api_*.py</code>-modules kennen via <code>python/achievements.py</code> idempotent prestaties toe (sleutel-catalogus, bv. <code>first_loan</code>, <code>ten_loans</code>, <code>star_collector</code>). Elke prestatie levert <strong>XP</strong> op (catalogusveld <code>xp</code>, opgeslagen in de <code>xp</code>-kolom); het level volgt uit <code>LVL = (xp / 70)^(5/6)</code> gecapt op <strong>level 50</strong> (zie <code>get_level_progress()</code>). Daarnaast geeft elke uitlening <code>XP_PER_LOAN</code> en kan de eigenaar handmatig XP toevoegen/afnemen; beide gaan via de <code>xp_log.&lt;library&gt;</code>-tabel (zie <code>add_xp_log()</code>). Een deel heeft een <em>badge</em> die naast het profiel, in de ledenlijst en op <code>/achievements/</code> getoond wordt. Toekenning faalt nooit de hoofdaactie: `ON CONFLICT DO NOTHING` + try/except, en de RLS-bibliotheek wordt actief gezet in <code>_library_context</code>. Bij intrekken vervalt ook de XP van die prestatie.</p>
     <p>Eigenaar en super-eigenaar kunnen op de ledenpagina (<code>/members/&lt;uuid&gt;/</code>) handmatig prestaties toekennen of intrekken per lid via <code>POST /api/members/&lt;uuid&gt;/achievements/&lt;key&gt;</code> respectievelijk <code>DELETE</code> (alleen geldige catalogus-sleutels; herverdeelt ook <code>star_collector</code> o.b.v. badge-aantal bij toekennen).</p>
+    <h3 id="barcode-bridge">Barcode-bridge (add-on)</h3>
+    <p>De betaalde add-on <code>barcode_bridge</code> laat een telefoon barcodes scannen en die naar de computer sturen. Op <code>/bridge/</code> maakt een beheerder (admin+) een zescijferige koppelcode (24 uur geldig, &eacute;&eacute;n koppeling tegelijk); de niet-ingelogde telefoon wisselt die code via <code>POST /api/barcode/pair</code> voor een apparaat-token dat lokaal in <code>localStorage['aperioBridgeToken']</code> staat. Scans gaan naar <code>POST /api/barcode/ingest</code> en blijven als wachtrij in <code>public.barcode_scans</code> staan tot <code>GET /api/barcode/pending</code> ze ophaalt. Alleen de browser die ophaalt, consumeert de rijen &mdash; dus een scan verschijnt op &eacute;&eacute;&eacute;n plek.</p>
+    <ul class="clean">
+        <li><code>static/js/pages/bridge.js</code> bedient de bridge-pagina: code tonen/vernieuwen/intrekken, koppelen, handmatige invoer en (mits de browser het ondersteunt) camera-scan via <code>BarcodeDetector</code>.</li>
+        <li><code>static/js/pages/barcode_receiver.js</code> pollt <code>/api/barcode/pending</code> op <code>/books/</code> en <code>/kiosk/</code> en 'typt' de scan in het gefocuste invoerveld (of <code>data-target</code>) met <code>input</code>- en <code>change</code>-events. Alleen met de instelling <em>Enter na scan</em> (<code>POST /api/settings/barcode-enter</code>, admin+) wordt ook Enter gestuurd; standaard moet de gebruiker zelf bevestigen.</li>
+        <li>Op <code>/books/</code> wordt een ISBN-scan automatisch ingevuld en via <code>/api/isbn/lookup</code> opgezocht. De gevonden titel, auteur en cover worden pas na bevestiging in het nieuwe-boek-formulier gezet; het ondertekende <code>cover_token</code> gaat mee als verborgen veld en door <code>POST /api/books</code> server-side gebruikt om de cover op te halen.</li>
+        <li>Alle bridge-routes gaten server-side met <code>subscription_allows("barcode_bridge", library)</code> en boek-beheerrollen; de frontend-pagina's ontvangen de add-on-status alleen als templatevariabele en fail-closed bij een databasefout.</li>
+    </ul>
     <h3>XP-boosts</h3>
     <p><strong>XP-boosts</strong> vermenigvuldigen de XP uit automatische bronnen (uitleningen en nieuwe prestaties). Een boost duurt <code>BOOST_DAYS</code> (3) dagen; nieuwe boosts stapelen vermenigvuldigend en zijn gecapt op <code>BOOST_MAX</code> (x10); de timer wordt altijd gereset naar 3 dagen (upsert op <code>user_uuid</code> in <code>xp_boosts.&lt;library&gt;</code>). Bronnen: bij <strong>inloggen</strong> gooit <code>roll_login_boost()</code> &eacute;&eacute;n worp &mdash; eerst <code>BOOST_X3_CHANCE</code> (1/30) op x3, anders <code>BOOST_X2_CHANCE</code> (1/10) op x2 (max telt, samen 10%); bij een <strong>nieuwe prestatie</strong> krijgt het lid automatisch een <code>ACHIEVEMENT_BOOST_MULTIPLIER</code> (x2)-boost (zie <code>award()</code>); en de eigenaar kan via <code>POST /api/members/&lt;uuid&gt;/xp-boost</code> (multiplier 2-10) een boost geven. De bonus-XP wordt bij een actieve boost op het moment zelf als <code>xp_log</code>-regel met reden <code>boost</code> weggeschreven (<code>_boost_bonus()</code>); handmatige XP-aanpassingen worden niet geboost. Bij een nieuwe boost tijdens het inloggen wordt <code>session["pending_xp_boost"]</code> gezet, die <code>base.html</code> &eacute;&eacute;n keer als banner toont en via <code>POST /api/session/notify-boost</code> opruimt.</p>
 </section>
@@ -476,6 +488,7 @@ ConnectionPool(
         <li><code>common.js</code> &mdash; <code>showToast(message, type)</code> (ook gebruikt door auth-pagina's die geen base.html erven).</li>
         <li><code>base.js</code> &mdash; sessie-timeout, input-sanitizing, CSRF-fetch-patch en globale <code>handleRefresh()</code>.</li>
         <li><code>js/pages/*.js</code> &mdash; paginalogica; wordt na de inhoud geladen, dus DOM is klaar.</li>
+        <li><code>js/pages/bridge.js</code> en <code>js/pages/barcode_receiver.js</code> &mdash; barcode-bridge: respectievelijk koppelen/scannen op <code>/bridge/</code> en scans afleveren op <code>/books/</code> en <code>/kiosk/</code> (alleen geladen als de add-on actief is).</li>
     </ul>
     <h3>Thema (licht/donker)</h3>
     <ul class="clean">
@@ -590,6 +603,22 @@ ConnectionPool(
         <tr><td><span class="tag tag-get">GET</span><code>/api/kiosk/members?q=</code></td><td>Lid zoeken op code, e-mail of naam; exacte code-match eerst (60/min)</td></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/kiosk/members/&lt;uuid&gt;/loans</code></td><td>Openstaande leningen van &eacute;&eacute;n lid (60/min)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/kiosk/unlock</code></td><td>Kiosk-PIN controleren om het scherm te verlaten (10/min)</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
+    <h3>Barcode-bridge (add-on)</h3>
+    <p>Alle routes hieronder vereisen de betaalde add-on <code>barcode_bridge</code>. De koppel-/scanroutes zijn CSRF-exempt (de telefoon is niet ingelogd); <code>/api/barcode/pending</code> en <code>/api/isbn/lookup</code> vereisen een ingelogde boek-beheerder (admin+ of leerkracht).</p>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/barcode/pairing</code></td><td>Actieve koppelcode van de ingelogde gebruiker: <code>{status, pairing: {code, expires_at}|null}</code> (60/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/barcode/pairing</code></td><td>Nieuwe code van 6 cijfers (24 uur), trekt oudere koppelingen in: <code>{status, code, token, expires_at}</code> (10/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/barcode/pairing/revoke</code></td><td>Alle actieve koppelingen van de gebruiker intrekken: <code>{status, revoked}</code> (10/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/barcode/pair</code></td><td>Telefoon: code inwisselen voor apparaat-token: <code>{code, device_name?, token?}</code> &rarr; <code>{status, token, expires_at}</code> (6/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/barcode/ingest</code></td><td>Scan opslaan: <code>{token, text, format}</code>; tekst max. 128 tekens (60/min)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/barcode/pending</code></td><td>Nieuwe scans atomisch ophalen en claimen: <code>{status, scans: [{id, text, format, created_at}]}</code> (120/min)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/isbn/lookup?isbn=</code></td><td>Boek opzoeken via Google Books: <code>{status, book: {title, author, cover, gid, link, isbn, cover_token}}</code> (30/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/settings/barcode-enter</code></td><td>Instelling "Enter na scan" aan/uit: <code>{barcode_enter}</code> (admin+, 10/min)</td></tr>
     </table>
     </div></details>
 

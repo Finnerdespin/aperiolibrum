@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="nl">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>AperioLibrum - Barcode-bridge</title>
+        <link rel="icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
+        <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+        <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/icons/apple-touch-icon.png') }}">
+        <meta name="theme-color" content="#89bfa3">
+        <script>
+            (function() {
+                try {
+                    var t = localStorage.getItem('aperioTheme');
+                    if (t !== 'light' && t !== 'dark') {
+                        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                    }
+                    document.documentElement.setAttribute('data-theme', t);
+                } catch (e) {}
+            })();
+        </script>
+        {% include '_stylesheets.html' %}
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+    </head>
+    <body class="standalone bridge-body" data-mode="{{ mode }}" data-barcode-enter="{{ 'true' if barcode_enter else 'false' }}">
+        <header class="bridge-top">
+            <span class="bridge-brand">AperioLibrum <span class="bridge-badge">Barcode-bridge</span></span>
+        </header>
+
+        <main class="bridge-main">
+            {% if mode == 'desktop' %}
+            <section class="bridge-card">
+                <h2>Koppel je telefoon</h2>
+                <p>Open deze pagina op je telefoon en voer de zescijferige code in. Scans van je telefoon verschijnen daarna op <a href="/books/">Boeken</a> of in de <a href="/kiosk/">kiosk</a>.</p>
+                <div class="bridge-code" id="bridgePairingCode" data-expires="{{ pairing.expires_at if pairing else '' }}">{{ pairing.code if pairing else '------' }}</div>
+                <p class="bridge-hint" id="bridgePairingExpiry">
+                    {%- if pairing and pairing.expires_at -%}Verloopt op {{ pairing.expires_at[:10] }}{%- else -%}Nog geen actieve code.{%- endif -%}
+                </p>
+                <p class="status-message" id="bridgeStatus" role="status" aria-live="polite"></p>
+                <div class="bridge-actions">
+                    <button type="button" id="bridgeCreate" class="primary">{{ 'Nieuwe code' if pairing else 'Code maken' }}</button>
+                    <button type="button" id="bridgeRevoke" {{ '' if pairing else 'disabled' }}>Koppeling intrekken</button>
+                </div>
+            </section>
+            {% else %}
+            <section class="bridge-card" id="bridgePairCard">
+                <h2>Telefoon koppelen</h2>
+                <p>Vul de zescijferige code in die op de computer staat. Je telefoon wordt daarna automatisch gekoppeld.</p>
+                <label for="bridgeCode">Koppelcode:</label>
+                <input type="text" id="bridgeCode" class="bridge-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="123456">
+                <label for="bridgeDeviceName">Naam van dit toestel (optioneel):</label>
+                <input type="text" id="bridgeDeviceName" class="bridge-input" maxlength="80" autocomplete="off" placeholder="Bijv. telefoon van de bib">
+                <p class="status-message" id="bridgePairStatus" role="status" aria-live="polite"></p>
+                <div class="bridge-actions">
+                    <button type="button" id="bridgePairBtn" class="primary">Koppelen</button>
+                </div>
+            </section>
+
+            <section class="bridge-card hidden" id="bridgeScannerCard">
+                <h2>Barcode scannen</h2>
+                <p>De camera zoekt automatisch naar barcodes. Werkt de camera niet, typ de code dan hieronder.</p>
+                <video id="bridgeVideo" class="bridge-video" playsinline muted autoplay></video>
+                <p class="status-message" id="bridgeScanStatus" role="status" aria-live="polite"></p>
+                <label for="bridgeManual">Code handmatig invoeren:</label>
+                <input type="text" id="bridgeManual" class="bridge-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Scan of typ een barcode">
+                <div class="bridge-actions">
+                    <button type="button" id="bridgeManualBtn" class="primary">Versturen</button>
+                    <button type="button" id="bridgeCameraBtn">Camera starten</button>
+                    <button type="button" id="bridgeForgetBtn">Andere telefoon</button>
+                </div>
+            </section>
+            {% endif %}
+        </main>
+
+        <div class="toast-container" id="toastContainer"></div>
+        <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+        <script src="{{ url_for('static', filename='js/pages/bridge.js') }}"></script>
+        <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+        <script src="{{ url_for('static', filename='js/pwa.js') }}"></script>
+    </body>
+</html>
