@@ -63,8 +63,8 @@ def list_fines():
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
 
-@api_routes.route("/api/fines/<int:fine_id>/pay", methods=["POST"])
 @csrf.exempt
+@api_routes.route("/api/fines/<int:fine_id>/pay", methods=["POST"])
 def pay_fine(fine_id):
     library = session.get("library")
     if not library or not is_allowed_to("admin"):
