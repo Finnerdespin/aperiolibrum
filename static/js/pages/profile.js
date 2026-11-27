@@ -365,7 +365,7 @@ if (favBookSearch) {
             favBookStatus.className = 'status-message';
             favBookStatus.textContent = '';
             try {
-                const response = await fetch(`/api/books/search?q=${encodeURIComponent(q)}`);
+                const response = await fetch(`/api/books/google-search?q=${encodeURIComponent(q)}`);
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.message || 'Zoeken mislukt');
                 favBookResults.innerHTML = '';

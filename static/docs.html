@@ -563,6 +563,7 @@ ConnectionPool(
     <table>
         <tr><th>Endpoint</th><th>Doel</th></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/books/all</code></td><td>Alle boeken + genres + reserveringsstatus (gedrosseerd). Elk boek bevat <code>collection_status</code>; <code>?status=damaged</code> filtert server-side op collectiestatus</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/books/search</code></td><td>Geavanceerd zoeken in de eigen catalogus met <code>?q=</code>, <code>?genre=</code>, <code>?state=</code> en <code>?collection_status=</code></td></tr>
         <tr><td><span class="tag tag-get">GET</span><code>/api/books/suggest-code</code></td><td>Voorgestelde boekcode o.b.v. <code>?name=</code> en <code>?genre=</code> (leerkracht+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/books</code></td><td>Boek toevoegen (multipart: name, genre, isbn, <code>code</code> (optioneel, anders voorgesteld), optioneel bestand <code>cover</code>; leerkracht+). Eigen code wordt gevalideerd op uniekheid binnen de bibliotheek (409 bij conflict)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/books/&lt;uuid&gt;</code></td><td>Boek bewerken (admin+). <code>code</code> wordt gevalideerd op uniekheid, het boek zelf uitgezonderd</td></tr>
@@ -678,7 +679,7 @@ ConnectionPool(
         <tr><td><span class="tag tag-post">POST</span><code>/api/me/delete</code></td><td>Eigen gegevens laten verwijderen (GDPR art. 17)</td></tr>
         <tr><td><span class="tag tag-mix">POST</span><code>/api/me/avatar</code></td><td>Eigen profielfoto opslaan/verwijderen; afbeelding wordt opgeslagen in Supabase Storage (bucket <code>profile_pictures</code>, objectnaam = <code>user_uuid</code>), <code>avatar_url</code> wordt de publieke Storage-URL; <code>avatar: ''</code> wist foto én opslagobject. Client stuurt een base64 data-URL (max ~300&nbsp;KB, max 1024&times;1024&nbsp;px).</td></tr>
         <tr><td><span class="tag tag-mix">POST</span><code>/api/me/profile</code></td><td>Eigen persoonlijke profielgegevens opslaan: <code>bio</code> (max 600 tekens) en <code>favorite_book</code> (dict met <code>gid</code>/<code>title</code>/<code>author</code>/<code>cover</code>/<code>link</code>; <code>null</code> wist het favoriete boek)</td></tr>
-        <tr><td><span class="tag tag-get">GET</span><code>/api/books/search</code></td><td>Zoekproxy naar de Google&nbsp;Books API (<code>?q=...</code>, ingelogd) voor het favoriete boek op het profiel</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/books/google-search</code></td><td>Zoekproxy naar de Google&nbsp;Books API (<code>?q=...</code>, ingelogd) voor het favoriete boek op het profiel</td></tr>
         <tr><td><span class="tag tag-mix">POST</span><code>/api/me/settings</code></td><td>Eigen voorkeuren opslaan (bijv. <code>email_notifications</code>: booleaanse e-mailopt-out)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/members/&lt;uuid&gt;/anonymize</code></td><td>Lid anonimiseren (owner)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/admin/retention</code></td><td>Verlopen data opschonen (owner)</td></tr>
