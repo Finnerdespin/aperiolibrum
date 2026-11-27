@@ -1,6 +1,7 @@
 {# Stylesheets in cascade-volgorde. De volgorde is load-bearing: 01 t/m 11 zijn de
    app, 12 en 13 de landingpagina (`.standalone`), 15 de zijbalk. Bij hernoemen of
    verplaatsen ook static/js/sw.js (PRECACHE) en static/docs.html bijwerken. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/00-tokens.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/01-base.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/02-thema-pwa.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/03-controls.css') }}">
