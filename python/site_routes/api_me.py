@@ -270,10 +270,13 @@ def update_my_settings():
 
     return jsonify({"status": "success", "message": "Instellingen opgeslagen."}), 200
 
-@api_routes.route("/api/books/search", methods=["GET"])
+@api_routes.route("/api/books/google-search", methods=["GET"])
 @limiter.limit("30 per minute")
 def search_books_google():
-    """Server-side zoekproxy naar Google Books, gebruikt voor het favoriete boek op het profiel."""
+    """Server-side zoekproxy naar Google Books, gebruikt voor het favoriete boek op het profiel.
+
+    Los van `/api/books/search`, dat zoekt in de eigen boekencatalogus.
+    """
     library = session.get("library")
     user_uuid = session.get("user")
     if not library or not user_uuid:
