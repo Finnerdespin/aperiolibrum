@@ -72,10 +72,9 @@ def report_bug():
     state = {"logged_in": False, "can_report": False}
     if logged_in():
         state["logged_in"] = True
-        can_report = bool(session.get("can_report"))
-        # Ververs can_report altijd rechtstreeks uit de database, zodat ook
-        # bestaande sessies (die nog geen can_report bevatten) de juiste
-        # toestemming tonen zonder eerst opnieuw te hoeven inloggen.
+        can_report = False
+        # Fail-closed: can_report alleen uit de database halen; een DB-fout
+        # of een ontbrekende rij betekent altijd False (geen toestemming).
         try:
             rows = sql_command(
                 sql.SQL("SELECT can_report FROM {0} WHERE uuid = %s").format(find_table("db_users", session["library"])),

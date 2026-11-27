@@ -235,12 +235,13 @@ def subscription_allows(feature, library=None):
     """Feature-gating voor gratis features en betaalde add-ons.
 
     Een feature is toegestaan als:
-      * er geen rij voor bestaat in `public.subscription_features` (onbekende
-        feature, fail-open zodat bestaande features niet stukgaan);
       * `free = true` staat (altijd inbegrepen);
       * `in_development = true` staat (nog niet in de verkoop);
       * `purchasable = false` staat (geen add-on);
       * de bibliotheek de add-on heeft aangeschaft via `all_dbs.add_ons`.
+
+    Een ontbrekende rij in `public.subscription_features` of een DB-fout is
+    fail-closed: dan wordt de feature geweigerd.
 
     `all_dbs.add_ons` is een JSONB-lijst met feature-sleutels: de add-on wordt
     per bibliotheek gekocht, niet per gebruiker. Feature-config en add-on-lijst
@@ -283,7 +284,7 @@ def _subscription_feature_allowed(feature, library):
         return False
 
     if not rows:
-        return True
+        return False
 
     free, purchasable, in_development = (bool(rows[0][0]), bool(rows[0][1]), bool(rows[0][2]))
     if free or in_development or not purchasable:

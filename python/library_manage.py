@@ -324,8 +324,8 @@ def _create_library_statements(name):
         s.append(sql.SQL("ALTER TABLE {t} FORCE ROW LEVEL SECURITY").format(t=ident))
         s.append(sql.SQL(
             "CREATE POLICY library_isolation ON {t} USING "
-            "(current_setting('app.current_library') = {lib}) "
-            "WITH CHECK (current_setting('app.current_library') = {lib})"
+            "((select current_setting('app.current_library')) = {lib}) "
+            "WITH CHECK ((select current_setting('app.current_library')) = {lib})"
         ).format(t=ident, lib=sql.Literal(name)))
         s.append(sql.SQL("GRANT USAGE ON SCHEMA {sch} TO app_role").format(sch=sql.Identifier(schema)))
         s.append(sql.SQL("GRANT USAGE ON SCHEMA {sch} TO backup_readonly").format(sch=sql.Identifier(schema)))

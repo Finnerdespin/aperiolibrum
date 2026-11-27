@@ -16,6 +16,7 @@ from ._shared import non_api_routes, logger
 from ._constants import *
 
 
+@non_api_routes.route("/export/members.csv")
 def export_members():
     if not logged_in():
         return redirect(url_for("non_api_routes.home"))

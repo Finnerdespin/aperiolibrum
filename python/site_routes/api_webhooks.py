@@ -53,9 +53,9 @@ def handle_webhook():
         if not logged_in():
             return jsonify({"status": "error", "message": "Je moet ingelogd zijn om een bug te melden."}), 401
 
-        # can_report rechtstreeks uit de database, zodat ook bestaande sessies
-        # (zonder can_report in de sessie) de juiste toestemming krijgen.
-        can_report = bool(session.get("can_report"))
+        # Fail-closed: can_report alleen uit de database halen; een DB-fout
+        # of een ontbrekende rij betekent altijd False (geen toestemming).
+        can_report = False
         try:
             rows = sql_command(
                 sql.SQL("SELECT can_report FROM {0} WHERE uuid = %s").format(find_table("db_users", session["library"])),

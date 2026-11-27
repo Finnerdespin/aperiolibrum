@@ -6,6 +6,7 @@ dotenv.load_dotenv()
 import threading
 
 from flask import Flask, jsonify, request, render_template
+from flask.sessions import SecureCookieSessionInterface
 from werkzeug.exceptions import HTTPException
 from python.discord import *
 from python.utils import *
@@ -16,7 +17,15 @@ from python.loan_notifications import start_scheduler
 
 
 # Variablen
+class ProxyAwareSessionInterface(SecureCookieSessionInterface):
+    """Bepaalt Secure per request zonder gedeelde app-config te wijzigen."""
+    def get_cookie_secure(self, app):
+        forwarded = request.headers.get("X-Forwarded-Proto", "").lower().split(",")[0].strip()
+        return bool(request.is_secure or forwarded == "https")
+
+
 app = Flask(__name__)
+app.session_interface = ProxyAwareSessionInterface()
 app.secret_key = os.environ["SECRET_KEY"]
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -49,19 +58,6 @@ def set_rls_library():
     lib = session.get("library")
     if lib:
         set_current_library(lib)
-
-
-@app.before_request
-def set_session_cookie_secure():
-    """Zet de Secure-vlag op de sessie-cookie alleen over HTTPS.
-
-    Lokaal draait de app over HTTP (zonder TTL-terminatie), waar browsers
-    een Secure-cookie weigeren — daardoor zou je na het inloggen direct
-    uitgelogd worden. Op Render (HTTPS, achter proxy) blijft de cookie
-    gewoon Secure.
-    """
-    forwarded_https = request.headers.get("X-Forwarded-Proto", "").lower().split(",")[0].strip() == "https"
-    app.config["SESSION_COOKIE_SECURE"] = bool(request.is_secure or forwarded_https)
 
 
 @app.after_request
