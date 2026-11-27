@@ -81,12 +81,6 @@ def route_sources():
     for path in sorted((ROOT / "python" / "site_routes").glob("*.py")):
         if path.name.startswith(("_", "__")):
             continue
-        if path.name.startswith("api_"):
-            blueprint = "api_routes"
-        elif path.name.startswith("pages_"):
-            blueprint = "non_api_routes"
-        else:
-            continue
 
         tree = ast.parse(read(path.relative_to(ROOT)))
         for node in tree.body:
@@ -95,11 +89,15 @@ def route_sources():
 
             decorators = []
             rules = []
+            blueprint = None
             for decorator in node.decorator_list:
                 text = ast.unparse(decorator)
                 if text.startswith("csrf.exempt"):
                     decorators.append("csrf")
-                elif text.startswith((f"{blueprint}.route(",)):
+                elif text.startswith(("api_routes.route(", "non_api_routes.route(")):
+                    # De blueprint komt uit de decorator, niet uit de bestandsnaam:
+                    # admin_*.py bevat zowel API- als pagina-routes.
+                    blueprint = text.split(".", 1)[0]
                     decorators.append("route")
                     if isinstance(decorator, ast.Call) and decorator.args:
                         rule = decorator.args[0]
@@ -110,7 +108,7 @@ def route_sources():
                 else:
                     decorators.append("overig")
 
-            if "route" not in decorators:
+            if "route" not in decorators or blueprint is None:
                 continue
             sources.append({
                 "module": path.name,
