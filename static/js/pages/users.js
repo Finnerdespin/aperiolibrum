@@ -62,7 +62,7 @@ function renderTable(members) {
         let html = `<tr data-uuid="${esc(m.uuid)}" style="cursor:pointer">`;
         html += `<td>${esc(m.code) || '-'}</td>`;
         const badgePills = (m.badges || []).map(b => {
-            const label = BADGE_LABELS[b] || b;
+            const label = typeof b === 'object' && b !== null ? b.name : (BADGE_LABELS[b] || b);
             return `<span class="badge-pill" title="Badge: ${esc(label)}">${esc(label)}</span>`;
         }).join('');
         const avatarHtml = m.avatar
