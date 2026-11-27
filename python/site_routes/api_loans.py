@@ -33,6 +33,7 @@ from python.achievements import (
     get_active_boost,
     roll_login_boost,
     award_loan_xp,
+    reward_shared_book,
 )
 
 from ._shared import api_routes, csrf, limiter, logger
@@ -220,6 +221,7 @@ def return_loan(book_uuid):
     if borrower_uuid:
         award_after_return(library, borrower_uuid)
         sync_badge_achievement(library, borrower_uuid)
+        reward_shared_book(library, borrower_uuid, book_uuid)
 
     return jsonify({"status": "success", "message": "Boek teruggebracht"}), 200
 

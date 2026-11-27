@@ -13,7 +13,7 @@ from python.sql_utils import (
     sql_command,
     sql_execute,
 )
-from python.utils import subscription_allows
+from python.utils import subscription_allows, full_name_sql
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +82,11 @@ def _feature_enabled(feature, library):
         return False
 
 
+def _shared_book_enabled(library):
+    """Gedeelde-boekbeloning vraagt vrienden, prestaties én xp (fail-closed)."""
+    return all(_feature_enabled(feature, library) for feature in ("vrienden", "prestaties", "xp"))
+
+
 @contextmanager
 def _library_context(library):
     """Zet de RLS-bibliotheek voor de duur van de actie, zonder de oude waarde te breken."""
@@ -109,6 +114,120 @@ def _library_context(library):
 
 def _table(library):
     return find_table("achievements", library)
+
+
+def _pair_key(a, b):
+    """Canonieke sleutel voor een vriendenpaar (kleinste uuid eerst)."""
+    if not a or not b:
+        return ""
+    low, high = sorted((str(a), str(b)))
+    return f"{low}:{high}"
+
+
+def _friendship_exists(library, user_uuid, other_uuid):
+    """True als de vriendschap nog bestaat (paar staat in friendships)."""
+    pair = _pair_key(user_uuid, other_uuid)
+    if not library or not pair:
+        return False
+    low, high = pair.split(":", 1)
+    try:
+        with _library_context(library):
+            rows = sql_command(
+                sql.SQL("SELECT 1 FROM {0} WHERE user_a = %s AND user_b = %s").format(
+                    find_table("friendships", library)
+                ),
+                (low, high),
+            )
+        return bool(rows)
+    except Exception:
+        logger.exception("Fout bij opzoeken vriendschap")
+        return False
+
+
+def _friend_display_name(library, other_uuid):
+    """Naam van de andere vriend, met een veilige fallback."""
+    if not library or not other_uuid:
+        return "een vriend"
+    try:
+        with _library_context(library):
+            rows = sql_command(
+                sql.SQL("SELECT {0} FROM {1} WHERE uuid = %s").format(
+                    full_name_sql(), find_table("db_users", library)
+                ),
+                (other_uuid,),
+            )
+        name = str(rows[0][0]).strip() if rows and rows[0] and rows[0][0] else ""
+        return name or "een vriend"
+    except Exception:
+        logger.exception("Fout bij opzoeken naam van vriend")
+        return "een vriend"
+
+
+def _friend_badges(library, user_uuid):
+    """Dynamische 'Beste vriend'-badges uit de vriendenboek-markers (nieuwste eerst)."""
+    if not user_uuid or not _shared_book_enabled(library):
+        return []
+    badges = []
+    try:
+        with _library_context(library):
+            rows = sql_command(
+                sql.SQL(
+                    "SELECT achievement_key, earned_at FROM {0} "
+                    "WHERE user_uuid = %s AND achievement_key LIKE %s "
+                    "ORDER BY earned_at DESC NULLS LAST"
+                ).format(_table(library)),
+                (user_uuid, SHARED_MARKER_PREFIX + "%"),
+            )
+        own_uuid = str(user_uuid)
+        for key, earned_at in rows or []:
+            # Oudere markers kunnen de canonieke pair bevatten: neem de uuid van de ander.
+            others = [
+                part for part in str(key)[len(SHARED_MARKER_PREFIX):].split(":")
+                if part and part != own_uuid
+            ]
+            if not others or not _friendship_exists(library, own_uuid, others[0]):
+                continue
+            other_uuid = others[0]
+            badges.append({
+                "key": f"beste_vriend_{other_uuid}",
+                "name": f"Beste vriend van {_friend_display_name(library, other_uuid)}",
+                "icon": "users",
+                "earned_at": earned_at,
+            })
+    except Exception:
+        logger.exception("Fout bij ophalen vriendenbadges")
+    return badges
+
+
+def _friend_badges_for_users(library, user_uuids):
+    """Geeft {uuid: [legacy badge-key of dynamische vriendenbadge, ...]} terug voor de ledenlijst."""
+    result = {str(u): [] for u in user_uuids or []}
+    if not result:
+        return result
+    try:
+        with _library_context(library):
+            rows = sql_command(sql.SQL("SELECT user_uuid, achievement_key FROM {0}").format(_table(library)))
+        for user_uuid, key in rows or []:
+            uuid_str = str(user_uuid)
+            if uuid_str in result and str(key) in BADGE_KEYS:
+                result[uuid_str].append(str(key))
+    except Exception:
+        logger.exception("Fout bij ophalen badges voor ledenlijst")
+    # De extra gating (vrienden + prestaties + xp) zit in de helper; catalogus-badges blijven ongewijzigd.
+    if _shared_book_enabled(library):
+        for uuid_str in result:
+            result[uuid_str].extend(_friend_badges(library, uuid_str))
+    return result
+
+
+def _badge_sort_key(badge):
+    """Sorteersleutel voor badges, ook met lege of gemengde datums."""
+    value = badge.get("earned_at")
+    if not isinstance(value, datetime):
+        return datetime.min.replace(tzinfo=timezone.utc)
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
 
 
 def _earned_map(library, user_uuid):
@@ -253,7 +372,9 @@ def get_user_badges(library, user_uuid):
     for a in ACHIEVEMENTS:
         if a["badge"] and a["key"] in earned:
             badges.append({"key": a["key"], "name": a["name"], "icon": a["icon"], "earned_at": earned[a["key"]]["earned_at"]})
-    badges.sort(key=lambda b: b["earned_at"], reverse=True)
+    # Dynamische vriendenbadges zijn intern gegate op vrienden + prestaties + xp.
+    badges.extend(_friend_badges(library, user_uuid))
+    badges.sort(key=_badge_sort_key, reverse=True)
     return badges
 
 
@@ -273,6 +394,9 @@ def badges_for_users(library, user_uuids):
                 result[uuid_str].append(str(key))
     except Exception:
         logger.exception("Fout bij ophalen badges voor ledenlijst")
+    # Dynamische vriendenbadges (dicts) naast de legacy badge-keys; interne gating geldt.
+    for uuid_str in result:
+        result[uuid_str].extend(_friend_badges(library, uuid_str))
     return result
 
 
@@ -283,6 +407,11 @@ LEVEL_XP_DIVISOR = 70
 LEVEL_EXPONENT = 5 / 6
 MAX_LEVEL = 50
 XP_PER_LOAN = 5
+
+# Gedeeld boek: beloning als twee vrienden hetzelfde boek terugbrengen.
+SHARED_BOOK_XP = 100
+SHARED_BOOST_MULTIPLIER = 3
+SHARED_MARKER_PREFIX = "vriendenboek:"
 
 # ==========================================
 # XP-BOOSTS
@@ -444,6 +573,40 @@ def add_xp_boost(library, user_uuid, multiplier, source=""):
         return 0
 
 
+def set_xp_boost(library, user_uuid, multiplier, source=""):
+    """Zet een boost op minimaal multiplier (max BOOST_MAX) en reset de timer. Faalt nooit.
+
+    Anders dan add_xp_boost() vermenigvuldigt dit niet met de huidige boost:
+    een sterkere bestaande boost blijft dus behouden.
+    """
+    if not library or not user_uuid:
+        return 0
+    if not _feature_enabled("xp", library):
+        return 0
+    try:
+        multiplier = int(multiplier)
+    except (TypeError, ValueError):
+        return 0
+    if multiplier < 2:
+        return 0
+    current = get_xp_multiplier(library, user_uuid)
+    new_mult = min(max(current, multiplier), BOOST_MAX)
+    try:
+        with _library_context(library):
+            sql_execute(
+                sql.SQL(
+                    "INSERT INTO {0} (user_uuid, multiplier, source, expires_at) VALUES (%s, %s, %s, now() + make_interval(days => %s)) "
+                    "ON CONFLICT (user_uuid) DO UPDATE SET multiplier = EXCLUDED.multiplier, source = EXCLUDED.source, "
+                    "expires_at = EXCLUDED.expires_at, updated_at = now()"
+                ).format(_boost_table(library)),
+                (user_uuid, new_mult, source or None, BOOST_DAYS),
+            )
+        return new_mult
+    except Exception:
+        logger.exception("Fout bij instellen xp-boost voor user %s", user_uuid)
+        return 0
+
+
 def _boost_roll(r):
     """Bepaalt de boost op basis van één worp: first x3 (BOOST_X3_CHANCE), anders x2 (BOOST_X2_CHANCE). Max telt."""
     if r < BOOST_X3_CHANCE:
@@ -486,3 +649,72 @@ def award_loan_xp(library, user_uuid):
         return
     add_xp_log(library, user_uuid, XP_PER_LOAN, "uitlening")
     _boost_bonus(library, user_uuid, XP_PER_LOAN)
+
+
+def reward_shared_book(library, user_uuid, book_uuid):
+    """Beloon twee vrienden die hetzelfde boek terugbrachten (één keer per vriendschap).
+
+    Vereist vrienden, prestaties én xp. Fouten mogen de hoofdaactie nooit breken.
+    """
+    if not library or not user_uuid or not book_uuid:
+        return False
+    if not _shared_book_enabled(library):
+        return False
+    try:
+        user_uuid = str(user_uuid)
+        book_uuid = str(book_uuid)
+        with _library_context(library):
+            # Eén geaccepteerde vriend met een teruggebrachte lening voor ditzelfde boek.
+            friend_rows = sql_command(
+                sql.SQL("""
+                    SELECT l.user_uuid
+                    FROM {0} l
+                    JOIN {1} f
+                      ON (f.user_a = %s AND f.user_b = l.user_uuid)
+                      OR (f.user_b = %s AND f.user_a = l.user_uuid)
+                    WHERE l.book_uuid = %s
+                      AND l.returned_at IS NOT NULL
+                      AND l.user_uuid <> %s
+                    ORDER BY l.returned_at DESC
+                    LIMIT 1
+                """).format(find_table("loans", library), find_table("friendships", library)),
+                (user_uuid, user_uuid, book_uuid, user_uuid),
+            )
+            if not friend_rows or not friend_rows[0][0]:
+                return False
+            other_uuid = str(friend_rows[0][0])
+
+            # Markers zijn de idempotency-check: één rij per kant van het paar.
+            key_for_user = SHARED_MARKER_PREFIX + other_uuid
+            key_for_other = SHARED_MARKER_PREFIX + user_uuid
+            existing = sql_command(
+                sql.SQL(
+                    "SELECT 1 FROM {0} WHERE (user_uuid = %s AND achievement_key = %s) "
+                    "OR (user_uuid = %s AND achievement_key = %s) LIMIT 1"
+                ).format(_table(library)),
+                (user_uuid, key_for_user, other_uuid, key_for_other),
+            )
+            if existing:
+                return False
+
+            insert_sql = sql.SQL(
+                "INSERT INTO {0} (user_uuid, achievement_key, xp) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING"
+            ).format(_table(library))
+            delete_sql = sql.SQL("DELETE FROM {0} WHERE user_uuid = %s AND achievement_key = %s").format(_table(library))
+            inserted_user = sql_execute(insert_sql, (user_uuid, key_for_user, 0))
+            inserted_other = sql_execute(insert_sql, (other_uuid, key_for_other, 0))
+            if not inserted_user or not inserted_other:
+                # Half gemarkeerd paar blokkeert een retry: ruim op wat zojuist is ingevoegd.
+                if inserted_user:
+                    sql_execute(delete_sql, (user_uuid, key_for_user))
+                if inserted_other:
+                    sql_execute(delete_sql, (other_uuid, key_for_other))
+                return False
+    except Exception:
+        logger.exception("Fout bij belonen gedeeld boek")
+        return False
+
+    for uuid in (user_uuid, other_uuid):
+        add_xp_log(library, uuid, SHARED_BOOK_XP, "vriendenboek")
+        set_xp_boost(library, uuid, SHARED_BOOST_MULTIPLIER, "vriendenboek")
+    return True
