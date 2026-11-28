@@ -75,6 +75,7 @@ from . import pages_loans
 from . import pages_export_books
 from . import pages_export_members
 from . import pages_export_loans
+from . import pages_export_fines
 from . import pages_kiosk
 from . import pages_bridge
 

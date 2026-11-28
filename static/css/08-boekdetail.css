@@ -212,6 +212,10 @@
 }
 
 .quick-links a:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(8, 64, 102, 0.3);
+}
+
 .wishlist-btn {
     background: var(--primary, #2f6a52);
     color: #fff;
@@ -230,5 +234,57 @@
 
 .wishlist-btn.wishlisted:hover {
     background: #a93226;
+}
+
+/* ── Book detail panels (tags, collectie-status, reviews) ── */
+.book-detail-panel {
+    margin: 12px 0;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.book-detail-inline-gap {
+    margin-left: 8px;
+}
+
+.book-detail-inline-gap-sm {
+    margin-left: 4px;
+}
+
+.book-detail-tag-input {
+    margin-left: 8px;
+    width: 140px;
+}
+
+.book-detail-status-input {
+    margin-left: 8px;
+    width: 200px;
+}
+
+.book-detail-reserve-warning {
+    margin-bottom: 16px;
+}
+
+.book-detail-review-actions {
+    margin: 12px 0;
+}
+
+.book-detail-review-form {
+    margin-top: 12px;
+    padding: 12px;
+}
+
+.book-detail-review-rating-row {
+    margin-bottom: 8px;
+}
+
+.book-detail-review-text {
+    width: 100%;
+    max-width: 500px;
+}
+
+.book-detail-review-form-actions {
+    margin-top: 8px;
 }
 

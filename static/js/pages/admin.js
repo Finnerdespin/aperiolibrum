@@ -8,11 +8,11 @@ function adminEsc(value) {
     }[c]));
 }
 
-/* showToast() zet de tekst als HTML in de toast; escape dus altijd. */
+/* showToast() zet de tekst zelf veilig als tekst weg; hier niet opnieuw escapen. */
 function adminToast(message, type) {
     const kind = type === 'error' ? 'error' : 'success';
     if (typeof showToast !== 'function') return;
-    showToast(adminEsc(message || 'Er ging iets mis.'), kind);
+    showToast(message || 'Er ging iets mis.', kind);
 }
 
 async function adminApi(url, options) {

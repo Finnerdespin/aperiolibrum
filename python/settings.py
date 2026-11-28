@@ -1,4 +1,5 @@
 import logging
+from flask import g
 from psycopg import sql
 
 from python.sql_utils import sql_command, sql_execute, find_table
@@ -82,6 +83,36 @@ def user_setting(library, user_uuid, key, default=None):
     return default
 
 
+def _user_setting_cache():
+    """Per-request cache voor user_setting (zonder app-context: lege dict)."""
+    try:
+        cache = getattr(g, "_user_setting_cache", None)
+        if cache is None:
+            cache = {}
+            g._user_setting_cache = cache
+        return cache
+    except RuntimeError:
+        return {}
+
+
+def cached_user_setting(library, user_uuid, key, default=None):
+    """Leest een gebruikersinstelling één keer per request uit de DB.
+
+    De cache staat op `flask.g` (net als bij subscription_allows), dus er is
+    geen cross-request-lekkage en de sessie wordt niet aangepast. Zonder
+    bibliotheek of gebruiker wordt direct de default teruggegeven.
+    """
+    if default is None:
+        default = USER_SETTINGS.get(key, (None, None, None))[2]
+    if not library or not user_uuid:
+        return default
+    cache = _user_setting_cache()
+    cache_key = (library, str(user_uuid), key, repr(default))
+    if cache_key not in cache:
+        cache[cache_key] = user_setting(library, user_uuid, key, default)
+    return cache[cache_key]
+
+
 def set_library_setting(library, key, value):
     col = _col(LIBRARY_SETTINGS, key)
     if not col or not library:
@@ -104,6 +135,11 @@ def set_user_setting(library, user_uuid, key, value):
             sql.SQL("UPDATE {0} SET " + col + " = %s WHERE uuid = %s").format(table),
             (value, user_uuid),
         )
+        # Invalideer de per-request cache, zodat een latere render in dezelfde
+        # request niet de oude waarde toont.
+        cache = _user_setting_cache()
+        for cache_key in [k for k in cache if k[:3] == (library, str(user_uuid), key)]:
+            del cache[cache_key]
         return True
     except Exception:
         logger.exception("Fout bij schrijven gebruikersinstelling '%s'", key)

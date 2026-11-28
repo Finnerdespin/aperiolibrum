@@ -59,6 +59,9 @@ def book_detail(book_uuid):
     reservers = []
     my_active = 0
     missed = 0
+    reservation_max_active = int(library_setting(library, "reservation_max_active", 5))
+    reservation_max_missed = int(library_setting(library, "reservation_max_missed", 5))
+    status_timeline = []
 
     try:
         rows = sql_command(
@@ -181,7 +184,50 @@ def book_detail(book_uuid):
         logger.exception("Database error")
         pass
 
-    reserve_allowed = my_active < int(library_setting(library, "reservation_max_active", 5)) and missed < int(library_setting(library, "reservation_max_missed", 5))
+    reserve_allowed = my_active < reservation_max_active and missed < reservation_max_missed
+
+    if subscription_allows("status_tijdlijn", library):
+        try:
+            history_rows = sql_command(
+                sql.SQL(
+                    """SELECT h.old_status, h.new_status, h.changed_at, h.note, {0}, h.id
+                       FROM {1} h
+                       LEFT JOIN {2} u ON u.uuid = h.changed_by
+                       WHERE h.book_uuid = %s
+                       ORDER BY h.changed_at DESC, h.id DESC"""
+                ).format(
+                    full_name_sql(),
+                    sql.Identifier("books", library + "_status_history"),
+                    find_table("db_users", library),
+                ),
+                (book_uuid,),
+            )
+            status_labels = {
+                "active": "Actief",
+                "damaged": "Beschadigd",
+                "lost": "Verloren",
+                "withdrawn": "Afgeschreven",
+            }
+            for old_status, new_status, changed_at, note, changed_by_name, _history_id in history_rows:
+                changed_at_label = "-"
+                if changed_at:
+                    try:
+                        changed_at_label = changed_at.strftime("%d-%m-%Y %H:%M")
+                    except Exception:
+                        changed_at_label = str(changed_at)
+                status_timeline.append(
+                    {
+                        "old_status": old_status or "active",
+                        "new_status": new_status or "active",
+                        "old_label": status_labels.get(old_status or "active", old_status or "active"),
+                        "new_label": status_labels.get(new_status or "active", new_status or "active"),
+                        "changed_at": changed_at_label,
+                        "changed_by": changed_by_name or "Onbekend",
+                        "note": (note or "").strip(),
+                    }
+                )
+        except psycopg.Error:
+            logger.exception("Database error bij ophalen status-tijdlijn")
 
     return render_template(
         "books/detail.html",
@@ -192,6 +238,9 @@ def book_detail(book_uuid):
         reserve_allowed=reserve_allowed,
         my_active=my_active,
         missed=missed,
+        reservation_max_active=reservation_max_active,
+        reservation_max_missed=reservation_max_missed,
+        status_timeline=status_timeline,
         genres=genres,
         active="books",
     )

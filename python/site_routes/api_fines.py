@@ -65,6 +65,7 @@ def list_fines():
 
 @csrf.exempt
 @api_routes.route("/api/fines/<int:fine_id>/pay", methods=["POST"])
+@limiter.limit("10 per minute")
 def pay_fine(fine_id):
     library = session.get("library")
     if not library or not is_allowed_to("admin"):
@@ -76,6 +77,13 @@ def pay_fine(fine_id):
             ),
             (fine_id,),
         )
+        from python.audit import log_event
+        try:
+            log_event("fine_paid", library=library, user_uuid=session.get("user"),
+                      user_name=session.get("user_name"),
+                      detail=f"Boete {fine_id} als betaald gemarkeerd")
+        except Exception:
+            logger.exception("Audit log mislukt bij pay_fine")
         return jsonify({"status": "success", "message": "Boete betaald"}), 200
     except Exception:
         logger.exception("Database error bij pay_fine")

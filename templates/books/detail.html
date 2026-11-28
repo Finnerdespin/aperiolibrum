@@ -21,36 +21,36 @@
         {% endif %}
     </div>
 
-    <div style="margin:12px 0;padding:10px;border:1px solid var(--line,#e0e0e0);border-radius:8px;" data-book-uuid="{{ book.uuid }}">
+    <div class="book-detail-panel" data-book-uuid="{{ book.uuid }}">
         <strong>Tags:</strong>
-        <span id="tagsContainer" style="margin-left:8px;"></span>
-        <input type="text" id="tagInput" placeholder="Nieuwe tag..." style="margin-left:8px;width:140px;">
-        <button id="tagAddBtn" class="primary" style="margin-left:4px;">Toevoegen</button>
-        <span id="tagMsg" class="status-message" style="margin-left:8px;"></span>
+        <span id="tagsContainer" class="book-detail-inline-gap"></span>
+        <input type="text" id="tagInput" class="book-detail-tag-input" placeholder="Nieuwe tag...">
+        <button id="tagAddBtn" class="primary book-detail-inline-gap-sm">Toevoegen</button>
+        <span id="tagMsg" class="status-message book-detail-inline-gap"></span>
     </div>
 
     {% if role in ('super_owner', 'owner', 'co-owner', 'admin') %}
-        <div style="margin:12px 0;padding:10px;border:1px solid var(--line,#e0e0e0);border-radius:8px;">
+        <div class="book-detail-panel">
             <strong>Collectiestatus wijzigen:</strong>
-            <select id="collectionStatusSelect" style="margin-left:8px;">
+            <select id="collectionStatusSelect" class="book-detail-inline-gap">
                 <option value="active" {{ 'selected' if book.collection_status == 'active' }}>Actief</option>
                 <option value="damaged" {{ 'selected' if book.collection_status == 'damaged' }}>Beschadigd</option>
                 <option value="lost" {{ 'selected' if book.collection_status == 'lost' }}>Verloren</option>
                 <option value="withdrawn" {{ 'selected' if book.collection_status == 'withdrawn' }}>Afgeschreven</option>
             </select>
-            <input type="text" id="collectionStatusNote" placeholder="Notitie (optioneel)" style="margin-left:8px;width:200px;">
-            <button id="collectionStatusBtn" class="primary" style="margin-left:8px;">Opslaan</button>
-            <span id="collectionStatusMsg" class="status-message" style="margin-left:8px;"></span>
+            <input type="text" id="collectionStatusNote" class="book-detail-status-input" placeholder="Notitie (optioneel)">
+            <button id="collectionStatusBtn" class="primary book-detail-inline-gap">Opslaan</button>
+            <span id="collectionStatusMsg" class="status-message book-detail-inline-gap"></span>
         </div>
     {% endif %}
 
     {% if not reserve_allowed and not reserved_by_me %}
-        <div class="status-message error" style="margin-bottom:16px;">
+        <div class="status-message error book-detail-reserve-warning">
             <strong>Je kunt niet reserveren.</strong><br>
-            {% if my_active >= 5 %}
-                Je hebt het maximum van 5 actieve reserveringen bereikt. Annuleer een reservering om een nieuwe te maken.
-            {% elif missed >= 5 %}
-                Je hebt 5 of meer reserveringen gemist. Vraag de beheerder om je reserveringen te resetten.
+            {% if my_active >= reservation_max_active %}
+                Je hebt het maximum van {{ reservation_max_active }} actieve reserveringen bereikt. Annuleer een reservering om een nieuwe te maken.
+            {% elif missed >= reservation_max_missed %}
+                Je hebt {{ reservation_max_missed }} of meer reserveringen gemist. Vraag de beheerder om je reserveringen te resetten.
             {% else %}
                 Je kunt op dit moment geen boeken reserveren. Bekijk <a href="/reservations/">je reserveringen</a> voor meer informatie.
             {% endif %}
@@ -98,14 +98,14 @@
 
     <h3>Beoordelingen</h3>
     <div id="reviewsSection"><p class="status-message">Beoordelingen laden...</p></div>
-    <div style="margin:12px 0;"><button id="reviewAddBtn" class="primary" style="display:none;">Review toevoegen</button></div>
-    <div id="reviewForm" style="display:none;margin-top:12px;padding:12px;border:1px solid var(--line,#e0e0e0);border-radius:8px;">
+    <div class="book-detail-review-actions"><button id="reviewAddBtn" class="primary hidden">Review toevoegen</button></div>
+    <div id="reviewForm" class="book-detail-panel book-detail-review-form hidden">
         <h4 id="reviewFormTitle">Jouw beoordeling</h4>
-        <div style="margin-bottom:8px;"><label for="reviewRating">Sterren:</label>
+        <div class="book-detail-review-rating-row"><label for="reviewRating">Sterren:</label>
             <select id="reviewRating"><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select>
         </div>
-        <textarea id="reviewText" rows="3" style="width:100%;max-width:500px;" placeholder="Schrijf je beoordeling (optioneel)..."></textarea>
-        <div style="margin-top:8px;"><button id="reviewSaveBtn" class="primary">Opslaan</button><button id="reviewDeleteBtn" class="danger" style="display:none;">Verwijderen</button><button id="reviewCancelBtn" style="margin-left:8px;">Annuleren</button></div>
+        <textarea id="reviewText" rows="3" class="book-detail-review-text" placeholder="Schrijf je beoordeling (optioneel)..."></textarea>
+        <div class="book-detail-review-form-actions"><button id="reviewSaveBtn" class="primary">Opslaan</button><button id="reviewDeleteBtn" class="danger hidden">Verwijderen</button><button id="reviewCancelBtn" class="book-detail-inline-gap">Annuleren</button></div>
         <p id="reviewMsg" class="status-message"></p>
     </div>
 
@@ -116,6 +116,20 @@
         </tbody></table></div>
     {% else %}
         <p class="status-message empty-state">Geen actieve reserveringen voor dit boek.</p>
+    {% endif %}
+
+    {% if status_timeline %}
+        <h3>Status-tijdlijn</h3>
+        <div class="table-wrap"><table><thead><tr><th>Datum/tijd</th><th>Wijziging</th><th>Gewijzigd door</th><th>Notitie</th></tr></thead><tbody>
+            {% for item in status_timeline %}
+                <tr>
+                    <td>{{ item.changed_at }}</td>
+                    <td>{{ item.old_label }} &rarr; {{ item.new_label }}</td>
+                    <td>{{ item.changed_by }}</td>
+                    <td>{{ item.note or '-' }}</td>
+                </tr>
+            {% endfor %}
+        </tbody></table></div>
     {% endif %}
 
     {% if role in ('super_owner', 'owner', 'co-owner', 'admin', 'leerkracht') %}
@@ -150,11 +164,12 @@
         function showForm(rating, text) {
             document.getElementById('reviewRating').value = rating || '5';
             document.getElementById('reviewText').value = text || '';
-            deleteBtn.style.display = rating ? 'inline-block' : 'none';
+            deleteBtn.classList.toggle('hidden', !rating);
             document.getElementById('reviewFormTitle').textContent = rating ? 'Jouw beoordeling bewerken' : 'Nieuwe beoordeling';
-            form.style.display = 'block'; addBtn.style.display = 'none';
+            form.classList.remove('hidden');
+            addBtn.classList.add('hidden');
         }
-        function hideForm() { form.style.display = 'none'; if (!hasOwnReview) addBtn.style.display = 'inline-block'; }
+        function hideForm() { form.classList.add('hidden'); if (!hasOwnReview) addBtn.classList.remove('hidden'); }
         function loadReviews() {
             fetch('/api/books/' + encodeURIComponent(bookUuid) + '/reviews', {credentials:'same-origin'})
                 .then(function(r) { return r.json(); }).then(function(d) {
@@ -171,7 +186,7 @@
                         html += '</tbody></table></div>';
                     } else { html += '<p class="status-message">Nog geen beoordelingen.</p>'; }
                     section.innerHTML = html;
-                    addBtn.style.display = hasOwnReview ? 'none' : 'inline-block';
+                    addBtn.classList.toggle('hidden', hasOwnReview);
                     section.querySelectorAll('.review-edit-btn').forEach(function(b) { b.addEventListener('click', function() { showForm(b.dataset.rating, b.dataset.review); }); });
                 }).catch(function() { section.textContent = 'Netwerkfout.'; });
         }

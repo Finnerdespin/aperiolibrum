@@ -4,11 +4,7 @@ wachtwoord instellen.
 Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
 """
 
-import hmac
 import bcrypt
-import json
-import secrets
-from uuid import uuid4
 from flask import jsonify
 
 from python.sql_utils import *
@@ -20,6 +16,7 @@ from python.loan_notifications import notify_available_reservations, notify_loan
 from python.bug_reports import build_issue_body, clean_text, resolve_labels
 from python.achievements import (
     ACHIEVEMENT_BY_KEY,
+    award_login_rewards,
     award_welcome,
     award_after_lending,
     award_after_reservation,
@@ -32,7 +29,6 @@ from python.achievements import (
     get_level_progress,
     add_xp_boost,
     get_active_boost,
-    roll_login_boost,
     award_loan_xp,
 )
 
@@ -214,8 +210,7 @@ def login_check_code():
         hashed_password = hp_rows[0][0] if hp_rows else None
         has_password = hashed_password is not None and str(hashed_password).strip() not in ("", "NULL")
 
-        award_welcome(library, user_uuid)
-        granted = roll_login_boost(library, user_uuid)
+        granted = award_login_rewards(user_uuid, library)
         if granted:
             session["pending_xp_boost"] = granted
 

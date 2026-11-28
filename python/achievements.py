@@ -632,6 +632,24 @@ def roll_login_boost(library, user_uuid):
         return 0
 
 
+def award_login_rewards(user_uuid, library):
+    """Kent alle inlogbeloningen toe en geeft de verkregen xp-boost terug (0, 2 of 3).
+
+    Fail-soft: elke beloning wordt afzonderlijk beschermd, zodat een fout nooit
+    de geslaagde login zelf laat mislukken. Er worden geen identifiers gelogd.
+    """
+    granted = 0
+    try:
+        award_welcome(library, user_uuid)
+    except Exception:
+        logger.exception("Fout bij toekennen welkomstprestatie na inloggen")
+    try:
+        granted = roll_login_boost(library, user_uuid) or 0
+    except Exception:
+        logger.exception("Fout bij toekennen xp-boost na inloggen")
+    return granted
+
+
 def _boost_bonus(library, user_uuid, base_xp):
     """Schrijft de bonus-XP weg wanneer er een boost actief is (alleen automatische XP)."""
     if not base_xp or base_xp <= 0:

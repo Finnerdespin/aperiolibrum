@@ -5,7 +5,6 @@ Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
 
 import hmac
 import bcrypt
-import json
 import secrets
 from uuid import uuid4
 from flask import jsonify, redirect, request
@@ -16,14 +15,13 @@ from urllib.parse import urlencode
 
 from python.sql_utils import *
 from python.utils import *
-from python.utils import _save_session_user
 from python.mail import send_email
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.bug_reports import build_issue_body, clean_text, resolve_labels
 from python.achievements import (
     ACHIEVEMENT_BY_KEY,
-    award_welcome,
+    award_login_rewards,
     award_after_lending,
     award_after_reservation,
     award_after_return,
@@ -35,7 +33,6 @@ from python.achievements import (
     get_level_progress,
     add_xp_boost,
     get_active_boost,
-    roll_login_boost,
     award_loan_xp,
 )
 
@@ -76,6 +73,7 @@ def login_form_handler_1():
 
 @csrf.exempt
 @api_routes.route("/api/form-handlers/login/session", methods=["POST"])
+@limiter.limit("10 per minute")
 def login_session():
     data = request.get_json(silent=True) or {}
     token = (data.get("token") or "").strip()
@@ -247,11 +245,9 @@ def login_form_handler_2():
     session["is_beta"] = is_beta_tester or library_beta_always_on(library)
     session["can_report"] = can_report
 
-    award_welcome(library, user_uuid)
-    if subscription_allows("xp"):
-        granted = roll_login_boost(library, user_uuid)
-        if granted:
-            session["pending_xp_boost"] = granted
+    granted = award_login_rewards(user_uuid, library)
+    if granted:
+        session["pending_xp_boost"] = granted
 
     return jsonify({"status": "success", "user": full_name, "role": role}), 200
 
@@ -390,6 +386,7 @@ def _google_credentials():
 
 @csrf.exempt
 @api_routes.route("/api/auth/google/start", methods=["GET"])
+@limiter.limit("10 per minute")
 def google_login_start():
     library = (request.args.get("library") or "").strip()
 
@@ -427,6 +424,7 @@ def google_login_start():
 
 @csrf.exempt
 @api_routes.route("/api/auth/google/callback", methods=["GET"])
+@limiter.limit("10 per minute")
 def google_login_callback():
     state = (request.args.get("state") or "").strip()
     stored_state = session.get("google_oauth_state")
@@ -557,7 +555,6 @@ def google_login_callback():
             role = "user"
             is_beta_tester = False
             can_report = False
-            award_welcome(library, user_uuid)
         except psycopg.errors.UniqueViolation:
             # Race: account werd inmiddels aangemaakt — haal het opnieuw op.
             rows = sql_command(
@@ -582,13 +579,8 @@ def google_login_callback():
     session["is_beta"] = bool(is_beta_tester) or library_beta_always_on(library)
     session["can_report"] = bool(can_report)
 
-    try:
-        award_welcome(library, user_uuid)
-        if subscription_allows("xp"):
-            granted = roll_login_boost(library, user_uuid)
-            if granted:
-                session["pending_xp_boost"] = granted
-    except Exception:
-        logger.exception("Fout bij toekennen welcome/boost na Google login")
+    granted = award_login_rewards(user_uuid, library)
+    if granted:
+        session["pending_xp_boost"] = granted
 
     return redirect("/start/")

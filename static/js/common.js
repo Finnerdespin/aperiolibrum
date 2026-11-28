@@ -3,7 +3,16 @@ function showToast(message, type) {
     const container = document.getElementById('toastContainer');
     const toast = document.createElement('div');
     toast.className = 'toast ' + type;
-    toast.innerHTML = '<span>' + message + '</span><button class="toast-close" onclick="this.parentElement.remove()">&times;</button>';
+    const text = document.createElement('span');
+    text.textContent = message;
+    const close = document.createElement('button');
+    close.className = 'toast-close';
+    close.textContent = '×';
+    close.addEventListener('click', function() {
+        toast.remove();
+    });
+    toast.appendChild(text);
+    toast.appendChild(close);
     container.appendChild(toast);
     setTimeout(function() {
         if (toast.parentElement) toast.remove();

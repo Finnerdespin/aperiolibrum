@@ -4,17 +4,11 @@ bibliotheeklijst, bibliotheekinstellingen en de retentie-opruiming.
 Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
 """
 
-import hmac
 import bcrypt
-import json
-import secrets
-from uuid import uuid4
 from flask import jsonify
 
 from python.sql_utils import *
 from python.utils import *
-from python.utils import _save_session_user
-from python.mail import send_email
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.bug_reports import build_issue_body, clean_text, resolve_labels

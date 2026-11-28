@@ -11,14 +11,12 @@ from flask import jsonify
 
 from python.sql_utils import *
 from python.utils import *
-from python.utils import _save_session_user
-from python.mail import send_email
 from python.sql_commands import update_reserved_books, expire_reservations, EXPIRE_THROTTLE_SECONDS
 from python.loan_notifications import notify_available_reservations, notify_loaned_reservation
 from python.bug_reports import build_issue_body, clean_text, resolve_labels
 from python.achievements import (
     ACHIEVEMENT_BY_KEY,
-    award_welcome,
+    award_login_rewards,
     award_after_lending,
     award_after_reservation,
     award_after_return,
@@ -30,7 +28,6 @@ from python.achievements import (
     get_level_progress,
     add_xp_boost,
     get_active_boost,
-    roll_login_boost,
     award_loan_xp,
 )
 
@@ -89,8 +86,7 @@ def secret_verify_login():
         session["can_report"] = can_report
         _notify_verification_success(full_name, t_library)
 
-        award_welcome(t_library, str(t_user_uuid))
-        granted = roll_login_boost(t_library, str(t_user_uuid))
+        granted = award_login_rewards(str(t_user_uuid), t_library)
         if granted:
             session["pending_xp_boost"] = granted
 

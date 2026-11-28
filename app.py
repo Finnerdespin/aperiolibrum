@@ -10,8 +10,8 @@ from flask.sessions import SecureCookieSessionInterface
 from werkzeug.exceptions import HTTPException
 from python.discord import *
 from python.utils import *
-from python.settings import user_setting
-from python.sql_utils import set_current_library, clear_current_library
+from python.settings import cached_user_setting
+from python.sql_utils import set_current_library, clear_current_library, clear_code_reservations
 from python.site_routes import non_api_routes, csrf, api_routes, limiter
 from python.loan_notifications import start_scheduler
 
@@ -48,7 +48,7 @@ def inject_session_context():
         "user_uuid": _uu,
         "avatar_url": current_avatar_url(),
         "subscription_allows": subscription_allows,
-        "user_theme": user_setting(_lib, _uu, "theme", "light") if _lib and _uu else "light",
+        "user_theme": cached_user_setting(_lib, _uu, "theme", "light"),
     }
 
 
@@ -62,8 +62,9 @@ def set_rls_library():
 
 @app.after_request
 def clear_rls_library(response):
-    """Wist de RLS library setting na elke request."""
+    """Wist de RLS library setting en code-reserveringen na elke request."""
     clear_current_library()
+    clear_code_reservations()
     return response
 
 

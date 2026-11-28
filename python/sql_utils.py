@@ -22,6 +22,12 @@ _current_library: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar
     "_current_library", default=None
 )
 
+# Volgnummers die binnen één request al zijn uitgegeven, per tabel en prefix.
+# Daardoor geven opeenvolgende counter-rondes in dezelfde import geen dubbele codes.
+_code_reservations: contextvars.ContextVar[Optional[dict]] = contextvars.ContextVar(
+    "_code_reservations", default=None
+)
+
 def set_current_library(library):
     """Stelt de huidige bibliotheek in voor RLS policies."""
     _current_library.set(library)
@@ -29,6 +35,19 @@ def set_current_library(library):
 def clear_current_library():
     """Wist de huidige bibliotheek setting."""
     _current_library.set(None)
+
+def clear_code_reservations():
+    """Wist de volgnummer-reserveringen aan het einde van een request."""
+    _code_reservations.set(None)
+
+def _reservations_for(table_ident):
+    """Geeft de gedeelde reserveringen voor deze tabel binnen deze request."""
+    alles = _code_reservations.get()
+    if alles is None:
+        alles = {}
+        _code_reservations.set(alles)
+    # repr() is een stabiele sleutel voor Identifier/Composed, zonder connectie.
+    return alles.setdefault(repr(table_ident), {})
 
 def _set_rls_context(cur):
     """Voert SET ROLE + SET LOCAL app.current_library uit voor RLS."""
@@ -230,8 +249,28 @@ def initials_code(first_name, last_name):
     return first_alpha(first_name) + first_alpha(last_name)
 
 
+def _lowest_free(used):
+    """Geeft het laagste positieve getal dat niet bezet is."""
+    n = 1
+    while n in used:
+        n += 1
+    return n
+
+
+class _CodeCounters(dict):
+    """dict prefix→laatst uitgegeven nummer, met gedeelde bezette nummers."""
+
+    def __init__(self, initial, reserved):
+        super().__init__(initial)
+        self.reserved = reserved
+
+
 def next_code(table_ident, prefix):
-    """Geeft het laagste vrije volgnummer voor een code met het gegeven voorvoegsel."""
+    """Geeft het laagste vrije volgnummer voor een code met het gegeven voorvoegsel.
+
+    Laagste-vrije in plaats van MAX+1, zodat een nummer dat vrijkomt (bijv.
+    FVR4 na verwijdering) weer gebruikt kan worden.
+    """
     rows = sql_command(
         sql.SQL("""SELECT SUBSTRING(code FROM '[0-9]+$')
                    FROM {0}
@@ -240,35 +279,53 @@ def next_code(table_ident, prefix):
         (prefix + "%",),
     )
     used = {int(r[0]) for r in rows if r[0]}
-    n = 1
-    while n in used:
-        n += 1
-    return n
+    return _lowest_free(used)
 
 
 def next_code_counters(table_ident, prefixes):
+    """Seed de tellers met het laagste vrije nummer per prefix (zie next_code).
+
+    De return-vorm blijft een dict prefix→nummer: de waarde is het laatst bezette
+    nummer, zodat bump_code_counter() het volgende vrije nummer oplevert. Bezette
+    én in deze request al gereserveerde nummers worden meegenomen, zodat twee
+    counter-rondes binnen dezelfde import elkaar niet overlappen.
+    """
     prefixes = list(dict.fromkeys(p for p in prefixes if p))
-    counters = {p: 0 for p in prefixes}
+    reserved = _reservations_for(table_ident)
+    counters = _CodeCounters({p: 0 for p in prefixes}, reserved)
     if not prefixes:
         return counters
 
     for p in prefixes:
         rows = sql_command(
-            sql.SQL("SELECT COALESCE(MAX(SUBSTRING(code FROM '[0-9]+$')::int), 0) FROM {0} WHERE code ILIKE %s").format(
-                table_ident
-            ),
+            sql.SQL("""SELECT SUBSTRING(code FROM '[0-9]+$')
+                       FROM {0}
+                       WHERE code ILIKE %s
+                         AND SUBSTRING(code FROM '[0-9]+$') ~ '[0-9]+$'""").format(table_ident),
             (p + "%",),
         )
-        if rows and rows[0][0]:
-            counters[p] = rows[0][0]
+        used = {int(r[0]) for r in rows if r[0]}
+        taken = reserved.setdefault(p, set())
+        taken.update(used)
+        counters[p] = _lowest_free(taken) - 1
 
     return counters
 
 
 def bump_code_counter(counters, prefix):
-    """Verhoogt de teller voor het voorvoegsel en geeft de nieuwe code terug."""
-    counters[prefix] = counters.get(prefix, 0) + 1
-    return f"{prefix}{counters[prefix]}"
+    """Geeft de volgende vrije code en houdt reserveringen binnen de request bij."""
+    reserved = getattr(counters, "reserved", None)
+    if reserved is None:
+        # Gewone dict (oud gebruik): behoud het oude optelgedrag.
+        counters[prefix] = counters.get(prefix, 0) + 1
+        return f"{prefix}{counters[prefix]}"
+    taken = reserved.setdefault(prefix, set())
+    n = counters.get(prefix, 0) + 1
+    while n in taken:
+        n += 1
+    counters[prefix] = n
+    taken.add(n)
+    return f"{prefix}{n}"
 
 
 def normalize_code(value):
