@@ -1,5 +1,5 @@
 /* Initializers voor het beheerportaal (/admin/...). Elke pagina roept één
-   init*-functie aan. Hergebruikt de theme-componenten van de hoofdbapp
+   init*-functie aan. Hergebruikt de theme-componenten van de hoofdapp
    (tabellen, modals, toasts) en de globale helpers uit common.js/base.js. */
 
 function adminEsc(value) {

@@ -18,7 +18,7 @@ Bij een fout, ontbrekende configuratie of twijfel komt er altijd "queue" uit:
 de tekst blijft dan staan, maar belandt in de moderatiewachtrij voor de
 super_owner.
 
-Onderdeel van de hoofdbapp.
+Onderdeel van de hoofdapp.
 """
 
 import json

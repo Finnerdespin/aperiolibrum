@@ -24,7 +24,7 @@ def log_event(event_type, *, library=None, user_uuid=None, user_name=None,
               target_library=None, action=None):
     """Log een audit-event (logging + best-effort DB).
 
-    Ondersteunt zowel de hoofdbapp-signatuur (event_type, library=, user_uuid=, ...)
+    Ondersteunt zowel de hoofdapp-signatuur (event_type, library=, user_uuid=, ...)
     als de portaal-signatuur (log_event("action", target_library=..., detail=...)).
     """
     act = action or event_type

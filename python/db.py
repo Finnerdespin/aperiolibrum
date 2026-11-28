@@ -1,7 +1,7 @@
 """Datatoegang voor het administrator-portaal.
 
 Het portaal draait bewust met de **owner**-rol (niet de beperkte `app_role`
-van de hoofdbapp): dit is de vertrouwde super_owner-console die alle
+van de hoofdapp): dit is de vertrouwde super_owner-console die alle
 bibliotheken en globale configuratietabellen beheert en die DDL (nieuwe
 bibliotheek) moet kunnen uitvoeren.
 
@@ -14,7 +14,7 @@ controleert na `RESET ROLE` de effectieve rol en weigert luidruchtig als die
 `app_role` is.
 
 Belangrijk: de rol en `default_transaction_read_only` worden rond elke
-transactie hersteld, net als in de hoofdbapp (`python/sql_utils.py`). De
+transactie hersteld, net als in de hoofdapp (`python/sql_utils.py`). De
 Supabase-pooler kan de sessie tussen transacties door terugzetten op
 `app_role`/read-only. `default_transaction_read_only` wordt bij `BEGIN`
 vastgesteld en moet dus buiten de transactie gezet worden; `RESET ROLE` gebeurt
@@ -103,7 +103,7 @@ def _pool_stats():
 
 
 def get_pool():
-    """Dubbel-gecontroleerde lock (zelfde opzet als de hoofdbapp)."""
+    """Dubbel-gecontroleerde lock (zelfde opzet als de hoofdapp)."""
     global _pool
     if _pool is None:
         with _pool_lock:
@@ -117,7 +117,7 @@ def get_pool():
                     # uitdelen zou de query laten hangen (en de request met
                     # een 500 beantwoorden). Met een korte max_idle/max_lifetime
                     # is een verbinding nooit ouder dan de pooler-'idle'-
-                    # time-out; de hoofdbapp doet hetzelfde.
+                    # time-out; de hoofdapp doet hetzelfde.
                     min_size=0,
                     max_size=4,
                     # Snel falen i.p.v. 10s per poging vastlopen: het portaal
@@ -126,7 +126,7 @@ def get_pool():
                     max_lifetime=300.0,
                     max_idle=30.0,
                     # GEEN `check=ConnectionPool.check_connection`: die stuurt
-                    # een lege query ('') naar de pooler. De hoofdbapp werkt
+                    # een lege query ('') naar de pooler. De hoofdapp werkt
                     # zonder die healthcheck en dat is de bewezen configuratie.
                     # Een dode verbinding wordt hierbij door psycopg zelf
                     # gemeld (OperationalError) en `_with_retry` pakt dat op.

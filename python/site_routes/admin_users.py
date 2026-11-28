@@ -2,7 +2,7 @@
 
 Beheer van `is_beta_tester`, `can_report`, `email_notifications`, `role` en het
 ontgrendelen van een account. In het portaal mag élke rol (incl. `super_owner`)
-worden toegekend; de hoofdbapp toont super_owner nooit in een dropdown.
+worden toegekend; de hoofdapp toont super_owner nooit in een dropdown.
 """
 from psycopg import sql
 

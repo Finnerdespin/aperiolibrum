@@ -1,6 +1,6 @@
 """Beheer van `public.verify_links` (eenmalige verificatielinks).
 
-De link zelf wijst naar de **hoofdbapp** (`/secret_settings/<token>`); het
+De link zelf wijst naar de **hoofdapp** (`/secret_settings/<token>`); het
 portaal genereert en beheert ze. Zet `MAIN_APP_URL` in de omgeving (bv.
 https://aperiolibrum.com) zodat de juiste origin in de link komt.
 """

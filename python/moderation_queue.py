@@ -2,13 +2,13 @@
 
 Alles komt in de globale tabel `public.moderation_queue`. De super_owner
 beoordeelt de items in het administrator-portaal ("Moet worden gecontroleerd")
-en kiest daar *toestaan* of *blokkeren*. De hoofdbapp schrijft alleen; het
+en kiest daar *toestaan* of *blokkeren*. De hoofdapp schrijft alleen; het
 portaal leest en beslist.
 
 De gemodereerde inhoud blijft gewoon staan (en dus zichtbaar) totdat de
 super_owner blokkeert; blokkeren verbergt/verwijdert de inhoud.
 
-Onderdeel van de hoofdbapp (zie `python/site_routes/`).
+Onderdeel van de hoofdapp (zie `python/site_routes/`).
 """
 import logging
 

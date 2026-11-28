@@ -1,8 +1,8 @@
 """Barcode-bridge pagina: koppelcode op de desktop, koppelcode-invoer op de telefoon.
 
-De HTML/JS voor beide modi komt later; deze route levert alleen de
-server-side configuratie. Onderdeel van `python.site_routes`; zie
-`__init__.py` voor de structuur.
+De HTML/JS voor beide modi staat in `templates/bridge/main.html` en
+`static/js/pages/bridge.js`; deze route levert de server-side configuratie.
+Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
 """
 from flask import redirect, render_template, url_for
 

@@ -1,3 +1,3 @@
 # Issue #116
 
-Research note: stray table ' + lib + _reviews' in books schema; 0 rows. No code references found. Plan: backup then drop after verification.
+Onderzoeksnotitie: de tabel `books."<bibliotheek>_reviews"` leek een losse, lege tabel, maar wordt wél gebruikt. `python/site_routes/api_reviews.py` bouwt de naam met `sql.Identifier("books", library + "_reviews")` en beheert daar de boekrecensies (lijsten, toevoegen/bijwerken en verwijderen). Niet droppen.

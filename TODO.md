@@ -1,116 +1,75 @@
-# TODO – Bug fixes (open GitHub issues)
+# TODO – Bug fixes en opvolging
 
-Laatst bijgewerkt: 2026-10-17
+Laatst bijgewerkt: 2026-11-28 (status op `dev` na de commits `02134ee` en `4eeef01`)
 
-## Friends-systeem (betaalde add-on `vrienden`) — UITGEVOERD 2026-10-17
-- Nieuwe per-bibliotheek tabellen `friendships`, `friend_requests`, `book_recommendations` (RLS + FORCE, policy `library_isolation`, grants voor `app_role` + `backup_readonly`). Migratiescript `test/create_friends_tables.py` (gitignored, idempotent).
-- Nieuwe kolom `all_dbs.add_ons` (JSONB, default `[]`) met de actieve add-on-sleutels per bibliotheek; `public.subscription_features` kreeg de rij `vrienden` (free=false, purchasable=true, 1.00/7.00, badge 'Nieuw').
-- `subscription_allows()` (python/utils.py) is **niet langer fail-open**: echte gating via `all_dbs.add_ons`. `boek_aanvragen` blijft vrij via `in_development=true`.
-- Nieuwe modules `python/site_routes/api_friends.py` + `pages_social.py`, `templates/friends/main.html`, `static/js/pages/friends.js`; nav-link in `base.html` (gegate).
-- ⚠️ **Data-wijziging in de live DB** (in afwijking van de regel hieronder), expliciet goedgekeurd door de gebruiker. TESTBIB heeft de add-on; `Groenhout Kasteel` (nog) niet.
+## Uitgevoerd op `dev`
 
-## Ideeën (nog niets mee gedaan)
-- **pollinations.ai** — enkel een idee. Pollinations biedt gratis AI-beeldgeneratie; mogelijk bruikbaar voor bv. automatisch gegenereerde boekcovers of illustraties. Niet geïmplementeerd.
+### GitHub-issues
+- **(#60) Boek toevoegen: nummering neemt niet het laagst vrije getal** — UITGEVOERD.
+  - `python/sql_utils.py`: nieuwe `_lowest_free()`; `next_code()` geeft het laagste vrije positieve volgnummer in plaats van `MAX+1`.
+  - `next_code_counters()` seedt nu ook op het laagste vrije nummer en houdt in de request al gereserveerde nummers bij via `_CodeCounters`/`bump_code_counter()`, zodat twee counter-rondes binnen één import elkaar niet overlappen. De oude dict-vorm blijft backward-compatible.
+  - Openstaand detail: gelijktijdige `create_book`-requests kunnen nog steeds dezelfde code geven; een `SELECT … FOR UPDATE`- of retry-aanpak is niet toegepast.
+- **(#59) Genre: "CNFGNONFICTIEGESCHIEDENIS" i.p.v. "NFG"** — UITGEVOERD.
+  - `genre_code_part()` in `python/sql_utils.py` haalt `NFG` uit `NFG (Non Fictie Geschiedenis)`; `genre_code_prefix()` gebruikt die fallback.
+  - `python/site_routes/api_import.py` bepaalt de prefix één keer per uniek genre via `genre_codes.get(genre) or genre_code_prefix(library, genre)` met een `prefix_cache`, en seedt `next_code_counters()` met exact dezelfde prefix-keys. Daarmee is ook de counter-key/bump-key-mismatch (bron van de dubbele `FFA18`) opgelost.
+- **(#61) Genre toevoegen "werkt niet" / "dit genre bestaat al"** — UITGEVOERD ("harden" was al gekozen).
+  - `create_genre()` en `rename_genre()` in `python/site_routes/api_genres.py` checken vooraf op `LOWER(TRIM(name)) = LOWER(TRIM(%s))` (bij rename met `name <> old_name`) en geven `409 "Dit genre bestaat al (<naam>)"`. De `UniqueViolation`-afhandeling blijft als backstop.
+- **(#58) Duplicaten groeperen bij zoeken** — UITGEVOERD (FULL grouping).
+  - `static/js/pages/books.js` groepeert op `LOWER(TRIM(name))`, toont één rij per titel met aantal kopieën en status-samenvatting; primaire kopie = eerste `available`, anders de eerste.
+  - `python/site_routes/pages_catalog.py` (`book_detail`) haalt alle kopieën op plus de actieve reserveringen van de huidige gebruiker; `templates/books/detail.html` toont een "Kopieën"-sectie met een reserve-/annuleerknop per kopie.
+
+### Overige verbeteringen op `dev`
+- XSS-fix in de toast-weergave; inlog-rate-limits; `award_login_rewards()` in `python/achievements.py` als één fail-soft helper in alle drie de inlogflows; `pay_fine` met limiter en auditlog.
+- Per-request user-setting cache via `cached_user_setting()` in `python/settings.py` (gebruikt door `app.py` voor `user_theme`); ongebruikte imports opgeschoond.
+- Configureerbare reserveringslimieten via `library_setting(library, "reservation_max_active"|"reservation_max_missed")`, default 5/5.
+- Inline styles van de boekdetailpagina verplaatst naar `static/css/08-boekdetail.css`; status-tijdlijn op boekdetail; boetes-export via `/export/fines.{csv,json,pdf}`.
+- `status_tijdlijn` en `boetes_export` staan met `free=true`, `purchasable=false` in `public.subscription_features` en zijn dus gratis.
+- `static/docs.html` bijgewerkt als living documentation; branchverwijzingen `development` → `dev` zijn aangepast in de documentatie. De bijbehorende deploy- en smoke-scripts zijn inmiddels verwijderd samen met de hele `test/`-map.
+
+## Nog openstaand (geen actie zonder expliciete go)
+- **Data-fix dubbele code `FFA18`** in de live DB: één van de twee boeken een vrije FFA-code geven. Nog niets gewijzigd.
+- **Race-condition in `next_code()`** bij gelijktijdige boek-aanmaak (zie #60). Optioneel.
+- **Port naar `main` en `v1.1`**: niet gedaan; de gebruiker koos expliciet "alleen `dev`". Gericht porten, geen volledige bestandsovernames: `dev` heeft o.a. isbn/cover-edit en `prepare_threshold` die daar niet mee mogen meeliften.
+- **Issue #116 (`_reviews`-tabel)**: geen actie. De tabel wordt wél gebruikt door `python/site_routes/api_reviews.py` (`books."<bibliotheek>_reviews"`); niet droppen.
+- **pollinations.ai**: idee voor gratis AI-afbeeldingen/boekcovers, niet geïmplementeerd.
 
 ## Werkwijze / afspraken
-- User-keuze: **geen data-wijzigingen in de live DB**. Alles over bekende data-fouten staat hieronder (TODO), niet zelf uitvoeren zonder uitdrukkelijke go.
-- Deze fixes ook porten naar `main` en `v1.1` (gebruiker: "zowiezo op main"), commit+push alleen met toestemming.
-- `AGENTS.md`: issues zonder Opencode-label niet aanraken tenzij de gebruiker het expliciet vraagt (dat is hier het geval).
-- Branchheads: `dev` (voorheen `development`) = live-deploy, `main` = de948d3 (brevo-migratie), `v1.1` = ca0f744.
+- Geen data-wijzigingen in de live DB zonder uitdrukkelijke toestemming. De enige uitzondering was de friends-add-on voor TESTBIB, expliciet goedgekeurd op 2026-10-17.
+- Committen/pushen alleen met toestemming. `dev` is de werkbranch; `main` is productie (Render). Er is geen deploy-script meer in de repo. `v1.1` is een oude branchhead.
+- Issues zonder `Opencode`-label niet aanraken tenzij de gebruiker het expliciet vraagt (hier wel het geval).
+- Branchheads: `dev` (voorheen `development`) = live-deploy, `main` = productie, `v1.1` = historisch.
+- Verificatie: geen lint-, typecheck- of testconfig en geen testscripts meer in de repo; smoke-checks ad hoc met `app.app.test_client()`.
 
-## Meest relevante bestanden (dev = werkboom)
-- `python/sql_utils.py` — `next_code`, `next_code_counters`, `bump_code_counter`, `normalize_code`, `genre_code_prefix`
-- `python/api_routes.py` — `create_genre` (1832), `rename_genre` (1858), `api_books_all` (1918), `create_book` (2129), `edit_book` (2200), `import_books` (2330)
-- `python/non_api_routes.py` — `book_detail` (139)
-- `static/js/pages/books.js` — lijst + zoekdropdown (geen groepering)
-- `static/js/pages/book-detail.js` — reserve/annuleer-knoppen
-- `static/js/pages/genres.js` + `templates/genres/main.html`
-- `templates/books/main.html`, `templates/books/detail.html`
+## Meest relevante bestanden (dev)
+- `python/sql_utils.py` — `_lowest_free`, `next_code`, `next_code_counters`, `bump_code_counter`, `genre_code_part`, `genre_code_prefix`.
+- `python/site_routes/api_genres.py` — `create_genre`, `rename_genre`.
+- `python/site_routes/api_import.py` — `import_books` (prefix-cache + counters).
+- `python/site_routes/pages_catalog.py` — `book_detail` (kopieën, status-tijdlijn, reserveringslimieten).
+- `static/js/pages/books.js` — lijstweergave met groepering.
+- `templates/books/detail.html` — kopieën-overzicht + status-tijdlijn.
+- `python/site_routes/pages_export_fines.py` — `/export/fines.{csv,json,pdf}`.
+- `python/site_routes/api_fines.py` — `pay_fine` met limiter/audit.
+- `python/achievements.py` + `python/site_routes/api_login.py`, `api_register.py`, `api_secret.py` — `award_login_rewards()`.
+- `python/settings.py` + `app.py` — `cached_user_setting()` / `user_theme`.
+- `static/docs.html` — living documentation.
 
----
-
-## (#60) Boek toevoegen: nummering neemt niet het laagst vrije getal
-**Gemeld:** 2026-09-24. "Het zou het laagst vrije getal moeten pakken, i.p.v. het hoogst bezette getal +1. Zo gaat als je FVR4 verwijderd nooit een FVR4 terug in de plaats komen."
-
-**Root cause:** `next_code(table_ident, prefix)` (sql_utils.py) doet
-`SELECT COALESCE(MAX(SUBSTRING(code FROM '[0-9]+$')::int),0) ... ILIKE prefix%` → `MAX + 1`.
-Na een delete blijft het gat voor altijd ongebruikt.
-
-**Fix (nog niet uitgevoerd):**
-- `next_code`: haal alle bestaande suffixen van het prefix op en geef het LOWEST FREE positieve getal terug (1..n, skips gebruikte).
-  ```python
-  rows = sql_command(
-      sql.SQL("""SELECT SUBSTRING(code FROM '[0-9]+$')
-                 FROM {0}
-                 WHERE code ILIKE %s
-                   AND SUBSTRING(code FROM '[0-9]+$') ~ '[0-9]+$'""").format(table_ident),
-      (prefix + "%",),
-  )
-  used = {int(r[0]) for r in rows if r[0] is not None}
-  n = 1
-  while n in used:
-      n += 1
-  return n
-  ```
-- `next_code_counters`/`bump_code_counter` (bulk-import): bewust NIET aangepast (import blijft boven MAX nummeren). Verifieer of dat acceptabel is.
-- Bijbehorend valideer-idee: `next_code` is ook racy bij twee gelijktijdige create_book-requests → kan nog steeds dubbele codes geven. Optioneel later: `SELECT … FOR UPDATE` of retry.
-
-## (#59) Genre: "CNFGNONFICTIEGESCHIEDENIS" i.p.v. "NFG"
-**Gemeld:** 2026-09-24. "Soms komt bij genre i.p.v NFG komt er NFGNONFICTIEGESCHIEDENIS."
-
-**Root cause:** genrenamen in de DB zijn van het formaat `"NFG (Non Fictie Geschiedenis)"`.
-- `genre_code_prefix(library, genre_name)` (sql_utils.py): als de exacte genre-row NIET gevonden wordt (of de code leeg is), fallback = `normalize_code(genre_name)` → `"NFGNONFICTIEGESCHIEDENIS"`.
-- Zelfde fout in `import_books` (api_routes.py ~2378-2391):
-  - `prefixes = {normalize_code(genre) ...}` (counter-seeding)
-  - `prefix = genre_codes.get(genre) or normalize_code(genre)`
-  - ⚠️ Bovendien: de counter-key (`normalize_code(genre)`) wijkt AF van de bump-key (`genre_codes.get(genre)`) → bij genre met eigen code start de teller op 0 → code-collisies (waarschijnlijke bron van de dubbele FFA18).
-
-**Fix (nog niet uitgevoerd):**
-- Nieuw helper in sql_utils.py:
-  ```python
-  def genre_code_part(genre_name):
-      """'NFG (Non Fictie Geschiedenis)' -> 'NFG', anders None."""
-      m = re.match(r"^([A-Za-z0-9]+)\s*\(", (genre_name or "").strip())
-      return m.group(1) if m else None
-  ```
-- `genre_code_prefix`: fallback wordt `normalize_code(genre_code_part(genre_name) or genre_name)`.
-- `import_books`: bepaal prefix één keer per item met `genre_codes.get(genre) or genre_code_prefix(library, genre)` (cachen per uniek genre om DB-queries te beperken), en seed `next_code_counters` met DIE zelfde prefix-keys (dus géén aparte `normalize_code(genre)`-set). Dit lost ook de collisie-bron op.
-- Unchanged-fallbacks op andere plekken (initials/custom_prefix) blijven.
-
-## (#61) Genre toevoegen "werkt niet" / "dit genre bestaat al"
-**Gemeld:** 2026-09-24. "Ik probeerde FDR toe te voegen, agz dit niet toonde bij boeken, maar toen ik het wou toevoegen zegt hij dit genre bestaat al."
-
-**Bevindingen live DB:** geen genre `FDR` (id), geen enkel boek met genre `FDR` (Groenhout Kasteel noch TESTBIB). Unieke constraint op genres-tabel = alleen `UNIQUE (name)` (hoofdlettergevoelig). Met huidige data niet reproduceerbaar; vermoedelijk een rij die later verwijderd/overzien is OF een case-variant.
-
-**Fix (gekozen: harden, nog niet uitgevoerd):**
-- `create_genre`: vóór INSERT check op `LOWER(TRIM(name)) = LOWER(TRIM(%s))`; als match: `409 "Dit genre bestaat al ({bestaande naam})"`. Zo wordt een case-variant (bv. `fdr`) onmogelijk én ziet de gebruiker wél welke naam al bestaat.
-- `rename_genre`: zelfde check op `new_name` (met `name <> old_name`), anders wordt hernoemen een stille bijna-duplicaat.
-- UniqueViolation-afhandeling blijft als backstop.
-- Keuze al gemaakt door gebruiker ("Ja, harden").
-
-## (#58) Duplicaten groeperen bij zoeken
-**Gemeld:** 2026-09-24. "Niet perse zelfde codes, maar dat bij het zoeken je ze allebei vind, en dat je er maar een reserveert enzo."
-
-**Gekozen aanpak door gebruiker: FULL grouping** (inclusief detailpagina met kopieën-overzicht + reserveer-kopie-logica). Nog NIET uitgevoerd.
-
-**Ontwerp:**
-1. `books.js` (`renderTable` + `renderSearchDropdown`): groepeer `allBooks` op `LOWER(TRIM(name))`. Per groep 1 rij: titel, aantal kopieën ("n kopieën"), samenvatting van statussen, primaire kopie = eerste `available` anders eerste. Klik → detail pagina van de primaire kopie. Bewerken/verwijderen werkt op de primaire kopie (rest via detailpagina).
-2. `book_detail` (non_api_routes.py): extra query alle boeken met `LOWER(name) = LOWER(%s)` (kopieën), plus set van book_uuids waar huidige gebruiker een actieve reservering op heeft. Per kopie een `reserved_by_me`-vlag.
-3. `templates/books/detail.html`: kopieën-sectie (alleen tonen als >1 kopie): kolommen Code / Status / Actie; actie = reserve-cancel-btn of reserve-btn per kopie (reuse bestaande `book-detail.js` bindings op `.reserve-btn`/`.reserve-cancel-btn`).
-
-## Live-DB data-bevindingen (ALLES, geen actie zonder go)
+## Live-DB-bevindingen (alleen informatief, geen actie zonder go)
 - Live libs: `Groenhout Kasteel`, `TESTBIB`. Codesysteem `Groenhout Kasteel` = `genre`.
-- Genrenaam-formaat in DB: `"FRO (Fictie Roman)"` met kolom `code` = `"FRO"` etc. (14 genres, allemaal met code).
-- **Dubbele code `FFA18`** op twee VERSCHILLENDE boeken: `Mort` (uuid c5ee12c3-df86-48b8-a1fc-9843ff3f64de) en `The Wee Free Men` (uuid e12d3283-78cd-4585-9370-09a7a34a4782), beide `available`. Waarschijnlijke oorzaak: import-collisie door counter-key-mismatch (#59-gedeelte). → TODO: één boek een vrije FFA-code geven (bv. volgende vrij nummer) zodra go gegeven is.
-- **Dubbele titel:** `harry potter en de relieken van de dood` x2 (groepering uit #58 moet dit UI-matig oplossen; verwijderen is NIET gewenst zonder go).
-- Geen boeken zonder genresuffix, geen NULL-genres, geen losse `code` in books die er raar uitziet.
+- Genrenaamformaat in DB: `"FRO (Fictie Roman)"` met kolom `code = "FRO"`; 14 genres, allemaal met code.
+- Dubbele code `FFA18` op twee verschillende boeken: `Mort` (uuid `c5ee12c3-df86-48b8-a1fc-9843ff3f64de`) en `The Wee Free Men` (uuid `e12d3283-78cd-4585-9370-09a7a34a4782`), beide `available`. De import-collisiebron is in code opgelost; de bestaande data is nog niet gecorrigeerd.
+- Dubbele titel: `harry potter en de relieken van de dood` x2. De UI groepeert dit nu; verwijderen is niet gewenst zonder go.
+- Geen boeken zonder genresuffix, geen NULL-genres, geen losse `code` in `books` die er raar uitziet.
 - `backups/backup-2026-09-12.sql` → genres-tabel: `UNIQUE (name)` (hoofdlettergevoelig), RLS `library_isolation` actief.
 
-## Volgorde bij uitvoering
-1. sql_utils.py: `next_code` + `genre_code_part` + `genre_code_prefix`.
-2. api_routes.py: `create_genre`, `rename_genre`, `import_books`.
-3. #58: `non_api_routes.py` + `books.js` + `detail.html` (evt. `book-detail.js`/CSS voor badge `badge-available` bestaat al).
-4. Verificatie: `ast.parse` op gewijzigde .py; `jinja2.Environment().parse` op templates; `py-mini-racer` compile op JS (geen Node); `python test/smoke_test.py` (lokaal via `app.test_client()`), eventueel met `--remote`.
-5. Commit op `dev` + push (ALTIJD eerst toestemming vragen).
-6. Port naar `main` en `v1.1` (voor `python/api_routes.py` NIET hele file-checkouten doen; alleen gerichte aanpassingen, want dev heeft o.a. isbn/cover-edit + `prepare_threshold` waarmee main/v1.1 NIET mogen meeliften). `python/sql_utils.py` mag wél gericht geporteerd worden (2-regel-diff prepare_threshold/rowcount is dev-specifiek → alleen de functies meenemen).
-7. Optioneel daarna: data-fix FFA18 via SQL (alleen na expliciete go).
+## Verificatie die al is gedaan
+- `py_compile` op alle gewijzigde Python-bestanden; Jinja-parse op templates; JS-compile via `py-mini-racer` (geen Node).
+- Offline route-check destijds: 205 routes, geen dubbele `rule+method` (script inmiddels verwijderd).
+- URL-map-diff tegen `HEAD` bij de eerdere feature-commit: exact 3 nieuwe exportroutes. Het aantal `@limiter.limit`-decorators is nu 88 in de route-modules (gelijk aan `HEAD`; deze actualisatie wijzigde geen decorators).
+- Minimale `app.test_client()`-smoke en gating-check met de echte DB.
+- Waarschuwingen: 5 bestanden >500 regels zijn pre-existing (`api_books.py`, `api_login.py`, `pages_catalog.py`, `01-base.css`, `03-controls.css`).
+
+## Volgorde bij eventuele verdere uitvoering
+1. Data-fix `FFA18` alleen na expliciete go, met backup.
+2. Eventueel race-condition `next_code()` aanpakken.
+3. Port naar `main`/`v1.1` gericht en alleen op verzoek.
+4. Verificatie herhalen; commit op `dev` + push alleen met toestemming.

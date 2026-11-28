@@ -1,6 +1,6 @@
 """Beheer van de moderatiewachtrij (`public.moderation_queue`).
 
-De hoofdbapp vult de wachtrij met AI-gemarkeerde inhoud (profieltekst,
+De hoofdapp vult de wachtrij met AI-gemarkeerde inhoud (profieltekst,
 boekaanbevelingen, boekaanvragen, bugmeldingen) en met meldingen van gebruikers.
 Hier kijkt de super_owner ernaar en kiest `allow` (laten staan) of `block`
 (verbergen/verwijderen).

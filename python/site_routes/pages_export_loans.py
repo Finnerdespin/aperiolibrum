@@ -1,4 +1,4 @@
-"""Exporteren van uitleneningen (csv, pdf).
+"""Exporteren van uitleningen (csv, pdf).
 
 Onderdeel van `python.site_routes`; zie `__init__.py` voor de structuur.
 """

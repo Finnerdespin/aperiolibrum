@@ -1,7 +1,7 @@
 """Beheer van `public.bug_report_labels` (labels in de bug-melder).
 
-De hoofdbapp leest deze tabel (`python/bug_reports.py`) in plaats van het oude
-JSON-bestand. De tabel wordt geseed vanuit `python/bootstrap.py`.
+De hoofdapp leest deze tabel (`python/bug_reports.py`) in plaats van het oude
+JSON-bestand. De tabel wordt beheerd via `/admin/bug-labels/`.
 """
 from flask import jsonify, request
 

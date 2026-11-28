@@ -6,7 +6,8 @@ versies volgen [semantische versie](https://semver.org/lang/nl/).
 
 De bron voor deze lijst zijn de gemergde pull requests, de releases/tags en de
 GitHub Actions-runs van het repository. PR's die een nieuwe versie uitrollen
-hebben het label `version upgrade`.
+hebben het label `version upgrade`. De ontwikkelbranch heette vroeger
+`development` en heet nu `dev`; `main` is de productiebranch.
 
 ## Versie-upgrade-actions
 
@@ -16,37 +17,43 @@ hebben het label `version upgrade`.
 | Release v1.1 – main = v1.1 | `.github/workflows/release-v1.1.yml` (verwijderd) | `cron: '0 4 1 10 *'` + `workflow_dispatch` | Checkt de branch `v1.1` uit en force-pusht die naar `main` (`--force origin HEAD:main`), met `permissions: contents: write`. |
 | Dagelijkse Supabase Backup | `.github/workflows/backup.yaml.yml` | `cron: '0 2 * * *'` + `workflow_dispatch` | Maakt een `pg_dump` van Supabase en commit die naar de `backups`-branch. Geen versie-upgrade. |
 
-De release-action draaide voor het eerst (en tot nu toe eenmalig) op **1 oktober 2026**
-(run #1, resultaat `success`) en zette `main` daarmee gelijk aan `v1.1`.
+De release-action draaide op **1 oktober 2026** (run #1, resultaat `success`) en
+zette `main` daarmee gelijk aan `v1.1`.
 
-> **Let op:** de branch `v1.1` is na die run verwijderd. De geplande run van
-> `release-v1.1.yml` op 1 november 2026 zal daardoor falen op
-> `actions/checkout@v4` (`couldn't find remote ref v1.1`).
+> **Let op:** de branch `v1.1` is na die run verwijderd. `release-v1.1.yml` is op
+> 10 oktober 2026 verwijderd omdat de force-sync `main` wegveegde; de geplande run
+> van 1 november 2026 vindt dus niet plaats.
 >
-> `release-v1.1.yml` is op 10 oktober 2026 verwijderd omdat de force-sync `main`
-> wegveegde; de v1.2-variant heeft dezelfde opzet, maar faalt nu met een duidelijke
-> melding als de branch `v1.2` ontbreekt. **De branch `v1.2` moet dus vóór
-> 1 november 2026 00:00 NL-tijd bestaan**, anders draait er geen release.
+> De v1.2-variant heeft dezelfde opzet, maar faalt met een duidelijke melding als
+> de branch `v1.2` ontbreekt. **Bij de geplande run (31 oktober 23:00 UTC) moet de
+> branch `v1.2` bestaan**, anders draait er geen release.
 >
 > GitHub Actions voert `schedule`-triggers alleen uit voor workflow-bestanden op
-> de standaardbranch (`main`); op alleen `development` wordt de run nooit gepland.
+> de standaardbranch (`main`); op alleen `dev` wordt de run nooit gepland.
 
 ## [Unreleased]
 
-Op `development`, nog niet op `main` terechtgekomen — dus nog niet released.
+Op `dev`, nog niet op `main` terechtgekomen — dus nog niet released.
 
 ### Toegevoegd
 - Persoonlijk profiel: bio plus een favoriet boek, opgehaald via Google Books.
 - Boek-aanvragen met stemmen (`book_request_votes`), met status
-  open / gekocht / geweigerd. Gated op abonnement `pro`+.
+  open / gekocht / geweigerd. Gated op de feature `boek_aanvragen` (in ontwikkeling).
 - PDF-export voor boeken, leden en uitleningen (`fpdf2`, A4, Nederlandse koppen).
 - Bij het toevoegen van een boek kun je zelf de code kiezen, met uniekheidscheck (#62).
 - Verbeterde bug-melder: stappen, ernst en labels, plus een fix op de rate limits.
+- Gratis features `status_tijdlijn` (boekdetail) en `boetes_export` (CSV/JSON/PDF).
 
 ### Gewijzigd
 - De bug-melden-pagina is vervangen door een Jira issue-collector.
   Deze wijziging is lokaal alweer teruggedraaid (`Revert "feat: Jira issuecollector"`),
   dus in feite nog niet beschikbaar.
+- Laagst-vrije volgnummers in `sql_utils.next_code`, configureerbare
+  reserveringslimieten, per-request thema-cache en duplicaten-groepering in de catalogus.
+
+### Beveiliging
+- XSS-fix in toasts, aangescherpte login-rate-limits, fail-soft login-reward en
+  een limiter plus auditregistratie voor het betalen van boetes.
 
 ### Documentatie
 - TODO-notitie met root causes en live-DB-bevindingen voor de bugfixes #58, #59, #60 en #61.
@@ -57,7 +64,7 @@ Vastgesteld door de GitHub Action `Release v1.1 – main = v1.1`, die `main` for
 naar de branch `v1.1`. PR #57 synchroniseerde `development` naar `v1.1`.
 
 ### Toegevoegd
-- PWA-ondersteuning: `static/manifest.json`, `static/sw.js` (netwerk-first met
+- PWA-ondersteuning: `static/manifest.json`, `static/js/sw.js` (netwerk-first met
   caching van statische assets), `static/js/pwa.js` met installknop en
   platforminstructies, plus favicon- en icon-assets.
 - GitHub Action voor de dagelijkse Supabase SQL-back-up (#35).
@@ -70,12 +77,12 @@ naar de branch `v1.1`. PR #57 synchroniseerde `development` naar `v1.1`.
 - Privacy-instellingen in geheime instellingen (#33, #28): een super_owner kan
   per lid gegevens verwijderen of anonimiseren.
 - Mobiele off-canvas sidebardrawer met hamburger en aangepaste icoon-/tekstspacing (#57).
-- Nieuwe deploy-opties in `test/deploy.py`: `--pr "<titel>"` en `--close 29,30` (#35).
+- Nieuwe deploy-opties in het vroegere deploy-script: `--pr "<titel>"` en `--close 29,30` (#35).
 - Nieuw pictogrambestand `static/images/brand-logo.png`.
 
 ### Gewijzigd
-- Veel deploymentscripts: `test/deploy.py` commit, pusht naar `development`, maakt
-  een PR naar `main` en merget die automatisch (#35).
+- Veel deploymentscripts: het vroegere deploy-script committe en pushte naar `dev`
+  (destijds `development`), maakte een PR naar `main` en mergete die automatisch (#35).
 - De back-up Action is stapsgewijs gerepareerd (#38, #39, #40, #41):
   - Installatie van `postgresql-client-17` uit het PGDG-archief, omdat de
     vooraf geïnstalleerde client (v16) weigert met "server version mismatch".
@@ -116,7 +123,7 @@ naar de branch `v1.1`. PR #57 synchroniseerde `development` naar `v1.1`.
 ### Opgelost
 - #30 — de bibliotheekzoeker in "wachtwoord vergeten" toonde geen bibliotheken (#34);
   autocomplete en de lend-flow (#34).
-- PR-merge in `test/deploy.py` gebruikte `POST` in plaats van `PUT` (#36).
+- PR-merge in het vroegere deploy-script gebruikte `POST` in plaats van `PUT` (#36).
 
 ## [1.0.3] - 2026-09-05
 
@@ -143,9 +150,9 @@ Rollout-PR #23, label `version upgrade`. Sluit #11.
 ### Toegevoegd
 - Bug-melder: een pagina waar bezoekers een issue kunnen insturen dat als GitHub-issue
   binnenkomt (`templates/report_bug/main.html`, `static/js/report-bug.js`,
-  API-routes in `python/api_routes.py`).
+  API-routes in `python/api_routes.py`, nu `python/site_routes/api_*.py`).
 - Dark mode, met `static/js/theme.js` en een volledige stijlset in
-  `static/home.css` en `static/style.css`.
+  `static/home.css` en `static/style.css` (inmiddels vervangen door `static/css/`).
 - Nieuwe pictogrammen: `bar-chart.svg`, `bug.svg`, `folder-open.svg`,
   `repeat.svg`, `setting-stripes.svg`.
 - `requirements.txt` bijgewerkt.

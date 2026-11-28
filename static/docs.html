@@ -159,10 +159,10 @@ footer.end { color: var(--muted); font-size: .88rem; text-align: center; margin-
     <h2 class="sec">1. Overzicht</h2>
     <p class="lead">AperioLibrum is een multi-tenant bibliotheekbeheersysteem: meerdere bibliotheken delen &eacute;&eacute;n applicatie en &eacute;&eacute;n PostgreSQL-database, maar elk krijgt een eigen set tabellen.</p>
     <ul class="clean">
-        <li><strong>Backend</strong>: Python + Flask, opgedeeld in twee blueprints (<code>non_api_routes</code> voor pagina's en exports, <code>api_routes</code> voor de JSON-API). Alle routes staan in de package <code>python/site_routes/</code>, opgesplitst per onderwerp in modules van max. 500 regels; <code>app.py</code> haalt beide blueprints, <code>csrf</code> en <code>limiter</code> uit <code>python.site_routes</code>.</li>
+        <li><strong>Backend</strong>: Python + Flask, opgedeeld in twee blueprints (<code>non_api_routes</code> voor pagina's en exports, <code>api_routes</code> voor de JSON-API). Alle routes staan in de package <code>python/site_routes/</code>, opgesplitst per onderwerp in modules (doorgaans max. 500 regels; een paar oudere modules zijn groter); <code>app.py</code> haalt beide blueprints, <code>csrf</code> en <code>limiter</code> uit <code>python.site_routes</code>.</li>
         <li><strong>Database</strong>: PostgreSQL bij Supabase, benaderd via de Supavisor transaction pooler met <code>psycopg</code> 3 en een verbindingspool.</li>
         <li><strong>Frontend</strong>: Server-side gerenderde Jinja2-templates met vanilla JavaScript per pagina (geen framework, geen build-stap).</li>
-        <li><strong>E-mail</strong>: Brevo (verificatiecodes, wachtwoordherstel, leenherinneringen, abonnement-aanvragen).</li>
+        <li><strong>E-mail</strong>: Brevo (verificatiecodes, wachtwoordherstel, leenherinneringen). Abonnement-aanvragen gaan via een <code>mailto:</code>-link in de landingspagina, zonder backend.</li>
         <li><strong>Foutafhandeling</strong>: onverwerkte fouten (HTTP &ge; 400) gaan automatisch naar een Discord-webhook.</li>
         <li><strong>Hosting</strong>: Render (gunicorn), database bij Supabase.</li>
     </ul>
@@ -200,7 +200,7 @@ Render (gunicorn → Flask app.py)
     <h2 class="sec">3. Projectstructuur</h2>
 <pre><code>app.py                     Flask-app, blueprints, error-handlers, Discord-hook, scheduler-start
 python/
-  site_routes/              Alle routes, opgesplitst per onderwerp (max. 500 regels/module)
+  site_routes/              Alle routes, opgesplitst per onderwerp (doorgaans max. 500 regels/module)
     __init__.py             Importeert alle modules; app.py haalt blueprints/csrf/limiter hier
     _shared.py              De twee blueprint-objecten, csrf, limiter, logger
     _constants.py           Constanten uit de oude api_routes.py / non_api_routes.py
@@ -222,8 +222,15 @@ python/
     api_kiosk.py            Kiosk: boek op code zoeken, lid op code/naam zoeken, leningen van een lid, PIN-ontgrendeling
     api_barcode.py          Barcode-bridge: koppeling, scans verzenden/ophalen (add-on 'barcode_bridge')
     api_isbn.py             ISBN-lookup via Google Books + ondertekend cover-token (add-on 'barcode_bridge')
+    api_fines.py            Boetes: overzicht en markeren als betaald
+    api_search.py           Geavanceerd zoeken in de eigen catalogus
+    api_reviews.py          Boekrecensies
+    api_vacations.py        Vakantieperiodes van leden
+    api_wishlist.py         Verlanglijst en boeksuggesties
+    api_email_tracking.py   Mailtracking, Superbeheer-mail en tracking-pixel
     api_misc.py             robots.txt, demoboeken, bibliotheeklijst, instellingen (incl. kiosk-PIN), retentie
     api_webhooks.py         GitHub-webhook voor issues
+    admin_*.py              Superbeheer-API's (/api/admin/*) en de /admin/-pagina's (admin_pages.py)
     pages_public.py         Landingspagina, ping, docs
     pages_auth.py           Login/register/verificatielink-pagina, bug-melder
     pages_home.py           Gedeelde startpagina "Home" (/start/)
@@ -234,7 +241,8 @@ python/
     pages_loans.py          Uitlenen/terugbrengen/verlengen (pagina's)
     pages_kiosk.py          Kiosk-scherm (/kiosk/)
     pages_bridge.py         Barcode-bridge-pagina (/bridge/: desktop of telefoon)
-    pages_export_*.py       CSV/JSON/PDF-exporten (boeken, leden, uitleneningen)
+    pages_presentations.py  Presentaties (/presentations/)
+    pages_export_*.py       CSV/JSON/PDF-exporten (boeken, leden, uitleningen, boetes)
   utils.py                 Sessie-hulpjes, rollen, e-mailchecks, client-ip, logincode-verzending
   sql_utils.py             Verbindingspool + generieke query-hulpfuncties
   sql_commands.py          Gedeelde SQL-operaties (reserveringen laten vervallen)
@@ -244,24 +252,30 @@ python/
   bug_reports.py           Label-allowlist (public.bug_report_labels) + markdown issue-body
   moderation.py            AI-tekstmoderatie via OpenRouter (willekeurig gratis model)
   moderation_queue.py      Wachtrij voor AI-gemarkeerde en gemelde inhoud (public.moderation_queue)
-add_indexes.py             Idempotent index-script (handmatig draaien tegen productie-DB)
+  achievements.py          Prestatie-catalogus, XP en levels
+  audit.py                 Auditlog (public.admin_audit)
+  db.py                    Datatoegang Superbeheer (owner-rol)
+  google_books.py          Google Books-zoekproxy + ondertekende cover-tokens
+  library_manage.py        Nieuwe bibliotheek: tabellen, RLS en grants
+  settings.py              Bibliotheekinstellingen (per-request cache)
+  storage.py               Supabase Storage: profielfoto's en boekcovers
 templates/
   base.html                Layout met sidebar, CSRF-meta, toast-container
   admin/*.html             Superbeheer-pagina's (super_owner-only, /admin/...)
   &lt;pagina&gt;/main.html       E&eacute;n map per pagina; bevat nauwelijks JS meer
 static/
-  css/00-tokens.css         Enige bron voor design tokens (16 CSS-bestanden, max. 500 regels elk)
+  css/00-tokens.css         Basis-design-tokens (16 CSS-bestanden; 01-base en 03-controls zijn groter dan 500 regels)
   css/01-base.css ...       Tokens/legacy-aliassen + gedeelde componenten; 01-11 app,
   css/15-sidebar.css        12-14 landingpagina (14 = gescopete .plan-builder-wizard), 15 = zijbalk. Laadvolgorde via templates/_stylesheets.html
-  js/common.js             showToast()
-  js/base.js               Sessie-timeout, input-sanitizing, CSRF-fetch-patch, handleRefresh()
+  js/common.js             showToast(), fetch-teller en automatische submit-spinners
+  js/base.js               Sessie-timeout, input-sanitizing, CSRF-fetch-patch, handleRefresh(), zijbalk-inklappen
   js/sidebar.js            Uitklapbare zijbalkgroepen (accordion) + live zoekfilter
 
   js/password-strength.js  Wachtwoordsterkte-meter
   js/autocomplete.js       Autocomplete-invoerveld (uitlenen/terugbrengen/verlengen)
   js/pages/&lt;pagina&gt;.js     Pagina-specifieke logica
   js/pages/admin.js        Superbeheer: initializers per /admin/-pagina
-  js/auth/*.js, landing*.js Login-, registratie- en landingscripts</code></pre>
+  js/auth/*.js             Login-, registratie- en wachtwoordherstelscripts</code></pre>
 </section>
 
 <!-- ══════════════ 4. DATABASE ══════════════ -->
@@ -290,8 +304,8 @@ static/
         <tr><td><code>xp_boosts.&lt;library&gt;</code></td><td>Actieve XP-boost per lid: &eacute;&eacute;n rij per user_uuid (uniek) met (multiplier, source, expires_at). RLS-policy per bibliotheek; zie <code>add_xp_boost()</code>/<code>get_xp_multiplier()</code></td></tr>
         <tr><td><code>public.demo_books</code></td><td>Publieke demogegevens voor de zoekfunctie op de landingspagina</td></tr>
         <tr><td><code>public.verify_links</code></td><td>Eenmalige verificatielinks: token, bibliotheek, user_uuid, used_at, expires_at</td></tr>
-        <tr><td><code>public.subscription_features</code></td><td>Enige bron voor het abonnement: <code>display_name</code> (&eacute;&eacute;n rij per feature, plus de meta-rij <code>tier</code>=&lsquo;Abonnement&rsquo; die de <strong>basisprijs</strong> in <code>monthly_pricing</code>/<code>yearly_pricing</code> draagt), <code>free</code> (true = altijd inbegrepen), <code>purchasable</code> (true = betaalde add-on), <code>monthly_pricing</code>, <code>yearly_pricing</code>, <code>badge</code> (optioneel label), <code>in_development</code> (true = niet tonen) en <code>icon</code>. De wizard op de landingspagina leest dit live via <code>subscription_catalog()</code>. Er zijn <strong>geen abonnementstiers meer</strong>: de oude <code>public.subscriptions</code>-tabel is verwijderd. Opscripts: <code>test/remove_subscription_tiers.py</code> (<code>free</code>-kolom + drop) en <code>test/add_subscription_feature_meta.py</code> (add-on-meta).</td></tr>
-        <tr><td><code>public.moderation_queue</code></td><td>Moderatiewachtrij: door de AI gemarkeerde inhoud (profieltekst, boekaanbevelingen, boekaanvragen, bugmeldingen) en meldingen van leden. Velden: <code>library</code>, <code>entity_type</code> (book_recommendation/book_request/user_bio/bug_report), <code>entity_id</code>, <code>entity_label</code>, <code>author_uuid</code>, <code>reporter_uuid</code>, <code>source</code> (ai/user), <code>message</code>, <code>ai_action</code>/<code>ai_category</code>/<code>ai_severity</code>/<code>ai_toxicity</code>/<code>ai_reason</code> en <code>status</code> (pending/allowed/blocked). Gevuld door de hoofdbapp; beoordeeld in Superbeheer (<code>/admin/moderation/</code>).</td></tr>
+        <tr><td><code>public.subscription_features</code></td><td>Enige bron voor het abonnement: <code>display_name</code> (&eacute;&eacute;n rij per feature, plus de meta-rij <code>tier</code>=&lsquo;Abonnement&rsquo; die de <strong>basisprijs</strong> in <code>monthly_pricing</code>/<code>yearly_pricing</code> draagt), <code>free</code> (true = altijd inbegrepen), <code>purchasable</code> (true = betaalde add-on), <code>monthly_pricing</code>, <code>yearly_pricing</code>, <code>badge</code> (optioneel label), <code>in_development</code> (true = niet tonen) en <code>icon</code>. De wizard op de landingspagina leest dit live via <code>subscription_catalog()</code>. Er zijn <strong>geen abonnementstiers meer</strong>: de oude <code>public.subscriptions</code>-tabel is verwijderd. De tabel wordt rechtstreeks in Supabase beheerd.</td></tr>
+        <tr><td><code>public.moderation_queue</code></td><td>Moderatiewachtrij: door de AI gemarkeerde inhoud (profieltekst, boekaanbevelingen, boekaanvragen, bugmeldingen) en meldingen van leden. Velden: <code>library</code>, <code>entity_type</code> (book_recommendation/book_request/user_bio/bug_report), <code>entity_id</code>, <code>entity_label</code>, <code>author_uuid</code>, <code>reporter_uuid</code>, <code>source</code> (ai/user), <code>message</code>, <code>ai_action</code>/<code>ai_category</code>/<code>ai_severity</code>/<code>ai_toxicity</code>/<code>ai_reason</code> en <code>status</code> (pending/allowed/blocked). Gevuld door de hoofdapp; beoordeeld in Superbeheer (<code>/admin/moderation/</code>).</td></tr>
     </table>
     <p>Bibliotheekcodesystemen worden bepaald door <code>all_dbs.book_code_system</code>: <code>genre</code> (genrecode + volgnummer), <code>initials</code> (initialen + volgnummer), <code>custom_prefix</code> of <code>custom</code> (vrij veld).</p>
 </section>
@@ -303,17 +317,12 @@ static/
 <pre><code># python/sql_utils.py
 ConnectionPool(
     DATABASE_URL,                 # Supavisor transaction pooler, poort 6543
-    min_size=2, max_size=10,      # ruim boven de ~5 threads van 1 worker × 4
-    timeout=10,                   # fail-fast bij het verkrijgen van een verbinding
-    max_idle=60, max_lifetime=600,
-    reconnect_timeout=60,
-    check=ConnectionPool.check_connection,   # dode verbindingen worden weggegooid
-    kwargs={
-        "keepalives": 1, "keepalives_idle": 30,
-        "keepalives_interval": 10, "keepalives_count": 3,
-        "connect_timeout": 5,     # hangende TCP/TLS-handshakes falen snel
-        "prepare_threshold": None,# geen prepared statements i.v.m. transaction pooling
-    },
+    min_size=4, max_size=25,      # 2 workers × 8 threads, plus marge
+    timeout=30.0,                 # wachten op een vrije verbinding
+    max_lifetime=1800.0,          # recyclen vóór de pooler/loadbalancer
+    max_idle=300.0,
+    configure=_configure_connection,  # RESET ROLE: sessie weer schrijfbaar
+    kwargs={"prepare_threshold": None},  # geen prepared statements i.v.m. transaction pooling
 )</code></pre>
     <h3>Query-hulpfuncties</h3>
     <table>
@@ -373,8 +382,8 @@ ConnectionPool(
     <h3>Superbeheer (/admin/)</h3>
     <ul class="clean">
         <li>Alle beheerpagina's staan onder <code>/admin/</code> en zijn server-side beveiligd met <code>@admin_required</code> (sessie met <code>user_role = super_owner</code>); andere rollen worden naar <code>/login/</code> gestuurd.</li>
-        <li>Pagina's: <code>/admin/</code> (overzicht), <code>/admin/libraries/</code> en <code>/admin/libraries/new/</code> (bibliotheken), <code>/admin/subscriptions/</code> (abonnement &amp; prijzen), <code>/admin/users/</code> (gebruikersflags), <code>/admin/demo-books/</code>, <code>/admin/verify-links/</code>, <code>/admin/bug-labels/</code>, <code>/admin/moderation/</code> en <code>/admin/audit/</code>.</li>
-        <li>De bijhorende API's staan onder <code>/api/admin/*</code> (zelfde guard; JSON <code>401</code> zonder toegang) en gebruiken de globale tabellen <code>public.all_dbs</code>, <code>subscription_features</code>, <code>demo_books</code>, <code>verify_links</code>, <code>bug_report_labels</code>, <code>moderation_queue</code> en <code>admin_audit</code>, plus <code>db_users.&lt;bibl&gt;</code> voor de gebruikersflags.</li>
+        <li>Pagina's: <code>/admin/</code> (overzicht), <code>/admin/libraries/</code> en <code>/admin/libraries/new/</code> (bibliotheken), <code>/admin/subscriptions/</code> (abonnement &amp; prijzen), <code>/admin/users/</code> (gebruikersflags), <code>/admin/demo-books/</code>, <code>/admin/verify-links/</code>, <code>/admin/bug-labels/</code>, <code>/admin/moderation/</code>, <code>/admin/audit/</code>, <code>/admin/email-tracking/</code> en <code>/admin/mail/</code>.</li>
+        <li>De bijhorende API's staan onder <code>/api/admin/*</code> (zelfde guard; JSON <code>401</code> zonder toegang) en gebruiken de globale tabellen <code>public.all_dbs</code>, <code>subscription_features</code>, <code>demo_books</code>, <code>verify_links</code>, <code>bug_report_labels</code>, <code>moderation_queue</code>, <code>admin_audit</code> en <code>email_tracking</code>, plus <code>db_users.&lt;bibl&gt;</code> voor de gebruikersflags.</li>
         <li>De frontend hergebruikt de app-componenten: tabellen in <code>.table-wrap</code>, modals als <code>.modal-overlay &gt; .member-edit-panel</code>, knoppen <code>.primary</code>/<code>.danger</code>, badges en <code>showToast()</code>. De initializers staan in <code>static/js/pages/admin.js</code>.</li>
         <li>In de zijbalk verschijnt de groep <em>Superbeheer</em> alleen voor <code>super_owner</code>. Het audit-log toont de laatste regels uit <code>public.admin_audit</code>, optioneel gefilterd per bibliotheek.</li>
     </ul>
@@ -434,7 +443,7 @@ ConnectionPool(
     <p><code>POST /api/loans</code> controleert dat het boek <code>available</code> is (eventueel na expiratie) en de lener bestaat, zet de staat op <code>loaned</code> en maakt de lening aan &mdash; alles in &eacute;&eacute;n transactie. Terugbrengen en verlengen werken vergelijkbaar; bij terugbrengen wordt een eventuele wachtende reservering gepromoveerd en gemaild.</p>
     <h3>Kiosk (zelfbediening)</h3>
     <p><code>/kiosk/</code> is een standalone scherm (geen sidebar) voor een ingesteld toestel in de bibliotheek, toegankelijk voor <code>super_owner</code>/<code>owner</code>/<code>co-owner</code>/<code>admin</code> &mdash; niet voor <code>leerkracht</code> &mdash; en server-side ge-gated met <code>subscription_allows("kiosk")</code> (fail-closed). De volgorde is strikt <em>eerst boeken, dan de pas</em>: een beschikbaar boek komt in het mandje (met verwijderknop v&oacute;&oacute;r bevestigen), een uitgeleend boek wordt direct teruggenomen via <code>POST /api/loans/&lt;uuid&gt;/return</code>, en een onbekende code geeft een fout-flits (met een hint als de code op een ledenpas blijkt te passen). Pas na het tappen op &laquo;Bevestigen&raquo; scant de lener zijn pas of zoekt zichzelf op, waarna er per boek via <code>POST /api/loans</code> wordt uitgeleend (vervaldatum +3 weken, dezelfde default als <code>/loans/lend/</code>). Doordat de bestaande lening-endpoints gebruikt worden, blijven reserveringen, XP en prestaties intact. Het resultaatscherm toont naam, avatar, actieve leningen (aantal, eerstvolgende inleverdatum, te late leningen) en de uitgeleende boeken, en hervat na 15 seconden automatisch.</p>
-    <p>Verlaten kan alleen met de bibliotheek-PIN: <code>all_dbs.kiosk_pin</code> bewaart een <em>bcrypt-hash</em> (kolom idempotent aangemaakt via <code>test/kiosk_setup.py</code>), gecontroleerd door de rate-limited <code>POST /api/kiosk/unlock</code> (10/min). De PIN wordt ingesteld bij Instellingen (owner+, <code>POST /api/settings/kiosk-pin</code>); zonder PIN toont <code>/kiosk/</code> alleen een setup-melding. De feature-rij <code>kiosk</code> staat op <code>in_development=true</code> (nog niet zichtbaar op de landingspagina): later gratis of betaalde add-on maken is een kwestie van <code>free</code>/<code>purchasable</code> omdraaien, zonder codewijziging. In de sidebar staat de link achter <code>subscription_allows('kiosk')</code>.</p>
+    <p>Verlaten kan alleen met de bibliotheek-PIN: <code>all_dbs.kiosk_pin</code> bewaart een <em>bcrypt-hash</em>, gecontroleerd door de rate-limited <code>POST /api/kiosk/unlock</code> (10/min). De PIN wordt ingesteld bij Instellingen (owner+, <code>POST /api/settings/kiosk-pin</code>); zonder PIN toont <code>/kiosk/</code> alleen een setup-melding. De feature-rij <code>kiosk</code> staat op <code>in_development=true</code> (nog niet zichtbaar op de landingspagina): later gratis of betaalde add-on maken is een kwestie van <code>free</code>/<code>purchasable</code> omdraaien, zonder codewijziging. In de sidebar staat de link achter <code>subscription_allows('kiosk')</code>.</p>
     <p><strong>Zoeken in de kiosk.</strong> Naast het scannen van codes heeft stap 1 altijd een zoekmenu: <em>Boek zoeken</em> (titel, genre of code via <code>GET /api/kiosk/books?q=</code>) en <em>Lid zoeken</em> (naam, e-mail of lidcode via <code>GET /api/kiosk/members?q=</code>). Een gevonden beschikbaar boek gaat in het mandje; een uitgeleend boek toont de lener (en komt niet automatisch terug, in tegenstelling tot scannen). Een gevonden lid wordt direct als lener gebruikt zodra er boeken in het mandje liggen; is het mandje leeg, dan toont het resultaatscherm de openstaande leningen van dat lid (een opzoeking, zonder lening).</p>
     <h3>Boek toevoegen</h3>
     <p>De knop <strong>Nieuw boek</strong> op <code>/books/</code> opent een modal met titel, ISBN, cover, genre en een bewerkbaar codevoorstel (<code>GET /api/books/suggest-code</code>). <strong>Toevoegen</strong> slaat op en herlaadt de pagina. Linksonder in de modal staat de schakelaar <strong>Nog één toevoegen</strong>: staat die aan, dan slaat <strong>Toevoegen</strong> op, blijft de modal open en wordt het formulier geleegd (incl. een nieuw codevoorstel), zodat je meerdere boeken achter elkaar kunt invoeren; de lijst en het zoekresultaat erachter worden direct bijgewerkt zonder herladen. De stand van de schakelaar wordt in <code>localStorage</code> (<code>aperioNewBookKeepOpen</code>) onthouden.</p>
@@ -499,18 +508,18 @@ ConnectionPool(
     </ul>
     <h3>Thema (licht/donker)</h3>
     <ul class="clean">
-        <li>Alle design tokens staan in <code>static/css/00-tokens.css</code>: <code>:root</code> (licht) en <code>[data-theme="dark"]</code> (donker) overschrijven alléén de semantische kleur-tokens. Spacing (8pt), typografie (Onest/Rubik), radius, shadow, motion en layout zijn schaal-tokens en worden nergens anders herdefinieerd.</li>
-        <li>De styling is opgesplitst in 16 bestanden van max. 500 regels in <code>static/css/</code>: <code>00-tokens.css</code> laadt als eerste, <code>01-</code> t/m <code>11-</code> zijn de app, <code>12-landing.css</code>, <code>13-landing-prijzen.css</code> en <code>14-landing-abonnement.css</code> de landingpagina (14 is gescopete op <code>.plan-builder</code> en laadt nooit globaal) en <code>15-sidebar.css</code> de zijbalk. <code>base.html</code> en de pagina's die niet erven laden ze allemaal via <code>templates/_stylesheets.html</code>; die volgorde <em>is</em> de cascade, dus niet herschikken. Bij een hernoeming ook <code>static/js/sw.js</code> (PRECACHE) aanpassen en de <code>CACHE</code>-const bumpen.</li>
+        <li><code>static/css/00-tokens.css</code> bevat de basistokens in <code>:root</code>: spacing (8pt), typografie (Inter), kleuren, radius en shadow. De app-aliassen (o.a. <code>--font-body</code>/<code>--font-head</code> met Rubik/Onest), de extra schaduw-tokens en de <code>[data-theme="dark"]</code>-overschrijvingen staan in <code>01-base.css</code>.</li>
+        <li>De styling is opgesplitst in 16 bestanden in <code>static/css/</code> (<code>01-base.css</code> en <code>03-controls.css</code> zijn momenteel groter dan 500 regels): <code>00-tokens.css</code> laadt als eerste, <code>01-</code> t/m <code>11-</code> zijn de app, <code>12-landing.css</code>, <code>13-landing-prijzen.css</code> en <code>14-landing-abonnement.css</code> de landingpagina (14 is gescopete op <code>.plan-builder</code> en laadt nooit globaal) en <code>15-sidebar.css</code> de zijbalk. <code>base.html</code> en de pagina's die niet erven laden ze allemaal via <code>templates/_stylesheets.html</code>; die volgorde <em>is</em> de cascade, dus niet herschikken. Bij een hernoeming ook <code>static/js/sw.js</code> (PRECACHE) aanpassen en de <code>CACHE</code>-const bumpen.</li>
         <li>De landingpagina en de andere pagina's die niet van <code>base.html</code> erven dragen <code>&lt;body class="standalone"&gt;</code> en gebruiken eigen <code>--home-*</code>-variabelen, zodat ze de app-variabelen (zoals <code>--primary</code>) niet overschrijven. Regels die een selector uit het app-gedeelte raken staan als <code>.standalone ...</code>.</li>
         <li>Een klein inline-script in elke <code>&lt;head&gt;</code> zet <code>data-theme</code> op <code>&lt;html&gt;</code> v&oacute;&oacute;r de eerste paint (uit <code>localStorage['aperioTheme']</code>, anders <code>prefers-color-scheme</code>), zodat er geen witte flits is.</li>
         <li><code>js/theme.js</code> injecteert rechtsonder een zwevend snelmenu (<code>#aperioFloat</code>): een instellingen-knop (stripes-icoon) die bij hover uitvouwt naar <em>"Donker thema"</em> en <em>"Bug melden"</em> (link naar <code>/report-bug</code>). Themapositie wordt opgeslagen in <code>localStorage['aperioTheme']</code> + <code>&lt;meta name="theme-color"&gt;</code>.</li>
-        <li>Nieuwe kleuren altijd als semantisch token in <code>00-tokens.css</code> toevoegen, met een donker-theme overschrijving in <code>[data-theme="dark"]</code>; geen hardgecodeerde hex in templates of andere stylesheets. Oude variabelennamen (<code>--primary</code>, <code>--line</code>, <code>--text-main</code>, &hellip;) blijven als alias in <code>01-base.css</code> naar die tokens wijzen.</li>
+        <li>Nieuwe kleuren altijd als semantisch token in <code>00-tokens.css</code> toevoegen, met de donker-theme overschrijving in <code>01-base.css</code> (<code>[data-theme="dark"]</code>); geen hardgecodeerde hex in templates. Oude variabelennamen (<code>--primary</code>, <code>--line</code>, <code>--text-main</code>, &hellip;) blijven als alias in <code>01-base.css</code> naar die tokens wijzen.</li>
     </ul>
     <h3>Design tokens en gedeelde componenten</h3>
     <ul class="clean">
-        <li><code>00-tokens.css</code> is de enige bron voor <code>--space-*</code>, <code>--text-*</code>/<code>--lh-*</code>/<code>--weight-*</code>, <code>--color-*</code>, <code>--radius-*</code>, <code>--shadow-*</code>, <code>--motion-*</code>/<code>--ease-standard</code> en de layout-tokens (<code>--container-*</code>, <code>--sidebar-width</code>).</li>
-        <li>De gedeelde component-taal staat in <code>01-base.css</code>: knoppen <code>.btn</code> met <code>.btn--primary</code>, <code>.btn--secondary</code>, <code>.btn--ghost</code>, <code>.btn--danger</code>; kaarten <code>.card</code>/<code>.card__header</code>/<code>.card__body</code>/<code>.card__footer</code>; formulieren <code>.field</code>/<code>.field__label</code>/<code>.field__input</code>/<code>.field__hint</code>/<code>.field__error</code>; badges <code>.badge</code> met <code>.badge--neutral</code>, <code>.badge--success</code>, <code>.badge--warning</code>, <code>.badge--danger</code>; loading <code>.btn-loading</code>, <code>.btn-spinner</code>, <code>.skeleton</code>, <code>.skeleton--text</code>, <code>.skeleton--card</code>; layout <code>.page-header</code>, <code>.page-title</code>, <code>.page-subtitle</code>, <code>.section</code>, <code>.section__title</code>, <code>.stack</code>, <code>.stack--sm</code>, <code>.cluster</code>, <code>.grid</code>, <code>.grid--2</code>, <code>.grid--3</code>. Bestaande app-classes (<code>button.primary</code>, <code>.card-form</code>, <code>.badge.available</code>, &hellip;) blijven naast deze classes werken.</li>
-        <li>Globale <code>:focus-visible</code> geeft een 2px <code>--color-primary</code>-outline met 2px offset; hover/focus gebruiken <code>--motion-*</code> en <code>--ease-standard</code> zonder layout-sprongen.</li>
+        <li><code>00-tokens.css</code> bevat <code>--space-*</code>, <code>--text-*</code>/<code>--lh-*</code>, <code>--font-*</code>, <code>--color-*</code>, <code>--radius-*</code> en <code>--shadow-*</code>. De app-aliassen (<code>--primary</code>, <code>--line</code>, <code>--text-main</code>, &hellip;), <code>--font-body</code>/<code>--font-head</code> en de dark-mode waarden staan in <code>01-base.css</code>.</li>
+        <li>De gedeelde app-stijl staat in <code>01-base.css</code> (layout, navigatie, knoppen en focusstijlen) en <code>03-controls.css</code> (inputs, knoppen, formulieren en statusmeldingen). Gebruikte classes zijn o.a. <code>button.primary</code>, <code>.card-form</code>, <code>.status-message</code>, <code>.badge.available</code>, <code>.btn-loading</code> en <code>.btn-spinner</code>.</li>
+        <li><code>:focus-visible</code> op knoppen, links en invoervelden geeft een 2px <code>--primary</code>-outline met 2px offset; hovers gebruiken korte <code>transition</code>s.</li>
         <li><code>common.js</code> zet <code>.btn-loading</code>/<code>.btn-spinner</code> op elke form-submit; buiten formulieren kan paginalogica <code>setButtonLoading(btn, true/false)</code> aanroepen.</li>
         <li>De service worker gebruikt cache <code>aperio-v22</code>. De <code>PRECACHE</code> bevat alle 16 CSS-bestanden vanaf <code>/static/css/00-tokens.css</code>; bij elke wijziging in die lijst moet de <code>CACHE</code>-const gebumpt worden.</li>
     </ul>
@@ -723,15 +732,23 @@ ConnectionPool(
     <table>
         <tr><th>Variabele</th><th>Gebruikt in</th><th>Doel</th></tr>
         <tr><td><code>DATABASE_URL</code></td><td>sql_utils.py</td><td>PostgreSQL-connectiestring (Supavisor pooler, poort 6543)</td></tr>
-        <tr><td><code>SECRET_KEY</code></td><td>app.py</td><td>Ondertekenen van de Flask-sessiecookie</td></tr>
-        <tr><td><code>BREVO_API_KEY</code></td><td>mail.py</td><td>Versturen van alle e-mails (begint met <code>xkeysib-</code>)</td></tr>
-        <tr><td><code>DISCORD_WEBHOOK_URL</code></td><td>discord.py</td><td>Globale foutalerts</td></tr>
-        <tr><td><code>BASE_URL</code></td><td>loan_notifications.py</td><td>Basis-URL in mail-links</td></tr>
+        <tr><td><code>ADMIN_DATABASE_URL</code></td><td>db.py</td><td>Optionele session-pooler-connectiestring voor Superbeheer (anders <code>DATABASE_URL</code>)</td></tr>
+        <tr><td><code>SECRET_KEY</code></td><td>app.py</td><td>Ondertekenen van de Flask-sessiecookie; ook HMAC voor barcode-koppeling en cover-tokens</td></tr>
+        <tr><td><code>BREVO_API_KEY</code></td><td>mail.py</td><td>Transactie-e-mails via Brevo: verificatiecodes, wachtwoordherstel en leenherinneringen (begint met <code>xkeysib-</code>)</td></tr>
+        <tr><td><code>SUPABASE_URL</code></td><td>storage.py</td><td>Project-URL voor Supabase Storage (profielfoto's en boekcovers)</td></tr>
+        <tr><td><code>SUPABASE_SERVICE_ROLE_KEY</code></td><td>storage.py</td><td>Serverside Storage-toegang (service role)</td></tr>
+        <tr><td><code>DISCORD_WEBHOOK_URL</code></td><td>discord.py</td><td>Globale foutalerts en bugmeldingen</td></tr>
+        <tr><td><code>BASE_URL</code></td><td>loan_notifications.py, mail.py, moderation.py</td><td>Basis-URL in mail-links en als HTTP-Referer voor OpenRouter</td></tr>
+        <tr><td><code>OPENROUTER_KEY</code></td><td>moderation.py</td><td>AI-tekstmoderatie via OpenRouter</td></tr>
+        <tr><td><code>GITHUB_TOKEN</code></td><td>site_routes/_constants.py</td><td>GitHub API voor issues en de webhook</td></tr>
+        <tr><td><code>GOOGLE_BOOKS_API_KEY</code></td><td>google_books.py</td><td>Optioneel: hogere quota voor ISBN-lookup via Google Books</td></tr>
+        <tr><td><code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code></td><td>api_login.py</td><td>Inloggen met Google</td></tr>
+        <tr><td><code>GMAIL_USER</code>, <code>GMAIL_APP_PASSWORD</code></td><td>api_email_tracking.py</td><td>Versturen van mail vanuit Superbeheer via Gmail SMTP</td></tr>
     </table>
     <p>Lokaal staan deze in <code>.env</code> (geladen met python-dotenv); op Render in de dashboard-omgevingsvariabelen.</p>
     <h3>E-mailtemplates</h3>
     <ul class="clean">
-        <li>Alle mails worden als <strong>Jinja2-templates</strong> in <code>templates/emails/</code> gebouwd met een gedeelde <code>base.html</code>-shell. De <code>send_email(template_id, sender_name, sender_email, recipient_email, **variables)</code>-signature kiest het bestand <code>&lt;template_id&gt;.html</code> en rendert daarin de meegegeven variabelen.</li>
+        <li>De Brevo-transactiemails worden als <strong>Jinja2-templates</strong> in <code>templates/emails/</code> gebouwd met een gedeelde <code>base.html</code>-shell. De <code>send_email(template_id, sender_name, sender_email, recipient_email, **variables)</code>-signature kiest het bestand <code>&lt;template_id&gt;.html</code> en rendert daarin de meegegeven variabelen. Mail vanuit Superbeheer gaat daarentegen rechtstreeks via Gmail SMTP (met tracking-pixel), niet via deze templates.</li>
     </ul>
     <h3>Abonnement-aanvragen (landingspagina)</h3>
     <ul class="clean">
@@ -746,7 +763,6 @@ ConnectionPool(
 <section class="card" id="performance">
     <h2 class="sec">13. Performance &amp; onderhoud</h2>
     <ul class="clean">
-        <li><strong>Indexes</strong>: <code>add_indexes.py</code> maakt idempotent trigram-indexen op <code>public.demo_books</code> en per-bibliotheek indexen aan. Draaien met <code>python add_indexes.py</code> (vereist <code>DATABASE_URL</code>).</li>
         <li><strong>Caching</strong>: de boekenpagina cached haar dataset 5 minuten in <code>localStorage</code> en toont die direct; daarna wordt stilletjes ververst.</li>
         <li><strong>Throttles</strong>: verlopen-reserveringen draait op leesroutes max. 1&times;/60s; <code>/api/books/all</code> is eveneens gedrosseerd.</li>
         <li><strong>Bulk-imports</strong> gebruiken &eacute;&eacute;n transactie met <code>executemany</code> en vooraf berekende tellers. Zowel losse aanmaak als bulk-import kiezen nu het <em>laagste vrije volgnummer</em> per prefix; nummers die binnen dezelfde request al zijn uitgegeven, worden gereserveerd zodat twee counter-rondes elkaar niet overlappen.</li>
@@ -759,11 +775,10 @@ ConnectionPool(
 <section class="card" id="deploy">
     <h2 class="sec">14. Deployment</h2>
     <ul class="clean">
-        <li>Platform: Render web service; start via <code>gunicorn app:app</code>.</li>
-        <li>Push naar de branch die Render volgt &rarr; automatische deploy. Let op: lokale commits moeten eerst naar die branch.</li>
+        <li>Platform: Render web service; start via <code>gunicorn app:app --workers 2 --threads 8</code>.</li>
+        <li>Render volgt <code>main</code> &rarr; automatische deploy na een merge. Ontwikkelwerk gebeurt op <code>dev</code>; mergen en deployen gebeuren buiten deze repo.</li>
         <li>Database: Supabase-project; gebruik de <em>transaction pooler</em>-connectiestring (poort 6543) zodat de applicatie goed omgaat met korte-lived verbindingen.</li>
-        <li>Na grote schemawijzigingen: <code>add_indexes.py</code> eenmalig draaien.</li>
-        <li>Rooktests: <code>python test/smoke_test.py</code> (lokaal via test-client) of <code>python test/smoke_test.py --remote</code> (tegen <code>BASE_URL</code>, dus de live site). Controleert de hoofdroutes + loginstap 1 en ruimt het aangemaakte sessietoken zelf op.</li>
+        <li>Verificatie: er is geen testmap of testrunner meer; controleer wijzigingen handmatig (syntax van Python, templates en JS, en eventueel <code>app.test_client()</code>).</li>
         <li>Healthcheck: <code>GET /ping</code>.</li>
     </ul>
 </section>

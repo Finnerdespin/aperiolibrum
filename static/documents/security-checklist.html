@@ -19,7 +19,7 @@
 <body>
 
 <h1>Security Checklist</h1>
-<p class="meta">Laatst bijgewerkt: september 2026</p>
+<p class="meta">Laatst bijgewerkt: november 2026</p>
 
 <h2>Authenticatie & Autorisatie</h2>
 <table>
@@ -27,7 +27,7 @@
   <tr><td>Wachtwoord hashing</td><td class="check">✓</td><td>BCrypt, geen plain text opslag</td></tr>
   <tr><td>Multi-tenant scheiding</td><td class="check">✓</td><td>RLS (Row Level Security) per bibliotheek</td></tr>
   <tr><td>Rollen & rechten</td><td class="check">✓</td><td>super_owner, owner, co-owner, admin, user</td></tr>
-  <tr><td>Rate limiting</td><td class="check">✓</td><td>120 req/min per IP, login-limiet 10/poort</td></tr>
+  <tr><td>Rate limiting</td><td class="check">✓</td><td>120 req/min per IP als standaard; login-endpoints scherper (o.a. 10/min en 3 per 10 min)</td></tr>
   <tr><td>CSRF-bescherming</td><td class="check">✓</td><td>Flask-WTF CSRF op alle formulieren</td></tr>
   <tr><td>Account lockout</td><td class="check">✓</td><td>10 mislukte pogingen → 5 min lockout</td></tr>
   <tr><td>TOCTOU-bescherming</td><td class="check">✓</td><td>Atomische login-code verificatie</td></tr>
@@ -46,7 +46,7 @@
 <h2>Datalekpreventie</h2>
 <table>
   <tr><th>Item</th><th>Status</th><th>Beschrijving</th></tr>
-  <tr><td>GDPR anonymisatie</td><td class="check">✓</td><td>Gebruikers kunnen themselves verwijderen</td></tr>
+  <tr><td>GDPR anonymisatie</td><td class="check">✓</td><td>Gebruikers kunnen zichzelf laten verwijderen</td></tr>
   <tr><td>Audit logging</td><td class="check">✓</td><td>Gevoelige acties worden gelogd</td></tr>
   <tr><td>Bewaartermijnen</td><td class="check">✓</td><td>2 jaar leningen, 1 jaar reservaties</td></tr>
   <tr><td>Uitzonderingsbeveiliging</td><td class="check">✓</td><td>Geen intern data in foutmeldingen</td></tr>
@@ -55,7 +55,7 @@
 <h2>Monitoring & Backups</h2>
 <table>
   <tr><th>Item</th><th>Status</th><th>Beschrijving</th></tr>
-  <tr><td>Database back-ups</td><td class="warn">⚠</td><td>Automatisch via Supabase (dagelijks)</td></tr>
+  <tr><td>Database back-ups</td><td class="warn">⚠</td><td>Dagelijks versleuteld via GitHub Actions (backup.yaml.yml)</td></tr>
   <tr><td>Restore test</td><td class="warn">⚠</td><td>Nog niet handmatig getest</td></tr>
   <tr><td>Error monitoring</td><td class="check">✓</td><td>Discord webhook voor foutmeldingen</td></tr>
   <tr><td>Application logs</td><td class="check">✓</td><td>Render logs + Python logging</td></tr>

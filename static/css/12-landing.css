@@ -1,5 +1,5 @@
 /* 12-landing.css - Landingpagina: basis, navbar, knoppen, hero, demo en features
-   Onderdeel van de AperioLibrum-stylesheet. Alle 13 bestanden laden in deze
+   Onderdeel van de AperioLibrum-stylesheet. Alle 16 bestanden laden in deze
    volgorde via templates/_stylesheets.html: de volgorde is de cascade, dus niet
    herschikken en geen bestand hernoemen zonder de linktemplate mee te nemen. */
 /* ══════════════════════════════════════════════════════════════════════
@@ -329,8 +329,8 @@ body:where(.standalone) {
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
 }
 
-/* Zoekresultaten: de app (boeken, leden) gebruikt deze klassen ook en
-   houdt daar de eerdere versie uit het app-gedeelte van dit bestand. */
+/* Zoekresultaten: de app gebruikt deze klassen ook (03-controls.css);
+   met .standalone blijven deze regels beperkt tot de landingspagina. */
 .standalone .book-results { border-radius: 12px; }
 
 .standalone .book-result { border-bottom: 1px solid #f0f0f0; }

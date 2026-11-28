@@ -10,7 +10,7 @@ Bedankt dat je wilt bijdragen! AperioLibrum is de bibliotheekapp die draait op <
 
 ## Development
 
-- Werk altijd op de `dev`-branch (voorheen `development`). `main` is een broken stub en wordt nooit bedoeld als werkbasis.
+- Werk altijd op de `dev`-branch (voorheen `development`). `main` is de productiebranch waar Render vanaf deployt; werk nooit direct op `main`.
 - Maak een feature-branch vanaf `dev` (`git checkout -b feature/...`), of werk direct op `dev` als het een kleine wijziging is.
 - Voeg voor een issue het label `Opencode` toe (voor beheerders) zodat werk aan issues herkenbaar is.
 
@@ -22,9 +22,9 @@ Bedankt dat je wilt bijdragen! AperioLibrum is de bibliotheekapp die draait op <
 
 ## Verifiëren (lokaal, zonder testframework)
 
-- Python-syntax: `python -m py_compile app.py python/*.py`
+- Python-syntax: `python -m compileall -q app.py python` (ook `python/site_routes/`)
 - Templates: parse met Jinja2 (`python -m compileall` dekt dit niet).
-- Ingelogde routes: `python test/smoke_test.py` (lokaal via `app.test_client()`).
+- Routes: handmatig nalopen via de Flask test client of op de dev-omgeving.
 
 ## Pull requests
 
@@ -36,5 +36,5 @@ Bedankt dat je wilt bijdragen! AperioLibrum is de bibliotheekapp die draait op <
 ## Nooit
 
 - `.env`, sleutels of tokens committen.
-- Wijzigingen naar `main` pushen (alleen `dev`).
+- Direct naar `main` pushen (`dev` is de werkbranch).
 - Geheimen in logs of error-meldingen tonen.

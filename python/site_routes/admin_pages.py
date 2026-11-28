@@ -1,7 +1,7 @@
 """Beheerpagina's van het portaal (alleen super_owner).
 
 De pagina's staan onder `/admin/` zodat ze niet botsen met de bestaande
-hoofdbapp-routes (`/home/` is het dashboard, `/users/` zijn de leden).
+hoofdapp-routes (`/home/` is het dashboard, `/users/` zijn de leden).
 """
 from flask import render_template
 

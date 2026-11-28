@@ -2,10 +2,6 @@
 .env
 .idea
 __pycache__
-test/*
-!test/deploy.py
-!test/smoke_test.py
-!test/smoke_offline.py
 notes
 /static/images/feature-grid
 accounts

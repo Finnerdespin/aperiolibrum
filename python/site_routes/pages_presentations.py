@@ -12,10 +12,10 @@ from ._shared import non_api_routes, logger
 
 PRESENTATIONS = [
     {"slug": "waarom", "title": "Waarom AperioLibrum?", "subtitle": "De redenen om te kiezen voor AperioLibrum", "slides": 18},
-    {"slug": "vergelijking", "title": "Vergelijking met andere systemen", "subtitle": "AperioLibrum vs. Koha, commerciële systemen en Excel", "slides": 14},
-    {"slug": "kosten", "title": "Kosten en ROI", "subtitle": "Wat kost het en wat levert het op?", "slides": 12},
-    {"slug": "demo", "title": "Demo: van inloggen tot uitlenen", "subtitle": "Stap-voor-stap door de applicatie", "slides": 16},
-    {"slug": "implementatie", "title": "Implementatie en onboarding", "subtitle": "Hoe gaan we van start?", "slides": 11},
+    {"slug": "vergelijking", "title": "Vergelijking met andere systemen", "subtitle": "AperioLibrum vs. Koha, commerciële systemen en Excel", "slides": 12},
+    {"slug": "kosten", "title": "Kosten en ROI", "subtitle": "Wat kost het en wat levert het op?", "slides": 11},
+    {"slug": "demo", "title": "Demo: van inloggen tot uitlenen", "subtitle": "Stap-voor-stap door de applicatie", "slides": 14},
+    {"slug": "implementatie", "title": "Implementatie en onboarding", "subtitle": "Hoe gaan we van start?", "slides": 10},
 ]
 
 

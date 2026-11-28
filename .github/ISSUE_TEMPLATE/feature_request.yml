@@ -32,13 +32,13 @@ body:
     validations:
       required: false
   - type: checkboxes
-    id: tier
+    id: feature_type
     attributes:
-      label: Abonnementsniveau
-      description: Mag de functie voor iedereen zijn, of alleen voor een specifiek abonnement (Starter / Pro / Ultra)
+      label: Abonnementsvorm
+      description: Moet de functie gratis zijn (altijd inbegrepen) of een betaalde add-on?
       options:
-        - label: Starter
-        - label: Pro
-        - label: Ultra
+        - label: Gratis (altijd inbegrepen)
+        - label: Betaalde add-on
+        - label: Nog niet zeker
     validations:
       required: false

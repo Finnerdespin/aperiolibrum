@@ -1,4 +1,4 @@
-/* Design tokens — single source of truth for spacing, type, color. */
+/* Design tokens — basis voor spacing, typografie en kleur; app-aliassen staan in 01-base.css. */
 :root {
   /* Spacing scale (8pt) */
   --space-1: 4px;

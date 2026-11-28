@@ -1,5 +1,5 @@
 /* 14-landing-abonnement.css - Landingspagina: "bouw je abonnement"-wizard
-   Onderdeel van de AperioLibrum-stylesheet (14 bestanden via templates/_stylesheets.html).
+   Onderdeel van de AperioLibrum-stylesheet (16 bestanden via templates/_stylesheets.html).
    Alle regels zijn gescoped onder .plan-builder en gebruiken de --home-* tokens van de
    landingspagina, zodat de app (01-11) niets merkt van deze component. De wizard-JS
    (static/js/plan-builder.js) rendert de kaarten/add-ons; de catalogus komt uit Flask. */

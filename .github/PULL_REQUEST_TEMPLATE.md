@@ -11,9 +11,8 @@ Closes #<!-- issuenummer -->
 
 ## Hoe is het getest?
 
-- [ ] `python -m py_compile app.py python/*.py`
+- [ ] `python -m compileall -q app.py python`
 - [ ] Jinja2-parse van aangepaste templates
-- [ ] `python test/smoke_test.py`
 - [ ] Handmatig op dev
 
 ## Checklist

@@ -28,6 +28,7 @@ Leden verdienen automatisch een prestatie zodra ze een mijlpaal halen. Elke pres
 |--------------------|--------------------------------------------------|--------|----|
 | Welkom             | Account aangemaakt (bij registratie of inloggen) | -      | 10 |
 | Lener              | Eerste boek uitgeleend                           | ✔     | 20 |
+| Teruggebracht      | Eerste boek teruggebracht                        | ✔     | 20 |
 | Reserveerder       | Eerste boek gereserveerd                         | ✔     | 20 |
 | Vlotte start       | 3 boeken uitgeleend                              | -      | 25 |
 | Boekenworm         | 5 boeken uitgeleend                              | ✔     | 35 |
@@ -37,7 +38,7 @@ Leden verdienen automatisch een prestatie zodra ze een mijlpaal halen. Elke pres
 
 Jouw prestaties, XP en level vind je op de pagina **Prestaties** (`/achievements/`) in het zijmenu. Eigenaar en super-eigenaar kunnen op een ledenpagina handmatig prestaties toekennen of intrekken én XP toevoegen of afnemen.
 
-> XP-waarden en de toeval per uitlening staan in de catalogus in `python/achievements.py`. Bij intrekken van een prestatie vervalt ook de bijbehorende XP; handmatige XP-aanpassingen en lening-XP staan in de `xp_log`-tabel.
+> XP-waarden, de vaste XP per uitlening (+5) en de boost-kansen staan in `python/achievements.py`. Bij intrekken van een prestatie vervalt ook de bijbehorende XP; handmatige XP-aanpassingen en lening-XP staan in de `xp_log`-tabel.
 
 ## 🏗️ Technologie
 
@@ -69,7 +70,7 @@ python/
   mail.py                  Brevo-integratie (templates uit templates/emails/)
   discord.py               Discord-foutmeldingen
 static/
-  css/                      13 CSS-bestanden (max. 500 regels): 01-11 app, 12-13 landingpagina
+  css/                      16 CSS-bestanden (max. 500 regels): 00 tokens, 01-11 app, 12-14 landingpagina, 15 zijbalk
   js/                      Frontend-JavaScript
 templates/                 Jinja2-paginatemplates
 requirements.txt            Python-dependencies
@@ -150,13 +151,13 @@ gunicorn app:app --workers 2 --threads 8
 
 De applicatie wordt op Render gedeployed. De actieve ontwikkelomgeving gebruikt de `dev`-branch (voorheen `development`). De database draait bij Supabase.
 
-De `main`-branch is niet de ontwikkelbranch; wijzigingen horen eerst op een feature/fix-branch vanaf `dev` te gebeuren en via een pull request terug naar `dev` te gaan.
+De `main`-branch is niet de ontwikkelbranch; wijzigingen horen eerst op een feature/fix-branch vanaf `dev` te gebeuren en via een pull request terug naar `dev` te gaan. Render deployt vanaf `main`; rechtstreeks naar `main` committeren mag niet.
 
 ## 🧑‍💻 Ontwikkelen
 
 Lees eerst [`AGENTS.md`](AGENTS.md) voordat je wijzigingen maakt. Daar staan belangrijke regels over databaseveiligheid, authenticatie, API-decorators, frontend-testing en deployment.
 
-Voor frontend-JavaScript kan de syntax worden gecontroleerd zonder Node/npm. Templates kunnen met Jinja2 worden geparsed en Flask-routes kunnen met Flask's test client worden gesmoke-test.
+Voor frontend-JavaScript kan de syntax worden gecontroleerd zonder Node/npm. Templates kunnen met Jinja2 worden geparsed en routes kunnen handmatig met Flask's test client worden nagegaan.
 
 ## 📚 Uitgebreide documentatie
 
