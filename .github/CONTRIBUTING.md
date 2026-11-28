@@ -11,6 +11,7 @@ Bedankt dat je wilt bijdragen! AperioLibrum is de bibliotheekapp die draait op <
 ## Development
 
 - Werk altijd op de `dev`-branch (voorheen `development`). `main` is de productiebranch waar Render vanaf deployt; werk nooit direct op `main`.
+- Er is geen automatische release-workflow meer die `main` force-pusht; PR's en merges naar `main` worden buiten deze repo beheerd.
 - Maak een feature-branch vanaf `dev` (`git checkout -b feature/...`), of werk direct op `dev` als het een kleine wijziging is.
 - Voeg voor een issue het label `Opencode` toe (voor beheerders) zodat werk aan issues herkenbaar is.
 

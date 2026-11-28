@@ -777,6 +777,7 @@ ConnectionPool(
     <ul class="clean">
         <li>Platform: Render web service; start via <code>gunicorn app:app --workers 2 --threads 8</code>.</li>
         <li>Render volgt <code>main</code> &rarr; automatische deploy na een merge. Ontwikkelwerk gebeurt op <code>dev</code>; mergen en deployen gebeuren buiten deze repo.</li>
+        <li>Er is geen automatische release- of versie-upgrade-workflow meer; <code>main</code> wordt niet door een workflow force-gepusht. PR's en merges naar <code>main</code> worden buiten deze repo beheerd.</li>
         <li>Database: Supabase-project; gebruik de <em>transaction pooler</em>-connectiestring (poort 6543) zodat de applicatie goed omgaat met korte-lived verbindingen.</li>
         <li>Verificatie: er is geen testmap of testrunner meer; controleer wijzigingen handmatig (syntax van Python, templates en JS, en eventueel <code>app.test_client()</code>).</li>
         <li>Healthcheck: <code>GET /ping</code>.</li>

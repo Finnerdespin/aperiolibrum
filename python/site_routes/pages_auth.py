@@ -96,4 +96,4 @@ def report_bug():
 @non_api_routes.route("/logout/")
 def logout():
     session.clear()
-    return redirect(url_for("non_api_routes.home"))
+    return redirect(url_for("non_api_routes.start_menu"))

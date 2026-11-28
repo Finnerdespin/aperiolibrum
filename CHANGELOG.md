@@ -9,27 +9,31 @@ GitHub Actions-runs van het repository. PR's die een nieuwe versie uitrollen
 hebben het label `version upgrade`. De ontwikkelbranch heette vroeger
 `development` en heet nu `dev`; `main` is de productiebranch.
 
-## Versie-upgrade-actions
+## Versie-upgrade-actions (historisch)
 
-| Action | Bestand | Trigger | Wat het doet |
+| Action | Bestand | Trigger | Wat het deed |
 | --- | --- | --- | --- |
-| Release v1.2 – main = v1.2 | `.github/workflows/release-v1.2.yml` | `cron: '0 23 31 10 *'` + `workflow_dispatch` | Draait op **1 november 2026 00:00 NL-tijd** (= 31 oktober 23:00 UTC, want NL is dan op CET). Checkt eerst of de branch `v1.2` bestaat, checkt die uit en force-pusht die naar `main` (`--force origin HEAD:main`), met `permissions: contents: write`. |
-| Release v1.1 – main = v1.1 | `.github/workflows/release-v1.1.yml` (verwijderd) | `cron: '0 4 1 10 *'` + `workflow_dispatch` | Checkt de branch `v1.1` uit en force-pusht die naar `main` (`--force origin HEAD:main`), met `permissions: contents: write`. |
-| Dagelijkse Supabase Backup | `.github/workflows/backup.yaml.yml` | `cron: '0 2 * * *'` + `workflow_dispatch` | Maakt een `pg_dump` van Supabase en commit die naar de `backups`-branch. Geen versie-upgrade. |
+| Release v1.2 – main = v1.2 (inmiddels verwijderd) | `.github/workflows/release-v1.2.yml` (verwijderd) | `cron: '0 23 31 10 *'` + `workflow_dispatch` | Zou op **1 november 2026 00:00 NL-tijd** (= 31 oktober 23:00 UTC, want NL is dan op CET) controleren of de branch `v1.2` bestaat, die uitchecken en force-pushen naar `main` (`--force origin HEAD:main`), met `permissions: contents: write`. |
+| Release v1.1 – main = v1.1 (inmiddels verwijderd) | `.github/workflows/release-v1.1.yml` (verwijderd) | `cron: '0 4 1 10 *'` + `workflow_dispatch` | Checkte de branch `v1.1` uit en force-pushte die naar `main` (`--force origin HEAD:main`), met `permissions: contents: write`. |
+| Dagelijkse Supabase Backup (nog actief) | `.github/workflows/backup.yaml.yml` | `cron: '0 2 * * *'` + `workflow_dispatch` | Maakt een `pg_dump` van Supabase en commit die naar de `backups`-branch. Geen versie-upgrade. |
 
-De release-action draaide op **1 oktober 2026** (run #1, resultaat `success`) en
-zette `main` daarmee gelijk aan `v1.1`.
+De eerdere release-action (v1.1, inmiddels verwijderd) draaide op
+**1 oktober 2026** (run #1, resultaat `success`) en zette `main` daarmee gelijk aan
+`v1.1`.
 
-> **Let op:** de branch `v1.1` is na die run verwijderd. `release-v1.1.yml` is op
-> 10 oktober 2026 verwijderd omdat de force-sync `main` wegveegde; de geplande run
-> van 1 november 2026 vindt dus niet plaats.
+> **Let op (historisch):** de branch `v1.1` is na die run verwijderd. `release-v1.1.yml` is op
+> 10 oktober 2026 verwijderd omdat de force-sync `main` wegveegde; de volgende geplande run
+> van 1 oktober 2027 vindt dus niet plaats.
 >
-> De v1.2-variant heeft dezelfde opzet, maar faalt met een duidelijke melding als
-> de branch `v1.2` ontbreekt. **Bij de geplande run (31 oktober 23:00 UTC) moet de
-> branch `v1.2` bestaan**, anders draait er geen release.
+> De v1.2-variant had dezelfde opzet en zou falen met een duidelijke melding als
+> de branch `v1.2` ontbrak. Ook `release-v1.2.yml` is **inmiddels verwijderd**: er vindt
+> geen geplande run (31 oktober 23:00 UTC) en geen force-push naar `main` meer plaats.
 >
-> GitHub Actions voert `schedule`-triggers alleen uit voor workflow-bestanden op
-> de standaardbranch (`main`); op alleen `dev` wordt de run nooit gepland.
+> Destijds voerde GitHub Actions `schedule`-triggers alleen uit voor workflow-bestanden op
+> de standaardbranch (`main`); op alleen `dev` werd een run nooit gepland.
+>
+> **Actueel:** er is geen automatische release- of versie-upgrade-workflow meer in deze
+> repo. PR's en merges naar `main` worden buiten deze repo beheerd.
 
 ## [Unreleased]
 
@@ -43,6 +47,9 @@ Op `dev`, nog niet op `main` terechtgekomen — dus nog niet released.
 - Bij het toevoegen van een boek kun je zelf de code kiezen, met uniekheidscheck (#62).
 - Verbeterde bug-melder: stappen, ernst en labels, plus een fix op de rate limits.
 - Gratis features `status_tijdlijn` (boekdetail) en `boetes_export` (CSV/JSON/PDF).
+
+### Verwijderd
+- De jaarlijkse release-workflow `.github/workflows/release-v1.2.yml`, die de branch `v1.2` naar `main` zou force-pushen. Er is geen automatische release-workflow meer; PR's en merges naar `main` worden buiten deze repo beheerd.
 
 ### Gewijzigd
 - De bug-melden-pagina is vervangen door een Jira issue-collector.
@@ -60,8 +67,9 @@ Op `dev`, nog niet op `main` terechtgekomen — dus nog niet released.
 
 ## [1.1.0] - 2026-10-01
 
-Vastgesteld door de GitHub Action `Release v1.1 – main = v1.1`, die `main` force-pushte
-naar de branch `v1.1`. PR #57 synchroniseerde `development` naar `v1.1`.
+Vastgesteld door de GitHub Action `Release v1.1 – main = v1.1` (inmiddels verwijderd),
+die de branch `v1.1` force-pushte naar `main`. PR #57 synchroniseerde `development`
+naar `v1.1`.
 
 ### Toegevoegd
 - PWA-ondersteuning: `static/manifest.json`, `static/js/sw.js` (netwerk-first met

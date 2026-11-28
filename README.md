@@ -153,6 +153,8 @@ De applicatie wordt op Render gedeployed. De actieve ontwikkelomgeving gebruikt 
 
 De `main`-branch is niet de ontwikkelbranch; wijzigingen horen eerst op een feature/fix-branch vanaf `dev` te gebeuren en via een pull request terug naar `dev` te gaan. Render deployt vanaf `main`; rechtstreeks naar `main` committeren mag niet.
 
+Er is geen automatische release-workflow meer die `main` force-pusht; PR's en merges naar `main` worden buiten deze repo beheerd.
+
 ## 🧑‍💻 Ontwikkelen
 
 Lees eerst [`AGENTS.md`](AGENTS.md) voordat je wijzigingen maakt. Daar staan belangrijke regels over databaseveiligheid, authenticatie, API-decorators, frontend-testing en deployment.

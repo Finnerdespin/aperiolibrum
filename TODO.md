@@ -1,6 +1,6 @@
 # TODO – Bug fixes en opvolging
 
-Laatst bijgewerkt: 2026-11-28 (status op `dev` na de commits `02134ee` en `4eeef01`)
+Laatst bijgewerkt: 2026-11-28 (status op `dev` na de commits `02134ee`, `4eeef01` en `08945ac`, plus de follow-up hieronder in de laatste commit op `dev`)
 
 ## Uitgevoerd op `dev`
 
@@ -25,6 +25,14 @@ Laatst bijgewerkt: 2026-11-28 (status op `dev` na de commits `02134ee` en `4eeef
 - Inline styles van de boekdetailpagina verplaatst naar `static/css/08-boekdetail.css`; status-tijdlijn op boekdetail; boetes-export via `/export/fines.{csv,json,pdf}`.
 - `status_tijdlijn` en `boetes_export` staan met `free=true`, `purchasable=false` in `public.subscription_features` en zijn dus gratis.
 - `static/docs.html` bijgewerkt als living documentation; branchverwijzingen `development` → `dev` zijn aangepast in de documentatie. De bijbehorende deploy- en smoke-scripts zijn inmiddels verwijderd samen met de hele `test/`-map.
+
+### Follow-up actualisatie (28 nov 2026)
+- `.github/workflows/release-v1.2.yml` verwijderd: geen automatische release-workflow en geen force-push naar `main` meer. Historische CHANGELOG-regels zijn als zodanig gelabeld; `README.md`, `static/docs.html` en `.github/CONTRIBUTING.md` zijn actueel gemaakt.
+- `logout()` (`python/site_routes/pages_auth.py`) redirect nu naar `/start/` (`non_api_routes.start_menu`), gelijk aan de drie inlogflows; `GET /logout/` geeft 302 naar `/start/`.
+- `templates/presentations.html` laadt nu `{% include '_stylesheets.html' %}` in plaats van twee directe CSS-links; de inline `<style>` blijft ná de include staan en blijft dus leidend.
+- `static/js/pricing.js` verwijderd: nergens geladen, de DOM-klassen kwamen niet meer voor, en `plan-builder.js` verzorgt de maand/jaar-toggle.
+- `static/documents/privacybeleid.pdf` opnieuw gegenereerd uit `privacybeleid.html` (fpdf 2.9.0, 2 pagina’s, zichtbare datum november 2026). De HTML blijft leidend; links naar de PDF zijn al correct.
+- Read-only DB-check: `pg_trgm` aanwezig in schema `extensions`, maar **geen** GIN/trigram-indexen in de productie-DB. Het vroegere `add_indexes.py` was gitignored en is niet uit de git-historie te reconstrueren. Geen DB-wijzigingen gedaan.
 
 ## Nog openstaand (geen actie zonder expliciete go)
 - **Data-fix dubbele code `FFA18`** in de live DB: één van de twee boeken een vrije FFA-code geven. Nog niets gewijzigd.
@@ -60,13 +68,14 @@ Laatst bijgewerkt: 2026-11-28 (status op `dev` na de commits `02134ee` en `4eeef
 - Dubbele titel: `harry potter en de relieken van de dood` x2. De UI groepeert dit nu; verwijderen is niet gewenst zonder go.
 - Geen boeken zonder genresuffix, geen NULL-genres, geen losse `code` in `books` die er raar uitziet.
 - `backups/backup-2026-09-12.sql` → genres-tabel: `UNIQUE (name)` (hoofdlettergevoelig), RLS `library_isolation` actief.
+- Indexen (28 nov 2026, read-only): `pg_trgm` in schema `extensions`, maar geen trigram/GIN-indexen; `TESTBIB` mist ook de btree-indexen op boeknaam/genre en gebruikerscode/e-mail die `Groenhout Kasteel` wel heeft.
 
 ## Verificatie die al is gedaan
 - `py_compile` op alle gewijzigde Python-bestanden; Jinja-parse op templates; JS-compile via `py-mini-racer` (geen Node).
 - Offline route-check destijds: 205 routes, geen dubbele `rule+method` (script inmiddels verwijderd).
 - URL-map-diff tegen `HEAD` bij de eerdere feature-commit: exact 3 nieuwe exportroutes. Het aantal `@limiter.limit`-decorators is nu 88 in de route-modules (gelijk aan `HEAD`; deze actualisatie wijzigde geen decorators).
 - Minimale `app.test_client()`-smoke en gating-check met de echte DB.
-- Waarschuwingen: 5 bestanden >500 regels zijn pre-existing (`api_books.py`, `api_login.py`, `pages_catalog.py`, `01-base.css`, `03-controls.css`).
+- Waarschuwingen: 6 bestanden >500 regels zijn pre-existing: `python/achievements.py` (738), `python/site_routes/api_books.py` (616), `api_login.py` (586), `pages_catalog.py` (557), `static/css/01-base.css` (522) en `03-controls.css` (514).
 
 ## Volgorde bij eventuele verdere uitvoering
 1. Data-fix `FFA18` alleen na expliciete go, met backup.
