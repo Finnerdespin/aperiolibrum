@@ -1,4 +1,4 @@
-"""Automatischer Deploy: commit op development, push, PR naar main (automatisch gemerged).
+"""Automatischer Deploy: commit op dev, push, PR naar main (automatisch gemerged).
 
 Gebruik:
     python test/deploy.py                                   # commit-msg + PR-titel uit wijzigingen
@@ -93,8 +93,8 @@ def main():
     commit_msg, pr_title, close_issues = parse_args(sys.argv[1:])
 
     branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"])
-    if branch != "development":
-        sys.exit(f"Moet op development branch staan, nu: {branch}")
+    if branch != "dev":
+        sys.exit(f"Moet op dev branch staan, nu: {branch}")
 
     status = run(["git", "status", "--porcelain"])
     if not status:
@@ -132,12 +132,12 @@ def main():
     # 2. Commit + push
     run(["git", "add", "-A"])
     run(["git", "commit", "-m", commit_msg])
-    print(f"[OK] Gecommit op development: {commit_msg}")
+    print(f"[OK] Gecommit op dev: {commit_msg}")
 
-    run(["git", "push", "origin", "development"], env=git_env)
-    print("[OK] Pushed naar development")
+    run(["git", "push", "origin", "dev"], env=git_env)
+    print("[OK] Pushed naar dev")
 
-    head_ref = "development"
+    head_ref = "dev"
 
     # 4. Maak PR (of pak bestaande open PR)
     existing = gh(token, "GET", f"{api}/pulls",
@@ -180,8 +180,8 @@ def main():
         data = merge_resp.json()
         print(f"[OK] PR #{pr_number} gemerged op main: {pr_title}")
 
-    # 6. haal main + development lokaal op (sync na merge op GitHub)
-    run(["git", "fetch", "origin", "main:refs/remotes/origin/main", "development:refs/remotes/origin/development"], env=git_env)
+    # 6. haal main + dev lokaal op (sync na merge op GitHub)
+    run(["git", "fetch", "origin", "main:refs/remotes/origin/main", "dev:refs/remotes/origin/dev"], env=git_env)
     print("[OK] Klaar. main is gemerged en lokaal bijgewerkt.")
 
 

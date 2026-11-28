@@ -148,9 +148,9 @@ gunicorn app:app --workers 2 --threads 8
 
 ## 🚀 Deployment
 
-De applicatie wordt op Render gedeployed. De actieve ontwikkelomgeving gebruikt de `development`-branch. De database draait bij Supabase.
+De applicatie wordt op Render gedeployed. De actieve ontwikkelomgeving gebruikt de `dev`-branch (voorheen `development`). De database draait bij Supabase.
 
-De `main`-branch is niet de ontwikkelbranch; wijzigingen horen eerst op een feature/fix-branch vanaf `development` te gebeuren en via een pull request terug naar `development` te gaan.
+De `main`-branch is niet de ontwikkelbranch; wijzigingen horen eerst op een feature/fix-branch vanaf `dev` te gebeuren en via een pull request terug naar `dev` te gaan.
 
 ## 🧑‍💻 Ontwikkelen
 

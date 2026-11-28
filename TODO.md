@@ -16,9 +16,9 @@ Laatst bijgewerkt: 2026-10-17
 - User-keuze: **geen data-wijzigingen in de live DB**. Alles over bekende data-fouten staat hieronder (TODO), niet zelf uitvoeren zonder uitdrukkelijke go.
 - Deze fixes ook porten naar `main` en `v1.1` (gebruiker: "zowiezo op main"), commit+push alleen met toestemming.
 - `AGENTS.md`: issues zonder Opencode-label niet aanraken tenzij de gebruiker het expliciet vraagt (dat is hier het geval).
-- Branchheads: `development` = live-deploy, `main` = de948d3 (brevo-migratie), `v1.1` = ca0f744.
+- Branchheads: `dev` (voorheen `development`) = live-deploy, `main` = de948d3 (brevo-migratie), `v1.1` = ca0f744.
 
-## Meest relevante bestanden (development = werkboom)
+## Meest relevante bestanden (dev = werkboom)
 - `python/sql_utils.py` — `next_code`, `next_code_counters`, `bump_code_counter`, `normalize_code`, `genre_code_prefix`
 - `python/api_routes.py` — `create_genre` (1832), `rename_genre` (1858), `api_books_all` (1918), `create_book` (2129), `edit_book` (2200), `import_books` (2330)
 - `python/non_api_routes.py` — `book_detail` (139)
@@ -111,6 +111,6 @@ Na een delete blijft het gat voor altijd ongebruikt.
 2. api_routes.py: `create_genre`, `rename_genre`, `import_books`.
 3. #58: `non_api_routes.py` + `books.js` + `detail.html` (evt. `book-detail.js`/CSS voor badge `badge-available` bestaat al).
 4. Verificatie: `ast.parse` op gewijzigde .py; `jinja2.Environment().parse` op templates; `py-mini-racer` compile op JS (geen Node); `python test/smoke_test.py` (lokaal via `app.test_client()`), eventueel met `--remote`.
-5. Commit op `development` + push (ALTIJD eerst toestemming vragen).
+5. Commit op `dev` + push (ALTIJD eerst toestemming vragen).
 6. Port naar `main` en `v1.1` (voor `python/api_routes.py` NIET hele file-checkouten doen; alleen gerichte aanpassingen, want dev heeft o.a. isbn/cover-edit + `prepare_threshold` waarmee main/v1.1 NIET mogen meeliften). `python/sql_utils.py` mag wél gericht geporteerd worden (2-regel-diff prepare_threshold/rowcount is dev-specifiek → alleen de functies meenemen).
 7. Optioneel daarna: data-fix FFA18 via SQL (alleen na expliciete go).

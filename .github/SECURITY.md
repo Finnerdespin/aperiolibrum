@@ -12,7 +12,7 @@ We streven ernaar om binnen 5 werkdagen te reageren.
 
 ## Wat worden ondersteund
 
-Regelmatig werkende omgeving is de live-omgeving op <https://aperiolibrum.com>, die vanuit de `development`-branch wordt geüplied. Kwetsbaarheden in die omgeving hebben de hoogste prioriteit.
+Regelmatig werkende omgeving is de live-omgeving op <https://aperiolibrum.com>, die vanuit de `dev`-branch (voorheen `development`) wordt geüplied. Kwetsbaarheden in die omgeving hebben de hoogste prioriteit.
 
 ## Beloning en openbaarmaking
 

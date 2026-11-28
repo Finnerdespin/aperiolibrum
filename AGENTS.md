@@ -1,10 +1,10 @@
 # AGENTS.md
 
 ## What this is
-Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py` → gunicorn `app:app --workers 2 --threads 8`. Deployed on Render from the **main** branch (via deploy flow from development). No lint/typecheck/test config exists.
+Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py` → gunicorn `app:app --workers 2 --threads 8`. Deployed on Render from the **main** branch (via deploy flow from dev). No lint/typecheck/test config exists.
 
 ## Never do
-- Work happens on `development`; `main` is the production branch (deploy target via `test/deploy.py`, which merges `development` → `main`). Do not commit directly to `main` — use the deploy flow.
+- Work happens on `dev` (remote branch formerly named `development`); `main` is the production branch (deploy target via `test/deploy.py`, which merges `dev` → `main`). Do not commit directly to `main` — use the deploy flow.
 - Never build SQL table names by string interpolation. Multi-tenancy = per-library schemas (`db_users."Groenhout Kasteel"`, `books.…`, `genres.…`, `loans.…`). Always use `find_table("<schema>", library)` (psycopg `sql.SQL` composition).
 - Never commit `.env` (DATABASE_URL, SECRET_KEY, DISCORD_WEBHOOK_URL, BREVO_API_KEY, BASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).
 
@@ -57,10 +57,10 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either.
 
 ## Deploy
-- `test/deploy.py` automates: commit op development → push → PR naar main → automatische merge (merge commit). Gebruikt `GITHUB_TOKEN` uit `.env` via de GitHub REST API (geen `gh` CLI nodig).
+- `test/deploy.py` automates: commit op dev → push → PR naar main → automatische merge (merge commit). Gebruikt `GITHUB_TOKEN` uit `.env` via de GitHub REST API (geen `gh` CLI nodig).
 - Gebruik: `python test/deploy.py "commit message"` of `python test/deploy.py` (pakt wijzigingen als message).
 - Extra opties: `--pr "Titel"` (eigen PR-titel, default = commit message) en `--close 29,30` (vult "Closes #29"/"#30" in de PR-body zodat GitHub die issues automatisch sluit bij de merge).
-- Verplicht op de `development` branch; stopt als er niets te committen valt.
+- Verplicht op de `dev` branch; stopt als er niets te committen valt.
 
 ## Verification (no test framework)
 - No pytest/lint/typecheck. The only test entrypoint is `test/smoke_test.py` (gitignored): `python test/smoke_test.py` locally via `app.test_client()`, add `--remote` to hit the Render URL from `.env`.

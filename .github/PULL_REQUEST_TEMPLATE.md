@@ -14,11 +14,11 @@ Closes #<!-- issuenummer -->
 - [ ] `python -m py_compile app.py python/*.py`
 - [ ] Jinja2-parse van aangepaste templates
 - [ ] `python test/smoke_test.py`
-- [ ] Handmatig op development
+- [ ] Handmatig op dev
 
 ## Checklist
 
-- [ ] Alleen `development`-branch (nooit `main`)
+- [ ] Alleen `dev`-branch (nooit direct naar `main`)
 - [ ] Geen `.env`, sleutels of tokens toegevoegd
 - [ ] UI-teksten in het Nederlands
 - [ ] Commit-bericht in ASCII met `feat:`/`fix:`-prefix

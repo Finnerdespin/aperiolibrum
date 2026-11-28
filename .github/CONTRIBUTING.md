@@ -10,8 +10,8 @@ Bedankt dat je wilt bijdragen! AperioLibrum is de bibliotheekapp die draait op <
 
 ## Development
 
-- Werk altijd op de `development`-branch. `main` is een broken stub en wordt nooit bedoeld als werkbasis.
-- Maak een feature-branch vanaf `development` (`git checkout -b feature/...`), of werk direct op `development` als het een kleine wijziging is.
+- Werk altijd op de `dev`-branch (voorheen `development`). `main` is een broken stub en wordt nooit bedoeld als werkbasis.
+- Maak een feature-branch vanaf `dev` (`git checkout -b feature/...`), of werk direct op `dev` als het een kleine wijziging is.
 - Voeg voor een issue het label `Opencode` toe (voor beheerders) zodat werk aan issues herkenbaar is.
 
 ## Code-stijl
@@ -36,5 +36,5 @@ Bedankt dat je wilt bijdragen! AperioLibrum is de bibliotheekapp die draait op <
 ## Nooit
 
 - `.env`, sleutels of tokens committen.
-- Wijzigingen naar `main` pushen (alleen `development`).
+- Wijzigingen naar `main` pushen (alleen `dev`).
 - Geheimen in logs of error-meldingen tonen.
