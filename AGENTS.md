@@ -61,6 +61,12 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 ## Deploy
 - Render deployt vanaf `main`. Er is geen deploy-script en geen automatische release-workflow meer in de repo (geen force-push naar `main`); PR's en merges naar `main` worden buiten deze repo beheerd.
 
+## Backups
+- Nachtelijke, GPG-versleutelde Supabase-dumps staan in de aparte **privé-repo** `Finnerdespin/aperiolibrum-db-backups`, niet in deze code-repo. Workflow: `.github/workflows/backup.yml` in die repo; `pg_dump` (exclusief `auth`, `storage`, `realtime`, `vault`) → `gpg --symmetric --cipher-algo AES256` → GitHub Actions artifact met `retention-days: 90`. Er worden geen dumps naar git gepusht.
+- Secrets van die repo: `SUPABASE_DB_URL` (Supabase session-pooler-URL, afgeleid van `DATABASE_URL` uit `.env`; staat niet los in `.env` en is niet uitleesbaar via GitHub) en `GPG_PASSPHRASE` (ook lokaal in `.env`). Zet secretwaarden nooit in AGENTS.md, code, commits of logs; de publieksrepo blijft gesaneerd.
+- Terughalen: `gh run download --repo Finnerdespin/aperiolibrum-db-backups`, decrypten met de passphrase uit `.env`, daarna `pg_restore`/`psql`. Test periodiek een restore; artifacts ouder dan 90 dagen verdwijnen automatisch. Houd de repo privé — artifacts volgen de zichtbaarheid van de repo.
+- De oude `backups`-branch en `.github/workflows/backup.yaml.yml` in deze repo blijven staan tot de nieuwe serie aantoonbaar werkt (inclusief restore-test); pas daarna opruimen. De `backup_readonly`-grants blijven nodig.
+
 ## Verification (no test framework)
 - Geen lint-, typecheck- of testconfig en geen testscripts in de repo. Smoke-checks doe je ad hoc met `app.app.test_client()` in een eenmalig Python-script buiten de repo; `--remote` kan daarbij de Render-URL uit `.env` gebruiken.
 - Real verification is manual: syntax-check Python (`ast.parse`), templates (`jinja2.Environment().parse`), JS (`py-mini-racer`), then smoke-test routes with `app.app.test_client()` (see Environment gotchas).
