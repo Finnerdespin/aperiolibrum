@@ -61,11 +61,13 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 ## Deploy
 - Render deployt vanaf `main`. Er is geen deploy-script en geen automatische release-workflow meer in de repo (geen force-push naar `main`); PR's en merges naar `main` worden buiten deze repo beheerd.
 
-## Backups
-- Nachtelijke, GPG-versleutelde Supabase-dumps staan in de aparte **privé-repo** `Finnerdespin/aperiolibrum-db-backups`, niet in deze code-repo. Workflow: `.github/workflows/backup.yml` in die repo; `pg_dump` (exclusief `auth`, `storage`, `realtime`, `vault`) → `gpg --symmetric --cipher-algo AES256` → GitHub Actions artifact met `retention-days: 90`. Er worden geen dumps naar git gepusht.
-- Secrets van die repo: `SUPABASE_DB_URL` (Supabase session-pooler-URL, afgeleid van `DATABASE_URL` uit `.env`; staat niet los in `.env` en is niet uitleesbaar via GitHub) en `GPG_PASSPHRASE` (ook lokaal in `.env`). Zet secretwaarden nooit in AGENTS.md, code, commits of logs; de publieksrepo blijft gesaneerd.
-- Terughalen: `gh run download --repo Finnerdespin/aperiolibrum-db-backups`, decrypten met de passphrase uit `.env`, daarna `pg_restore`/`psql`. Test periodiek een restore; artifacts ouder dan 90 dagen verdwijnen automatisch. Houd de repo privé — artifacts volgen de zichtbaarheid van de repo.
-- De oude `backups`-branch en `.github/workflows/backup.yaml.yml` in deze repo blijven staan tot de nieuwe serie aantoonbaar werkt (inclusief restore-test); pas daarna opruimen. De `backup_readonly`-grants blijven nodig.
+## Backups en publicatie
+- Deze repo is sinds 29 nov 2026 **publiek**. De git-historie is gesaneerd: alle `.sql`/`.sql.gpg`-bestanden, de `backups`-branch, `backups/` en de oude backup-/secret-workflows zijn uit alle refs verwijderd en force-gepusht. Houd nieuwe commits vrij van dumps, `.env`, tokens en PII.
+- Nachtelijke, GPG-versleutelde Supabase-dumps staan in de aparte **privé-repo** `Finnerdespin/aperiolibrum-db-backups`, niet hier. Workflow `.github/workflows/backup.yml` in die repo: `pg_dump` (exclusief `auth`, `storage`, `realtime`, `vault`) → `gpg --symmetric --cipher-algo AES256` → commit naar `main` van die repo; retentie 50 nieuwste + laatste van elke maand. Geen artifacts.
+- Secrets van die repo: `SUPABASE_DB_URL` (session-pooler-URL, afgeleid van `DATABASE_URL`, niet los in `.env`) en `GPG_PASSPHRASE` (ook in `.env` en de lokale vault). Zet secretwaarden nooit in AGENTS.md, code, commits of logs.
+- Terughalen: kloon de privébackuprepo, decrypt `YYYY/MM/DD.sql.gpg` met de passphrase uit `.env`/vault en restore met `pg_restore`/`psql`. De `backup_readonly`-grants blijven nodig.
+- Branch protection: op `main` zijn `Python- en templatesyntax` en `Offline rooktests` required; op `dev` `Python- en templatesyntax`. Required checks zijn strict; houd ze groen.
+- Ook issues, PR's, Actions-logs en releases zijn nu publiek; wees daar voorzichtig in.
 
 ## Verification (no test framework)
 - Geen lint-, typecheck- of testconfig en geen testscripts in de repo. Smoke-checks doe je ad hoc met `app.app.test_client()` in een eenmalig Python-script buiten de repo; `--remote` kan daarbij de Render-URL uit `.env` gebruiken.
