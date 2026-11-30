@@ -1,0 +1,44 @@
+name: Discord CI-melding
+
+# Alleen falende checks krijgen een melding in #github-logs.
+# Success, info en commits worden niet verstuurd; er wordt geen code gecheckt.
+on:
+  check_run:
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  notify-failed-check:
+    name: Discord bij falende check
+    if: >-
+      github.event.action == 'completed' &&
+      github.event.check_run.conclusion == 'failure' &&
+      github.event.check_run.name != 'Discord bij falende check'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post failure naar Discord
+        env:
+          DISCORD_CI_WEBHOOK_URL: ${{ secrets.DISCORD_CI_WEBHOOK_URL }}
+          CHECK_NAME: ${{ github.event.check_run.name }}
+          BRANCH: ${{ github.event.check_run.check_suite.head_branch }}
+          CHECK_URL: ${{ github.event.check_run.html_url }}
+        run: |
+          if [ -z "$DISCORD_CI_WEBHOOK_URL" ]; then
+            echo "Geen Discord-webhook ingesteld; melding overgeslagen."
+            exit 0
+          fi
+          payload=$(jq -n \
+            --arg name "$CHECK_NAME" \
+            --arg branch "$BRANCH" \
+            --arg url "$CHECK_URL" \
+            '{content: ("❌ **Falende check:** `" + $name + "`\n**Branch:** `" + $branch + "`\n" + $url), allowed_mentions: {parse: []}}')
+          status=$(curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            -H 'Content-Type: application/json' \
+            --data "$payload" \
+            "$DISCORD_CI_WEBHOOK_URL") || {
+              echo "Discord-melding niet verzonden (HTTP ${status:-?})."
+              exit 0
+            }
+          echo "Discord-melding verzonden (HTTP $status)."

@@ -56,7 +56,7 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - De bijbehorende opscripts (`remove_subscription_tiers.py`, `add_subscription_feature_meta.py`, `create_subscriptions_one_table.py`, `add_subscription_labels.py`) stonden in `test/` en zijn met die map verwijderd; meta-rijen beheer je nu rechtstreeks in Supabase.
 
 ## Error handling contract (app.py)
-- `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either.
+- `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either. Test runs sturen geen alerts: `app.config["TESTING"]`, `DISABLE_DISCORD_ALERTS` of `GITHUB_ACTIONS` onderdrukt zowel de globale als de bibliotheek-webhook; zet die vlag nooit op Render.
 
 ## Deploy
 - Render deployt vanaf `main`. Er is geen deploy-script en geen automatische release-workflow meer in de repo (geen force-push naar `main`); PR's en merges naar `main` worden buiten deze repo beheerd.

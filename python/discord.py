@@ -10,6 +10,18 @@ from python.sql_utils import sql_command
 
 logger = logging.getLogger(__name__)
 DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL")
+_TRUE_FLAG_VALUES = {"1", "true", "yes", "on"}
+
+
+def discord_alerts_disabled(app=None):
+    """Test runs mogen geen echte Discord-alerts versturen."""
+    if os.getenv("DISABLE_DISCORD_ALERTS", "").strip().lower() in _TRUE_FLAG_VALUES:
+        return True
+    if os.getenv("GITHUB_ACTIONS", "").strip().lower() == "true":
+        return True
+    return bool(app is not None and app.config.get("TESTING"))
+
+
 LIBRARY_ERROR_DESCRIPTIONS = {
     400: "Bad request",
     401: "Invalid or missing login credentials",
@@ -169,6 +181,8 @@ def build_full_response(response):
 
 def send_discord_error(status_code, ip, target_url, full_request, full_response, app):
     """Stuurt een foutmelding naar de Discord webhook."""
+    if discord_alerts_disabled(app):
+        return
     if not DISCORD_WEBHOOK_URL:
         return
     if status_code == 404 or status_code == 405:
@@ -210,6 +224,8 @@ def discord_library_payload(status_code, target_url):
 
 def send_library_discord_error(status_code, target_url, library, app):
     """Stuurt een foutmelding naar het Discord webhook van de bibliotheek."""
+    if discord_alerts_disabled(app):
+        return
     try:
         rows = sql_command("SELECT discord_webhook FROM all_dbs WHERE name_db = %s", (library,))
     except psycopg.Error as e:

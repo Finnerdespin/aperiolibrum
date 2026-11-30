@@ -133,6 +133,8 @@ SUPABASE_URL
 SUPABASE_SERVICE_ROLE_KEY
 ```
 
+Voor lokale rooktests zet je `DISABLE_DISCORD_ALERTS=1` (of `app.config["TESTING"] = True`); dan worden geen echte Discord-alerts verstuurd. Op Render staat die variabele niet, dus productiefouten blijven gemeld.
+
 Start voor lokale ontwikkeling:
 
 ```bash

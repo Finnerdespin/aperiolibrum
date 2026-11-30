@@ -163,7 +163,7 @@ footer.end { color: var(--muted); font-size: .88rem; text-align: center; margin-
         <li><strong>Database</strong>: PostgreSQL bij Supabase, benaderd via de Supavisor transaction pooler met <code>psycopg</code> 3 en een verbindingspool.</li>
         <li><strong>Frontend</strong>: Server-side gerenderde Jinja2-templates met vanilla JavaScript per pagina (geen framework, geen build-stap).</li>
         <li><strong>E-mail</strong>: Brevo (verificatiecodes, wachtwoordherstel, leenherinneringen). Abonnement-aanvragen gaan via een <code>mailto:</code>-link in de landingspagina, zonder backend.</li>
-        <li><strong>Foutafhandeling</strong>: onverwerkte fouten (HTTP &ge; 400) gaan automatisch naar een Discord-webhook.</li>
+        <li><strong>Foutafhandeling</strong>: onverwerkte fouten (HTTP &ge; 400) gaan automatisch naar een Discord-webhook, behalve in test runs.</li>
         <li><strong>Hosting</strong>: Render (gunicorn), database bij Supabase.</li>
     </ul>
 </section>
@@ -494,6 +494,8 @@ ConnectionPool(
     <p>Bij het terugbrengen van een gereserveerd boek ontvangt de eerste reserveringshouder direct een "boek ligt voor je klaar"-mail.</p>
     <h3>Discord-foutalerts</h3>
     <p><code>app.after_request</code> spawn bij elke response &ge; 400 een daemon-thread die een compacte payload (status, IP, URL, request/response-samenvatting) naar <code>DISCORD_WEBHOOK_URL</code> stuurt. Bibliotheken kunnen ook hun eigen webhook instellen; dan krijgen zij bibliotheekspecifieke alerts (401/403/404).</p>
+    <p>Test runs sturen <strong>geen</strong> alerts: <code>app.config["TESTING"] = True</code>, <code>DISABLE_DISCORD_ALERTS=1</code> of <code>GITHUB_ACTIONS=true</code> onderdrukt beide paden (globaal én bibliotheekwebhook). Zet <code>DISABLE_DISCORD_ALERTS</code> nooit op Render; echte productiefouten moeten gewoon gemeld blijven worden.</p>
+    <p>GitHub Actions meldt alleen nog <strong>falende checks</strong> in <code>#github-logs</code>: <code>notify-discord.yml</code> luistert op <code>check_run</code> en post uitsluitend bij <code>conclusion == failure</code>, met het Actions-secret <code>DISCORD_CI_WEBHOOK_URL</code>. Success- en commitmeldingen worden niet verstuurd.</p>
 </section>
 
 <!-- ══════════════ 10. FRONTEND ══════════════ -->
@@ -738,6 +740,8 @@ ConnectionPool(
         <tr><td><code>SUPABASE_URL</code></td><td>storage.py</td><td>Project-URL voor Supabase Storage (profielfoto's en boekcovers)</td></tr>
         <tr><td><code>SUPABASE_SERVICE_ROLE_KEY</code></td><td>storage.py</td><td>Serverside Storage-toegang (service role)</td></tr>
         <tr><td><code>DISCORD_WEBHOOK_URL</code></td><td>discord.py</td><td>Globale foutalerts en bugmeldingen</td></tr>
+        <tr><td><code>DISABLE_DISCORD_ALERTS</code></td><td>discord.py</td><td>Optioneel: <code>1</code>/<code>true</code> onderdrukt foutalerts in lokale/CI-tests; nooit op Render zetten</td></tr>
+        <tr><td><code>DISCORD_CI_WEBHOOK_URL</code></td><td>GitHub Actions (<code>notify-discord.yml</code>)</td><td>Actions-secret voor falende-checkmeldingen; niet in <code>.env</code></td></tr>
         <tr><td><code>BASE_URL</code></td><td>loan_notifications.py, mail.py, moderation.py</td><td>Basis-URL in mail-links en als HTTP-Referer voor OpenRouter</td></tr>
         <tr><td><code>OPENROUTER_KEY</code></td><td>moderation.py</td><td>AI-tekstmoderatie via OpenRouter</td></tr>
         <tr><td><code>GITHUB_TOKEN</code></td><td>site_routes/_constants.py</td><td>GitHub API voor issues en de webhook</td></tr>
