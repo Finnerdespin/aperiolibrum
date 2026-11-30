@@ -37,33 +37,71 @@ De eerdere release-action (v1.1, inmiddels verwijderd) draaide op
 
 ## [Unreleased]
 
-Op `dev`, nog niet op `main` terechtgekomen — dus nog niet released.
+## [1.3.0] - 2026-12-01
+
+Eerste publieke release vanaf `dev`/`main` na de historie-sanering. Bevat alle
+functies die sinds 1.1.0 zijn toegevoegd.
 
 ### Toegevoegd
-- Persoonlijk profiel: bio plus een favoriet boek, opgehaald via Google Books.
-- Boek-aanvragen met stemmen (`book_request_votes`), met status
-  open / gekocht / geweigerd. Gated op de feature `boek_aanvragen` (in ontwikkeling).
-- PDF-export voor boeken, leden en uitleningen (`fpdf2`, A4, Nederlandse koppen).
-- Bij het toevoegen van een boek kun je zelf de code kiezen, met uniekheidscheck (#62).
-- Verbeterde bug-melder: stappen, ernst en labels, plus een fix op de rate limits.
-- Gratis features `status_tijdlijn` (boekdetail) en `boetes_export` (CSV/JSON/PDF).
-
-### Verwijderd
-- De jaarlijkse release-workflow `.github/workflows/release-v1.2.yml`, die de branch `v1.2` naar `main` zou force-pushen. Er is geen automatische release-workflow meer; PR's en merges naar `main` worden buiten deze repo beheerd.
+- **Abonnementen als add-ons (geen tiers meer):** gratis basispakket plus betaalde
+  add-ons (`vrienden`, `prestaties`/`xp`, `barcode_bridge`, `vakanties`,
+  `voorraadcontrole`, `exports`, `statistieken`, `kiosk`, `e-mail_meldingen`,
+  `reserveringen`, `boek_aanvragen`), beheerd via `public.subscription_features`
+  en `all_dbs.add_ons`.
+- **Vrienden:** vriendschapsverzoeken, aanbevelingen, gedeelde-boek-beloningen
+  (XP, boost, badge) via `/friends/`.
+- **XP & prestaties:** level-systeem, badges, XP-boosts, login-boosts en
+  prestatie-catalogus op `/achievements/`.
+- **Barcode-bridge:** een telefoon scannen via camera/handmatig en scans naar
+  `/books/` of `/kiosk/` sturen; toestelkeuze wordt onthouden.
+- **Boek-aanvragen:** leden kunnen boeken aanvragen en stemmen.
+- **Vakantieperioden:** bibliotheekvakanties met automatische leenverlenging.
+- **Sub-bibliotheken:** meerdere vestigingen met toegangsrechten.
+- **Boetes:** export (CSV/JSON/PDF), configureerbare tarieven en escalatie.
+- **Kiosk:** kiosk-modus met PIN en barcode-ontvangst.
+- **Google-login:** OAuth-inloggen en -registreren.
+- **E-mailtracking:** tracking-pixel voor verzonden e-mails.
+- **Admin-portaal:** bibliotheken, gebruikers, demo-boeken, abonnementen,
+  bug-labels, moderatie, audit-log en verificatielinks.
+- **Presentaties:** in-app presentatiepagina's.
+- **PWA:** manifest, service worker (netwerk-first) en installatieknop.
+- **Design system:** tokens-CSS, 16 themabestanden, donkere modus.
+- **Persoonlijk profiel:** bio en favoriet boek via Google Books.
+- **PDF-export** voor boeken, leden en uitleningen (fpdf2, A4).
+- **Status-tijdlijn** op boekdetail en **boetes-export** als gratis features.
+- **Verbeterde bug-melder:** stappen, ernst, labels.
+- **Laagst-vrije volgnummers**, configureerbare reserveringslimieten,
+  per-request thema-cache en duplicaten-groepering in de catalogus.
 
 ### Gewijzigd
-- De bug-melden-pagina is vervangen door een Jira issue-collector.
-  Deze wijziging is lokaal alweer teruggedraaid (`Revert "feat: Jira issuecollector"`),
-  dus in feite nog niet beschikbaar.
-- Laagst-vrije volgnummers in `sql_utils.next_code`, configureerbare
-  reserveringslimieten, per-request thema-cache en duplicaten-groepering in de catalogus.
+- Navigatie: zijbalk met uitklapbare groepen, zoekfilter en inklapbare modus
+  voor alle rollen.
+- Inloggen: drie flows (wachtwoord, e-mailcode, secret-link) delen
+  `_check_credentials()`; logout gaat naar `/start/`.
+- Historie gesaneerd: repo is publiek; dumps/backups/oude workflows verwijderd
+  uit alle refs; nachtelijke backups in aparte privérepo.
+- Deploy: geen automatische release-workflow meer; `main` is productiebranch,
+  `dev` is werkbranch.
 
 ### Beveiliging
-- XSS-fix in toasts, aangescherpte login-rate-limits, fail-soft login-reward en
-  een limiter plus auditregistratie voor het betalen van boetes.
+- XSS-fix in toasts en boekreviews, aangescherpte login-rate-limits.
+- Fail-soft login-beloningen en auditregistratie bij boetes betalen.
+- RLS op alle tenant- en globale tabellen met scalar-subquery-policy.
+- Discord `#errors`-meldingen onderdrukt bij testruns; GitHub-meldingen alleen
+  bij falende checks.
 
 ### Documentatie
-- TODO-notitie met root causes en live-DB-bevindingen voor de bugfixes #58, #59, #60 en #61.
+- `static/docs.html` als living documentation uitgebreid.
+- AGENTS.md, README en CHANGELOG bijgewerkt.
+
+### Opgelost
+- Dubbele code `FFA18` (data-fix openstaand), race-condition in `next_code()`
+  (optioneel), en diverse bugfixes (#58, #59, #60, #61, #62, #114, #116,
+  #118, #119, #124, #127, #129, #132).
+
+### Verwijderd
+- `test/`-map (behalve `smoke_offline.py` en `smoke_test.py` voor CI).
+- Oude release-workflows en backup-artifacts uit de repo.
 
 ## [1.1.0] - 2026-10-01
 
