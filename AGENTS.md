@@ -54,7 +54,7 @@ Flask 3 multi-tenant library app ("AperioLibrum", Dutch UI). Entrypoint `app.py`
 - Opscripts: `test/remove_subscription_tiers.py` (voegt `free` toe + dropt `public.subscriptions`; idempotent) en `test/add_subscription_feature_meta.py` (add-on-meta: `purchasable`/`icon`; idempotent). De oude `test/create_subscriptions_one_table.py`/`add_subscription_labels.py` zijn vervallen.
 
 ## Error handling contract (app.py)
-- `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either.
+- `HTTPException` handler renders an http.cat error page only for client errors (<500) on non-`/api/` paths; `/api/*` and ≥500 stay JSON/default. `after_request notify_discord_on_error` alerts Discord for any response ≥400 — don't break either. Test runs sturen geen alerts: `app.config["TESTING"]`, `DISABLE_DISCORD_ALERTS` of `GITHUB_ACTIONS` onderdrukt zowel de globale als de bibliotheek-webhook; zet die vlag nooit op Render.
 
 ## Deploy
 - `test/deploy.py` automates: commit op development → push → PR naar main → automatische merge (merge commit). Gebruikt `GITHUB_TOKEN` uit `.env` via de GitHub REST API (geen `gh` CLI nodig).

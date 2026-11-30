@@ -8,6 +8,7 @@ import threading
 from flask import Flask, jsonify, request, render_template
 from werkzeug.exceptions import HTTPException
 from python.discord import *
+from python.discord import discord_alerts_disabled
 from python.utils import *
 from python.sql_utils import set_current_library, clear_current_library
 from python.site_routes import non_api_routes, csrf, api_routes, limiter
@@ -101,7 +102,7 @@ def handle_unhandled_exception(e):
 
 @app.after_request
 def notify_discord_on_error(response):
-    if response.status_code >= 400:
+    if response.status_code >= 400 and not discord_alerts_disabled(app):
         try:
             ip = request.headers.get("X-Forwarded-For", request.remote_addr or "")
             library = session.get("library")
