@@ -122,7 +122,7 @@ def _find_super_owner_emails():
             logger.exception("Kon super-owners van %s niet ophalen", lib)
 
     if not emails:
-        emails = ["finn.rijnhout@gmail.com"]
+        return []
     return emails
 
 def _ensure_verify_links_table():

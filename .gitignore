@@ -5,3 +5,7 @@ __pycache__
 notes
 /static/images/feature-grid
 accounts
+
+# Interne notities (niet in publieke repo)
+TODO.md
+ISSUE_*.md
