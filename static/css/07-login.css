@@ -394,6 +394,40 @@
     cursor: not-allowed;
 }
 
+.bridge-switch {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary);
+    text-decoration: none;
+}
+
+.bridge-switch:hover {
+    text-decoration: underline;
+}
+
+.bridge-choice {
+    padding: 12px 20px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--badge-bg);
+    color: var(--text-main);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+}
+
+.bridge-choice.primary {
+    border: 0;
+    background: var(--primary);
+    color: #fff;
+}
+
+.bridge-choice-actions {
+    flex-direction: column;
+    align-items: stretch;
+}
+
 .bridge-video {
     display: block;
     width: 100%;

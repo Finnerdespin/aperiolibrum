@@ -19,16 +19,56 @@
                 } catch (e) {}
             })();
         </script>
+        <script>
+            (function () {
+                var KEY = 'aperioBridgeMode';
+                try {
+                    var match = /[?&]mode=(phone|desktop)(?:&|$)/.exec(window.location.search || '');
+                    var mode = match ? match[1] : '';
+                    if (mode === 'phone' || mode === 'desktop') {
+                        localStorage.setItem(KEY, mode);
+                        return;
+                    }
+                    var stored = localStorage.getItem(KEY);
+                    if (stored === 'phone' || stored === 'desktop') {
+                        window.location.replace('{{ url_for("non_api_routes.bridge_page") }}?mode=' + stored);
+                    }
+                } catch (e) {}
+            })();
+        </script>
         {% include '_stylesheets.html' %}
         <meta name="csrf-token" content="{{ csrf_token() }}">
     </head>
     <body class="standalone bridge-body" data-mode="{{ mode }}" data-barcode-enter="{{ 'true' if barcode_enter else 'false' }}">
         <header class="bridge-top">
             <span class="bridge-brand">AperioLibrum <span class="bridge-badge">Barcode-bridge</span></span>
+            {% if mode == 'phone' %}
+            <a class="bridge-switch" href="{{ url_for('non_api_routes.bridge_page', mode='desktop') }}">Ik zit op een computer</a>
+            {% elif mode in ('desktop', 'desktop_login') %}
+            <a class="bridge-switch" href="{{ url_for('non_api_routes.bridge_page', mode='phone') }}">Ik zit op een telefoon</a>
+            {% endif %}
         </header>
 
         <main class="bridge-main">
-            {% if mode == 'desktop' %}
+            {% if mode == 'choose' %}
+            <section class="bridge-card">
+                <h2>Welk toestel gebruik je?</h2>
+                <p>Op een telefoon koppel je het toestel en scan je barcodes. Op een computer maak je de koppelcode. We onthouden je keuze op dit toestel.</p>
+                <div class="bridge-actions bridge-choice-actions">
+                    <a class="bridge-choice primary" href="{{ url_for('non_api_routes.bridge_page', mode='phone') }}">Ik zit op een telefoon</a>
+                    <a class="bridge-choice" href="{{ url_for('non_api_routes.bridge_page', mode='desktop') }}">Ik zit op een computer</a>
+                </div>
+            </section>
+            {% elif mode == 'desktop_login' %}
+            <section class="bridge-card">
+                <h2>Eerst inloggen</h2>
+                <p>Een koppelcode maken kan alleen op een computer waarmee je bent ingelogd als beheerder met de add-on Barcode-bridge.</p>
+                <div class="bridge-actions">
+                    <a class="bridge-choice primary" href="{{ url_for('non_api_routes.start_menu') }}">Inloggen</a>
+                    <a class="bridge-choice" href="{{ url_for('non_api_routes.bridge_page', mode='phone') }}">Ik zit op een telefoon</a>
+                </div>
+            </section>
+            {% elif mode == 'desktop' %}
             <section class="bridge-card">
                 <h2>Koppel je telefoon</h2>
                 <p>Open deze pagina op je telefoon en voer de zescijferige code in. Scans van je telefoon verschijnen daarna op <a href="/books/">Boeken</a> of in de <a href="/kiosk/">kiosk</a>.</p>

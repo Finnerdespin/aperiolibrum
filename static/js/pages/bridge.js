@@ -286,5 +286,5 @@
     }
 
     if (mode === "desktop") initDesktop();
-    else initPhone();
+    else if (mode === "phone") initPhone();
 })();
