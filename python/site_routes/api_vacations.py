@@ -16,15 +16,25 @@ def _vac(library):
     return sql.Identifier("books", library + "_vacations")
 
 
+class VacationLookupError(Exception):
+    """Vakantie-intervallen konden niet worden opgehaald (DB-fout)."""
+
+
 def _load_vacation_intervals(library):
-    """Haal alle nog niet afgelopen vakantie-intervallen op (end_date >= vandaag)."""
+    """Haal alle nog niet afgelopen vakantie-intervallen op (end_date >= vandaag).
+
+    Faalt luidruchtig: een DB-fout wordt gelogd en als `VacationLookupError`
+    doorgegeven, zodat aanroepers een mislukte lookup niet stilzwijgend als
+    een lege vakantiekalender kunnen behandelen (issue #144).
+    """
     try:
         rows = sql_command(
             sql.SQL("SELECT vacation_type, start_date, end_date FROM {0} WHERE end_date >= CURRENT_DATE ORDER BY start_date, end_date").format(_vac(library))
         )
         return [(r[0] or "pause", r[1], r[2]) for r in (rows or [])]
-    except Exception:
-        return []
+    except Exception as exc:
+        logger.exception("Kon vakantie-intervallen niet laden voor %s", library)
+        raise VacationLookupError(str(exc)) from exc
 
 
 def _merge_intervals(intervals):
@@ -97,13 +107,21 @@ def _extend_due_date(library, due_date):
     return _adjust_due_date(library, due_date)
 
 
+def _require_vacations_admin():
+    library = session.get("library")
+    if not library or session.get("user_role") not in BOOK_MANAGE_ROLES:
+        return None, (jsonify({"status": "fail", "message": "Geen toegang"}), 403)
+    if not subscription_allows("vakanties", library):
+        return None, (jsonify({"status": "fail", "message": "Add-on niet actief"}), 403)
+    return library, None
+
+
 @api_routes.route("/api/vacations", methods=["GET"])
 @limiter.limit("30 per minute")
 def list_vacations():
-    library = session.get("library")
-    user_uuid = session.get("user")
-    if not library or not user_uuid:
-        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    library, err = _require_vacations_admin()
+    if err:
+        return err
     try:
         rows = sql_command(
             sql.SQL("SELECT id, name, start_date, end_date, vacation_type, created_at FROM {0} ORDER BY start_date").format(_vac(library))
@@ -118,16 +136,14 @@ def list_vacations():
     return jsonify({"status": "success", "vacations": items}), 200
 
 
+@csrf.exempt
 @api_routes.route("/api/vacations", methods=["POST"])
 @limiter.limit("10 per minute")
 def create_vacation():
-    library = session.get("library")
-    role = session.get("user_role")
+    library, err = _require_vacations_admin()
+    if err:
+        return err
     user_uuid = session.get("user")
-    if not library or not user_uuid:
-        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
-    if role not in ("super_owner", "owner", "co-owner", "admin"):
-        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
 
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
@@ -158,16 +174,13 @@ def create_vacation():
     return jsonify({"status": "success", "message": "Vakantieperiode toegevoegd"}), 200
 
 
+@csrf.exempt
 @api_routes.route("/api/vacations/<int:vac_id>", methods=["DELETE"])
 @limiter.limit("10 per minute")
 def delete_vacation(vac_id):
-    library = session.get("library")
-    role = session.get("user_role")
-    user_uuid = session.get("user")
-    if not library or not user_uuid:
-        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
-    if role not in ("super_owner", "owner", "co-owner", "admin"):
-        return jsonify({"status": "fail", "message": "Geen toegang"}), 403
+    library, err = _require_vacations_admin()
+    if err:
+        return err
     try:
         sql_execute(
             sql.SQL("DELETE FROM {0} WHERE id = %s").format(_vac(library)),

@@ -52,6 +52,9 @@
         status = document.getElementById("bridgeStatus");
         if (!codeEl || !createBtn) return;
 
+        var csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+        var bootstrapToken = '';
+
         function render(code, expiresAt) {
             codeEl.textContent = code || "------";
             if (expiryEl) expiryEl.textContent = code ? formatExpiry(expiresAt) : "Nog geen actieve code.";
@@ -74,11 +77,13 @@
             try {
                 var data = await requestJson("/api/barcode/pairing", {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
                     body: JSON.stringify({})
                 });
+                bootstrapToken = data.token || '';
                 render(data.code, data.expires_at);
-                showStatus(status, "Nieuwe koppelcode aangemaakt. Eerdere koppelingen zijn ingetrokken.", "ok");
+                var link = window.location.origin + '/bridge/?mode=phone&code=' + encodeURIComponent(data.code) + '&token=' + encodeURIComponent(bootstrapToken);
+                showStatus(status, "Nieuwe koppelcode aangemaakt. Open op je telefoon: " + link, "ok");
             } catch (error) {
                 showStatus(status, error.message || "Geen code kunnen maken.", "error");
             }
@@ -90,9 +95,10 @@
                 try {
                     await requestJson("/api/barcode/pairing/revoke", {
                         method: "POST",
-                        headers: { "Content-Type": "application/json" },
+                        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
                         body: JSON.stringify({})
                     });
+                    bootstrapToken = '';
                     render(null, null);
                     showStatus(status, "Koppeling ingetrokken. Oude scans worden niet meer geleverd.", "ok");
                 } catch (error) {
@@ -130,6 +136,16 @@
                 if (token) localStorage.setItem(TOKEN_KEY, token);
                 else localStorage.removeItem(TOKEN_KEY);
             } catch (e) {}
+        }
+
+        var tokenInput = document.getElementById('bridgeToken');
+        var urlParams = new URLSearchParams(window.location.search || '');
+        var urlCode = (urlParams.get('code') || '').replace(/\D/g, '').slice(0, 6);
+        var urlToken = (urlParams.get('token') || '').trim();
+        if (urlCode && codeInput) codeInput.value = urlCode;
+        if (urlToken && tokenInput) tokenInput.value = urlToken;
+        if (urlCode || urlToken) {
+            try { window.history.replaceState({}, document.title, window.location.pathname + '?mode=phone'); } catch (e) {}
         }
 
         function stopCamera() {
@@ -190,6 +206,11 @@
                 showStatus(pairStatus, "Vul een zescijferige koppelcode in.", "error");
                 return;
             }
+            var token = (tokenInput && tokenInput.value ? tokenInput.value : urlToken).trim();
+            if (!token) {
+                showStatus(pairStatus, "Vul het koppeltoken uit de volledige koppellink in.", "error");
+                return;
+            }
             showStatus(pairStatus, "Koppelen...");
             try {
                 var data = await requestJson("/api/barcode/pair", {
@@ -197,7 +218,8 @@
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         code: code,
-                        device_name: (deviceInput.value || "").trim().slice(0, 80)
+                        device_name: (deviceInput.value || "").trim().slice(0, 80),
+                        token: token
                     })
                 });
                 saveToken(data.token);

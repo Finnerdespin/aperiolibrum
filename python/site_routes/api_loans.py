@@ -51,16 +51,23 @@ def create_loan():
         return jsonify({"status": "fail", "message": "Incomplete gegevens"}), 400
 
     # Vakantie: schuif inleverdatum op als die in een vakantieperiode valt
-    try:
-        from python.site_routes.api_vacations import check_vacation_conflict
-        if due_date:
+    if due_date:
+        try:
             from datetime import date as _d
             dd = _d.fromisoformat(due_date)
+        except ValueError:
+            return jsonify({"status": "fail", "message": "Ongeldige datum"}), 400
+        try:
+            from python.site_routes.api_vacations import check_vacation_conflict, VacationLookupError
             new_dd = check_vacation_conflict(library, dd)
             if new_dd != dd:
                 due_date = new_dd.isoformat()
-    except Exception:
-        logger.exception("Vakantie-check mislukt")
+        except VacationLookupError:
+            logger.exception("Vakantie-check mislukt (lookup)")
+            return jsonify({"status": "fail", "message": "Vakantiegegevens konden niet worden geladen; probeer het later opnieuw."}), 500
+        except Exception:
+            logger.exception("Vakantie-check mislukt")
+            return jsonify({"status": "fail", "message": "Vakantiegegevens konden niet worden geladen; probeer het later opnieuw."}), 500
 
     if role == "leerkracht" and (not class_name or not subject):
         return jsonify({"status": "fail", "message": "Klas en vak zijn verplicht bij het uitlenen"}), 400
@@ -171,6 +178,7 @@ def return_loan(book_uuid):
         update_reserved_books(library)
 
         # Te-laat boete aanmaken (indien van toepassing)
+        fine_failed = False
         if borrower_uuid and due_date is not None:
             try:
                 from datetime import datetime, timezone, date
@@ -206,7 +214,8 @@ def return_loan(book_uuid):
                             (borrower_uuid, loan_id, round(amount, 2), f"Te laat inleveren ({days_late} dag(en))"),
                         )
             except Exception:
-                logger.exception("Kon boete niet aanmaken bij inlevering")
+                fine_failed = True
+                logger.exception("Kon boete niet aanmaken bij inlevering (library=%s, loan_id=%r)", library, loan_id)
     except Exception:
         logger.exception("Database error bij return_loan")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
@@ -216,6 +225,8 @@ def return_loan(book_uuid):
         sync_badge_achievement(library, borrower_uuid)
         reward_shared_book(library, borrower_uuid, book_uuid)
 
+    if fine_failed:
+        return jsonify({"status": "success", "message": "Boek teruggebracht", "fine_warning": "Boete kon niet worden aangemaakt; zie de logs."}), 200
     return jsonify({"status": "success", "message": "Boek teruggebracht"}), 200
 
 @api_routes.route("/api/loans/<book_uuid>/extend", methods=["POST"])
@@ -236,8 +247,12 @@ def extend_loan(book_uuid):
         _dd = _date.fromisoformat(due_date)
     except ValueError:
         return jsonify({"status": "fail", "message": "Ongeldige datum"}), 400
-    from .api_vacations import _adjust_due_date
-    _adjusted = _adjust_due_date(library, _dd)
+    from .api_vacations import _adjust_due_date, VacationLookupError
+    try:
+        _adjusted = _adjust_due_date(library, _dd)
+    except VacationLookupError:
+        logger.exception("Vakantiecorrectie mislukt (lookup)")
+        return jsonify({"status": "fail", "message": "Vakantiegegevens konden niet worden geladen; probeer het later opnieuw."}), 500
     if _adjusted is None:
         return jsonify({"status": "fail", "message": "Kon geen geldige inleverdatum buiten vakantieperiodes bepalen"}), 400
     due_date = _adjusted.isoformat()

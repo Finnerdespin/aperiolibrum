@@ -71,7 +71,7 @@
             {% elif mode == 'desktop' %}
             <section class="bridge-card">
                 <h2>Koppel je telefoon</h2>
-                <p>Open deze pagina op je telefoon en voer de zescijferige code in. Scans van je telefoon verschijnen daarna op <a href="/books/">Boeken</a> of in de <a href="/kiosk/">kiosk</a>.</p>
+                <p>Maak een code en open de volledige koppellink op je telefoon (die bevat de beveiligde koppeltoken). Na het koppelen verschijnen scans op <a href="/books/">Boeken</a> of in de <a href="/kiosk/">kiosk</a>.</p>
                 <div class="bridge-code" id="bridgePairingCode" data-expires="{{ pairing.expires_at if pairing else '' }}">{{ pairing.code if pairing else '------' }}</div>
                 <p class="bridge-hint" id="bridgePairingExpiry">
                     {%- if pairing and pairing.expires_at -%}Verloopt op {{ pairing.expires_at[:10] }}{%- else -%}Nog geen actieve code.{%- endif -%}
@@ -90,6 +90,8 @@
                 <input type="text" id="bridgeCode" class="bridge-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="123456">
                 <label for="bridgeDeviceName">Naam van dit toestel (optioneel):</label>
                 <input type="text" id="bridgeDeviceName" class="bridge-input" maxlength="80" autocomplete="off" placeholder="Bijv. telefoon van de bib">
+                <label for="bridgeToken">Koppeltoken (uit de volledige koppellink):</label>
+                <input type="text" id="bridgeToken" class="bridge-input" autocomplete="off" spellcheck="false" placeholder="Plak token uit koppellink">
                 <p class="status-message" id="bridgePairStatus" role="status" aria-live="polite"></p>
                 <div class="bridge-actions">
                     <button type="button" id="bridgePairBtn" class="primary">Koppelen</button>
