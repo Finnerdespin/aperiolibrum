@@ -65,7 +65,6 @@ def _require_bridge():
     return (library, user_uuid), None
 
 
-@csrf.exempt
 @api_routes.route("/api/barcode/pairing", methods=["POST"])
 @limiter.limit("10 per minute")
 def barcode_create_pairing():
@@ -142,7 +141,6 @@ def barcode_get_pairing():
     return jsonify({"status": "success", "pairing": pairing}), 200
 
 
-@csrf.exempt
 @api_routes.route("/api/barcode/pairing/revoke", methods=["POST"])
 @limiter.limit("10 per minute")
 def barcode_revoke_pairing():
@@ -181,10 +179,12 @@ def barcode_pair_device():
     if not re.fullmatch(r"\d{6}", code):
         return jsonify({"status": "fail", "message": "Ongeldige koppelcode"}), 400
     device_name = str(data.get("device_name") or "").strip()[:MAX_DEVICE_NAME_LEN] or None
-    bootstrap_token = str(data.get("token") or "").strip() or None
+    bootstrap_token = str(data.get("token") or "").strip()
+    if not bootstrap_token:
+        return jsonify({"status": "fail", "message": "Koppeltoken ontbreekt"}), 400
 
     try:
-        bootstrap_hash = _token_hash(bootstrap_token) if bootstrap_token else None
+        bootstrap_hash = _token_hash(bootstrap_token)
     except RuntimeError:
         logger.exception("SECRET_KEY ontbreekt bij barcode_pair_device")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
@@ -204,29 +204,32 @@ def barcode_pair_device():
 
     if not rows:
         return jsonify({"status": "fail", "message": "Ongeldige of verlopen koppelcode"}), 404
-    if bootstrap_hash and not hmac.compare_digest(bootstrap_hash, rows[0][1]):
+    if not hmac.compare_digest(bootstrap_hash, rows[0][1]):
         return jsonify({"status": "fail", "message": "Ongeldige koppeltoken"}), 403
 
     device_token = secrets.token_urlsafe(32)
     try:
-        sql_transaction([
-            (
-                sql.SQL(
-                    "UPDATE {} SET token_hash = %s, last_seen_at = now(), "
-                    "user_name = COALESCE(%s, user_name) "
-                    "WHERE id = %s AND revoked_at IS NULL AND expires_at > now()"
-                ).format(PAIRINGS),
-                (_token_hash(device_token), device_name, rows[0][0]),
-            ),
-        ])
+        updated = sql_command(
+            sql.SQL(
+                "UPDATE {} SET token_hash = %s, last_seen_at = now(), "
+                "user_name = COALESCE(%s, user_name) "
+                "WHERE id = %s AND revoked_at IS NULL AND expires_at > now() "
+                "AND token_hash = %s "
+                "RETURNING id, expires_at"
+            ).format(PAIRINGS),
+            (_token_hash(device_token), device_name, rows[0][0], bootstrap_hash),
+        )
     except Exception:
         logger.exception("Database error bij barcode_pair_device (token opslaan)")
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
+    if not updated:
+        return jsonify({"status": "fail", "message": "Ongeldige of verlopen koppelcode"}), 404
+
     return jsonify({
         "status": "success",
         "token": device_token,
-        "expires_at": rows[0][2].isoformat() if rows[0][2] else None,
+        "expires_at": updated[0][1].isoformat() if updated[0][1] else None,
     }), 200
 
 

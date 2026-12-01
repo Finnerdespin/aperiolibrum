@@ -443,8 +443,6 @@ def vacations_menu():
         return redirect(url_for("non_api_routes.books_menu"))
 
     library = session["library"]
-    if not subscription_allows("vakanties", library):
-        return redirect(url_for("non_api_routes.books_menu"))
 
     vacations = []
     try:
