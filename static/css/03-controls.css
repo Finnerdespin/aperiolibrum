@@ -372,6 +372,31 @@ button.danger {
     color: var(--badge-available-text);
 }
 
+/* ── Boekruilen (swaps, templates/swaps/main.html) ── */
+.swap-accept-btn,
+.swap-decline-btn,
+.swap-cancel-btn,
+.swap-offer-btn {
+    margin-top: 0;
+}
+
+.swap-offer-group {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card-bg);
+}
+
+.swap-offer-group p {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: var(--text-main);
+}
+
+.swap-offer-group p:last-child {
+    margin-bottom: 0;
+}
+
 /* ── Kiosk (templates/kiosk/main.html, een standalone pagina) ── */
 .kiosk-body { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg-main); }
 

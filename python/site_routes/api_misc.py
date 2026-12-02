@@ -251,6 +251,7 @@ def save_library_settings():
         "email_notifications_default": bool,
         "kiosk_roles": str,
         "fine_grace_days": int,
+        "primary_color": str,
     }
     updates = {}
     for key, typ in allowed.items():

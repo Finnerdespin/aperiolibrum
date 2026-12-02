@@ -34,6 +34,7 @@ from . import api_achievements
 from . import api_members
 from . import api_me
 from . import api_reservations
+from . import api_swaps
 from . import api_loans
 from . import api_genres
 from . import api_books
@@ -77,6 +78,7 @@ from . import pages_export_members
 from . import pages_export_loans
 from . import pages_export_fines
 from . import pages_kiosk
+from . import pages_swaps
 from . import pages_bridge
 
 __all__ = ["api_routes", "non_api_routes", "csrf", "limiter"]

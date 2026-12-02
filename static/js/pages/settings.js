@@ -196,6 +196,38 @@ if (document.getElementById('saveWebhook')) {
     }
 }
 
+// Thema: primaire kleur per bibliotheek
+if (document.getElementById('savePrimaryColor')) {
+    document.getElementById('savePrimaryColor').addEventListener('click', async () => {
+        const statusEl = document.getElementById('primaryColorStatus');
+        statusEl.className = 'status-message';
+        statusEl.textContent = '';
+        const colorEl = document.getElementById('primaryColor');
+        const textEl = document.getElementById('primaryColorText');
+        const color = (textEl && textEl.value ? textEl.value.trim() : '') || (colorEl ? colorEl.value : '');
+        if (!/^#[0-9a-fA-F]{6}$/.test(color)) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = 'Ongeldige kleur (hex, bv. #89bfa3).';
+            return;
+        }
+        const body = { primary_color: color };
+        try {
+            const response = await fetch('/api/settings/library', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body)
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Opslaan mislukt');
+            statusEl.className = 'status-message ok';
+            statusEl.textContent = 'Opgeslagen!';
+        } catch (error) {
+            statusEl.className = 'status-message error';
+            statusEl.textContent = error.message;
+        }
+    });
+}
+
 // Nieuwe bibliotheekinstellingen (uitlening/reserveringen)
 if (document.getElementById('saveLoanSettings')) {
     document.getElementById('saveLoanSettings').addEventListener('click', async () => {

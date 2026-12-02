@@ -11,7 +11,7 @@ from werkzeug.exceptions import HTTPException
 from python.discord import *
 from python.discord import discord_alerts_disabled
 from python.utils import *
-from python.settings import cached_user_setting
+from python.settings import cached_user_setting, library_setting
 from python.sql_utils import set_current_library, clear_current_library, clear_code_reservations
 from python.site_routes import non_api_routes, csrf, api_routes, limiter
 from python.loan_notifications import start_scheduler
@@ -50,6 +50,7 @@ def inject_session_context():
         "avatar_url": current_avatar_url(),
         "subscription_allows": subscription_allows,
         "user_theme": cached_user_setting(_lib, _uu, "theme", "light"),
+        "library_primary_color": library_setting(_lib, "primary_color", "") or "",
     }
 
 

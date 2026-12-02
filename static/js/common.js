@@ -1,3 +1,51 @@
+/* ── Leeslijst (offline / PWA) ─────────────────────────────────────────
+   Boeken die de gebruiker "leest" (of wil lezen) worden lokaal bewaard
+   in localStorage — beschikbaar offline in de PWA. Geen server-state:
+   puur client-side, per browser. */
+(function () {
+    var KEY = 'aperioReadingList';
+    var listeners = [];
+
+    function read() {
+        try {
+            var raw = localStorage.getItem(KEY);
+            var arr = raw ? JSON.parse(raw) : [];
+            return Array.isArray(arr) ? arr.filter(function (x) { return typeof x === 'string'; }) : [];
+        } catch (e) { return []; }
+    }
+
+    function write(list) {
+        try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+        listeners.forEach(function (fn) { fn(list); });
+    }
+
+    function notify() { listeners.forEach(function (fn) { fn(read()); }); }
+
+    function all() { return read(); }
+    function has(uuid) { return read().indexOf(uuid) !== -1; }
+    function add(uuid) {
+        var list = read();
+        if (list.indexOf(uuid) !== -1) return false;
+        list.push(uuid);
+        write(list);
+        return true;
+    }
+    function remove(uuid) {
+        var list = read();
+        var i = list.indexOf(uuid);
+        if (i === -1) return false;
+        list.splice(i, 1);
+        write(list);
+        return true;
+    }
+    function toggle(uuid) { return has(uuid) ? remove(uuid) : add(uuid); }
+    function clear() { write([]); }
+
+    window.AperioReadingList = { all: all, has: has, add: add, remove: remove, toggle: toggle, clear: clear };
+
+    window.addEventListener('aperioReadingListChange', function (e) { listeners.forEach(function (fn) { fn(e.detail ? e.detail.list : read()); }); });
+})();
+
 function showToast(message, type) {
     type = type || 'info';
     const container = document.getElementById('toastContainer');

@@ -66,6 +66,18 @@
 
     <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
 
+    <h3>Thema</h3>
+    <p style="font-size: 14px; color: var(--text-muted);">Kleur die de primaire UI kleurt (buttons, navigatie, accent).</p>
+    <div class="filter-bar" style="margin-top: 8px; flex-wrap: wrap; gap: 8px;">
+        <label for="primaryColor" style="font-weight:600; font-size:14px;">Primaire kleur (hex, bv. #89bfa3):</label>
+        <input type="color" id="primaryColor" value="{{ library_primary_color or '#89bfa3' }}" style="max-width: 80px; height: 40px; padding: 2px; border: 1px solid var(--line); background: var(--card-bg);">
+        <input type="text" id="primaryColorText" value="{{ library_primary_color or '' }}" placeholder="hex kleur" style="max-width: 160px;">
+        <button id="savePrimaryColor" class="primary">Opslaan</button>
+    </div>
+    <p id="primaryColorStatus" class="status-message"></p>
+
+    <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--line);">
+
     <h3>Uitlening &amp; reserveringen</h3>
     <p style="font-size: 14px; color: var(--text-muted);">Standaard inlevertermijn, reserveringslimieten en bewaartermijnen.</p>
     <div class="filter-bar" style="margin-top: 8px; flex-wrap: wrap; gap: 8px;">

@@ -183,3 +183,35 @@ function handleRefresh() {
         if (window.innerWidth > 768) setOpen(false);
     });
 })();
+
+(function() {
+    // Globale toetsenbordsnelwerken: "/" focust het zoekveld, Escape ruimt
+    // een gefocuste zoekinput op (sidebar.js behandelt eigen Escape voor
+    // de navigatiezoeker; hier dus alleen de hoofdzoekinput).
+    function isTypingTarget(el) {
+        if (!el) return false;
+        var tag = (el.tagName || '').toLowerCase();
+        return tag === 'input' || tag === 'textarea' || tag === 'select' || !!el.isContentEditable;
+    }
+
+    function focusGlobalSearch() {
+        var el = document.getElementById('searchInput') || document.getElementById('sidebarSearch');
+        if (!el) return;
+        el.focus();
+        if (typeof el.select === 'function') el.select();
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (isTypingTarget(e.target)) return;
+        if (e.key === '/') {
+            e.preventDefault();
+            focusGlobalSearch();
+        } else if (e.key === 'Escape') {
+            var t = e.target;
+            if (t && (t.id === 'searchInput')) {
+                t.value = '';
+                t.blur();
+            }
+        }
+    });
+})();

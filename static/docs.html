@@ -213,6 +213,7 @@ python/
     api_books.py            Boeken: overzicht, unieke code-suggestie, CRUD
     api_loans.py            Uitlenen, terugbrengen, verlengen
     api_reservations.py     Reserveren/annuleren, snel lid toevoegen
+    api_swaps.py            Boekruilen: ruilvoorstellen tussen leden (accept/afkeuren)
     api_genres.py           Genre-CRUD
     api_sublibraries.py     Deelbibs: beheer + toegang per lid (leerlingen)
     api_import.py           Import vanuit Excel (boeken, leden, genres)
@@ -618,6 +619,20 @@ ConnectionPool(
         <tr><td><span class="tag tag-post">POST</span><code>/api/loans/&lt;uuid&gt;/return</code></td><td>Terugbrengen (admin+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/loans/&lt;uuid&gt;/extend</code></td><td>Verlengen (admin+)</td></tr>
         <tr><td><span class="tag tag-post">POST</span><code>/api/users/quick-add</code></td><td>Lener ter plekke aanmaken tijdens uitlenen</td></tr>
+    </table>
+    </div></details>
+
+    <details><div>
+    <h3>Boekruilen</h3>
+    <table>
+        <tr><th>Endpoint</th><th>Doel</th></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/swaps</code></td><td>Ruilvoorstel: vanuit een actieve lening (<code>loan_uuid</code> + <code>wanted_book_uuid</code>) voor een boek dat een ander lid in handen heeft (10/min)</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/swaps</code></td><td>Mijn ruilvoorstellen: uitgaande en inkomende, met status</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/swaps/candidates</code></td><td>Boeken die door een ander lid zijn uitgeleend &mdash; mogelijke ruilpartners</td></tr>
+        <tr><td><span class="tag tag-get">GET</span><code>/api/swaps/my-loans</code></td><td>Mijn actieve leningen &mdash; mogelijke ruilbronnen</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/swaps/&lt;id&gt;/accept</code></td><td>Ruil accepteren: de twee leningen wisselen (10/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/swaps/&lt;id&gt;/decline</code></td><td>Ruil afkeuren (10/min)</td></tr>
+        <tr><td><span class="tag tag-post">POST</span><code>/api/swaps/&lt;id&gt;/cancel</code></td><td>Ruil in trekken door de aanbieder (10/min)</td></tr>
     </table>
     </div></details>
 

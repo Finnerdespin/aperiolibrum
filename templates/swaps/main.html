@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Boekruilen{% endblock %}
+
+{% block content %}
+    <h2>Boekruilen</h2>
+    <p style="font-size: 14px; color: var(--text-muted);">Ruil een boek dat je in handen hebt voor een boek dat een ander lid in handen heeft.</p>
+
+    <h3>Inkomende ruilen</h3>
+    {% if swaps %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Jij</th>
+                        <th>Anders</th>
+                        <th>Gewenst boek</th>
+                        <th>Status</th>
+                        <th>Actie</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in swaps %}
+                        {% if s.to_user_uuid == user_uuid and s.status == 'pending' %}
+                            <tr>
+                                <td>{{ s.id }}</td>
+                                <td>{{ s.from_user_name }}</td>
+                                <td>{{ s.to_user_name }}</td>
+                                <td><a href="/books/{{ s.to_book_uuid }}/">Boek {{ s.to_book_uuid }}</a></td>
+                                <td><span class="badge loaned">{{ s.status }}</span></td>
+                                <td>
+                                    <button class="primary swap-accept-btn" data-id="{{ s.id }}">Accepteren</button>
+                                    <button class="danger swap-decline-btn" data-id="{{ s.id }}">Afkeuren</button>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="status-message">Geen ruilen.</p>
+    {% endif %}
+
+    <h3>Mijn uitgaande ruilen</h3>
+    {% if swaps %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Jij</th>
+                        <th>Anders</th>
+                        <th>Gewenst boek</th>
+                        <th>Status</th>
+                        <th>Actie</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in swaps %}
+                        {% if s.from_user_uuid == user_uuid and s.status == 'pending' %}
+                            <tr>
+                                <td>{{ s.id }}</td>
+                                <td>{{ s.from_user_name }}</td>
+                                <td>{{ s.to_user_name }}</td>
+                                <td><a href="/books/{{ s.to_book_uuid }}/">Boek {{ s.to_book_uuid }}</a></td>
+                                <td><span class="badge loaned">{{ s.status }}</span></td>
+                                <td>
+                                    <button class="danger swap-cancel-btn" data-id="{{ s.id }}">Intrekken</button>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
+    <h3>Ruil voor een boek dat nog niet van jou is</h3>
+    {% if my_loans %}
+        {% for loan in my_loans %}
+            <div class="swap-offer-group">
+                <p>Je hebt <a href="/books/{{ loan.book_uuid }}/">{{ loan.name }}</a> (code {{ loan.code }}) uitgeleend.</p>
+                {% for c in candidates %}
+                    <button class="primary swap-offer-btn" data-loan="{{ loan.loan_id }}" data-book="{{ c.book_uuid }}">Ruil voor {{ c.name }} (van {{ c.holder_user_uuid }})</button>
+                {% endfor %}
+            </div>
+        {% endfor %}
+    {% else %}
+        <p class="status-message">Je hebt momenteel geen actieve leningen.</p>
+    {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    <script>
+    (function() {
+        document.querySelectorAll('.swap-accept-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                fetch('/api/swaps/' + btn.getAttribute('data-id') + '/accept', {method: 'POST', credentials: 'same-origin'})
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) { if (d.status !== 'success') { alert(d.message || 'Fout'); return; } window.location.reload(); })
+                    .catch(function() { alert('Netwerkfout'); });
+            });
+        });
+        document.querySelectorAll('.swap-decline-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                fetch('/api/swaps/' + btn.getAttribute('data-id') + '/decline', {method: 'POST', credentials: 'same-origin'})
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) { if (d.status !== 'success') { alert(d.message || 'Fout'); return; } window.location.reload(); })
+                    .catch(function() { alert('Netwerkfout'); });
+            });
+        });
+        document.querySelectorAll('.swap-cancel-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                fetch('/api/swaps/' + btn.getAttribute('data-id') + '/cancel', {method: 'POST', credentials: 'same-origin'})
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) { if (d.status !== 'success') { alert(d.message || 'Fout'); return; } window.location.reload(); })
+                    .catch(function() { alert('Netwerkfout'); });
+            });
+        });
+        document.querySelectorAll('.swap-offer-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                fetch('/api/swaps', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({loan_uuid: btn.getAttribute('data-loan'), wanted_book_uuid: btn.getAttribute('data-book')})
+                })
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) { if (d.status !== 'success') { alert(d.message || 'Fout'); return; } window.location.reload(); })
+                    .catch(function() { alert('Netwerkfout'); });
+            });
+        });
+    })();
+    </script>
+{% endblock %}

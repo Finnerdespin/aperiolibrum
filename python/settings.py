@@ -19,6 +19,7 @@ LIBRARY_SETTINGS = {
     "kiosk_roles": ("kiosk_roles", str, "super_owner,owner,co-owner,admin"),
     "fine_grace_days": ("fine_grace_days", int, 0),
     "barcode_enter": ("barcode_enter", bool, False),
+    "primary_color": ("primary_color", str, ""),
 }
 
 USER_SETTINGS = {

@@ -236,6 +236,21 @@
     background: #a93226;
 }
 
+.reading-list-btn {
+    background: var(--primary, #2f6a52);
+    color: #fff;
+    border: 1px solid var(--primary, #2f6a52);
+}
+
+.reading-list-btn:hover {
+    background: var(--primary-dark, #1f4a3a);
+}
+
+.reading-list-btn.in-list {
+    background: var(--success, #2ecc71);
+    border-color: var(--success, #2ecc71);
+}
+
 /* ── Book detail panels (tags, collectie-status, reviews) ── */
 .book-detail-panel {
     margin: 12px 0;
