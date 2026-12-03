@@ -108,9 +108,9 @@ def _get_my_active_loans(library, user_uuid):
     return loans
 
 
+@csrf.exempt
 @api_routes.route("/api/swaps", methods=["POST"])
 @limiter.limit("10 per minute")
-@csrf.exempt
 def create_swap():
     library = session.get("library")
     user_uuid = session.get("user")
@@ -210,9 +210,9 @@ def list_my_active_loans():
         return jsonify({"status": "fail", "message": "Serverfout"}), 500
 
 
+@csrf.exempt
 @api_routes.route("/api/swaps/<int:swap_id>/accept", methods=["POST"])
 @limiter.limit("10 per minute")
-@csrf.exempt
 def accept_swap(swap_id):
     library = session.get("library")
     user_uuid = session.get("user")
@@ -247,9 +247,9 @@ def accept_swap(swap_id):
     return jsonify({"status": "success", "message": "Ruil geaccepteerd"}), 200
 
 
+@csrf.exempt
 @api_routes.route("/api/swaps/<int:swap_id>/decline", methods=["POST"])
 @limiter.limit("10 per minute")
-@csrf.exempt
 def decline_swap(swap_id):
     library = session.get("library")
     user_uuid = session.get("user")
@@ -273,9 +273,9 @@ def decline_swap(swap_id):
     return jsonify({"status": "success", "message": "Ruil afgekeurd"}), 200
 
 
+@csrf.exempt
 @api_routes.route("/api/swaps/<int:swap_id>/cancel", methods=["POST"])
 @limiter.limit("10 per minute")
-@csrf.exempt
 def cancel_swap(swap_id):
     library = session.get("library")
     user_uuid = session.get("user")
