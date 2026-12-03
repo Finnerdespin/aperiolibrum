@@ -6,6 +6,7 @@ test/*
 !test/deploy.py
 !test/smoke_test.py
 !test/smoke_offline.py
+!test/test_functional_smoke.py
 notes
 /static/images/feature-grid
 accounts
