@@ -43,3 +43,8 @@ jobs:
         env:
           SECRET_KEY: ci-smoke-test
           DATABASE_URL: postgresql://offline:offline@127.0.0.1:5432/offline
+      - name: Functionele rooktests (geen DB)
+        run: python -m unittest discover -s test -p 'test_functional_smoke.py'
+        env:
+          SECRET_KEY: ci-smoke-test
+          DATABASE_URL: postgresql://offline:offline@127.0.0.1:5432/offline
