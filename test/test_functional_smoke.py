@@ -120,6 +120,27 @@ class FunctionalSmokeTests(unittest.TestCase):
             })
         self.assertEqual(r.status_code, 400)
 
+    def test_create_loan_vacation_none_returns_400(self):
+        self.login(role="admin")
+        with mock.patch("python.site_routes.api_loans.expire_reservations", return_value=None), \
+             mock.patch("python.site_routes.api_vacations.check_vacation_conflict", return_value=None):
+            r = self.client.post("/api/loans", json={
+                "book_uuid": "b1", "user_uuid": "u1", "due_date": "2030-01-01"
+            })
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("geldige inleverdatum", (r.get_json() or {}).get("message", ""))
+
+    def test_create_loan_vacation_lookup_error_returns_500(self):
+        self.login(role="admin")
+        from python.site_routes.api_vacations import VacationLookupError
+        with mock.patch("python.site_routes.api_loans.expire_reservations", return_value=None), \
+             mock.patch("python.site_routes.api_vacations.check_vacation_conflict", side_effect=VacationLookupError("db")):
+            r = self.client.post("/api/loans", json={
+                "book_uuid": "b1", "user_uuid": "u1", "due_date": "2030-01-01"
+            })
+        self.assertEqual(r.status_code, 500)
+        self.assertIn("niet worden geladen", (r.get_json() or {}).get("message", ""))
+
     def test_reserve_requires_login(self):
         r = self.client.post("/api/books/b1/reserve", json={})
         self.assertIn(r.status_code, (401, 403))

@@ -60,14 +60,13 @@ def create_loan():
         try:
             from python.site_routes.api_vacations import check_vacation_conflict, VacationLookupError
             new_dd = check_vacation_conflict(library, dd)
-            if new_dd != dd:
-                due_date = new_dd.isoformat()
         except VacationLookupError:
             logger.exception("Vakantie-check mislukt (lookup)")
             return jsonify({"status": "fail", "message": "Vakantiegegevens konden niet worden geladen; probeer het later opnieuw."}), 500
-        except Exception:
-            logger.exception("Vakantie-check mislukt")
-            return jsonify({"status": "fail", "message": "Vakantiegegevens konden niet worden geladen; probeer het later opnieuw."}), 500
+        if new_dd is None:
+            return jsonify({"status": "fail", "message": "Kon geen geldige inleverdatum buiten vakantieperiodes bepalen"}), 400
+        if new_dd != dd:
+            due_date = new_dd.isoformat()
 
     if role == "leerkracht" and (not class_name or not subject):
         return jsonify({"status": "fail", "message": "Klas en vak zijn verplicht bij het uitlenen"}), 400
