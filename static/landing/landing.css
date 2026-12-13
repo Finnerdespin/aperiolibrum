@@ -374,6 +374,90 @@ body.nav-open .site-header {
     border-radius: 2px;
 }
 
+/* ── Tactile highlight ──────────────────────────────────────────────────
+   Vanilla port van de 21st.dev `TactileHighlight` (React + framer-motion).
+   Een blok schuift met een springerige beweging achter de tekst, kromt van
+   12px naar 4px radius en deint bij hover. De tekst zelf is wit en gebruikt
+   `mix-blend-difference`, waardoor hij op elke achtergrond (licht/donker,
+   ook over de hero-glows) perfect contrasteert en binnen het blok omklapt.
+   Richting/vertraging via data-attributen; gedrag via `static/js/tactile-highlight.js`. */
+.tactile {
+    --tactile-delay: .1s;
+    --tactile-block: var(--text);
+    --tactile-ease: cubic-bezier(.34, 1.56, .64, 1);
+    --tactile-hover-rotate: -1.5deg;
+    --tactile-from: scaleX(0);
+    --tactile-origin: 0 50%;
+    position: relative;
+    display: inline-block;
+    white-space: nowrap;
+    padding: 0 .18em;
+    margin: 0 -.18em;
+}
+
+.tactile[data-direction="right"] { --tactile-hover-rotate: 1.5deg; --tactile-origin: 100% 50%; }
+.tactile[data-direction="top"] { --tactile-from: scaleY(0); --tactile-origin: 50% 0; --tactile-hover-rotate: 0deg; }
+.tactile[data-direction="bottom"] { --tactile-from: scaleY(0); --tactile-origin: 50% 100%; --tactile-hover-rotate: 0deg; }
+
+.tactile__block {
+    position: absolute;
+    /* Iets hoger dan de regelbox zodat ook staarten (p, g, j) gedekt zijn;
+       negatieve inset verandert de layout niet. */
+    inset: -0.06em 0 -0.12em;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--tactile-block);
+    border-radius: 12px;
+    transform: var(--tactile-from);
+    transform-origin: var(--tactile-origin);
+    transition:
+        transform .62s var(--tactile-ease) var(--tactile-delay),
+        border-radius .62s var(--tactile-ease) var(--tactile-delay);
+}
+
+.tactile.is-visible .tactile__block {
+    transform: scale(1);
+    border-radius: 4px;
+}
+
+@media (hover: hover) {
+    .tactile[data-trigger="hover"]:hover .tactile__block {
+        transform: scale(1);
+        border-radius: 4px;
+    }
+
+    .tactile.is-visible:hover .tactile__block {
+        transform: scale(1.05) rotate(var(--tactile-hover-rotate));
+        border-radius: 8px;
+        transition-duration: .35s;
+        transition-delay: 0s;
+    }
+}
+
+.tactile__text {
+    position: relative;
+    z-index: 1;
+    display: inline-block;
+    color: #fff;
+    mix-blend-mode: difference;
+    pointer-events: none;
+}
+
+/* Zonder JS staat het blok meteen goed; zonder IntersectionObserver of met
+   `data-trigger="auto"` doet tactile-highlight.js hetzelfde via .is-visible. */
+@media (scripting: none) {
+    .tactile__block {
+        transform: scale(1);
+        border-radius: 4px;
+    }
+}
+
+/* Geen mix-blend-mode? Dan geen blok, maar wel leesbare tekst. */
+@supports not (mix-blend-mode: difference) {
+    .tactile__block { display: none; }
+    .tactile__text { color: var(--teal); }
+}
+
 .hero-sub {
     margin-top: 22px;
     font-size: 20px;
